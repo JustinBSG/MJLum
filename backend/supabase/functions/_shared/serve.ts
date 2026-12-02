@@ -1,0 +1,46 @@
+import { configureServer, handle } from '../../../src/functions.ts';
+import { createPostgrestRoomStore } from '../../../src/store.ts';
+
+/** Supabase Edge Function entry. The service-role key is read from the function env, never from the browser. */
+export function serveEndpoint(name: string): void {
+  const url = Deno.env.get('SUPABASE_URL')?.trim();
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  if (url && serviceRoleKey) configureServer({ store: createPostgrestRoomStore({ url, serviceRoleKey }) });
+
+  Deno.serve(async (request) => {
+    if (!url || !serviceRoleKey) {
+      return json(request, 503, {
+        error: {
+          code: 'project_unprovisioned',
+          message: 'The Supabase project is not configured on this function.',
+        },
+      });
+    }
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
+    let body: unknown = {};
+    if (request.method === 'POST') body = await request.json().catch(() => ({}));
+    const result = await handle(name, body);
+    return json(request, result.status, result.body);
+  });
+}
+
+function json(request: Request, status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...corsHeaders(request) },
+  });
+}
+
+function corsHeaders(request: Request): Record<string, string> {
+  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== '');
+  const origin = request.headers.get('origin');
+  const allow = allowed.length === 0 ? '*' : origin !== null && allowed.includes(origin) ? origin : 'null';
+  return {
+    'access-control-allow-origin': allow,
+    'access-control-allow-headers': 'authorization, apikey, content-type',
+    'access-control-allow-methods': 'POST, OPTIONS',
+  };
+}

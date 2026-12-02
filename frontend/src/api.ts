@@ -10,6 +10,7 @@ export type FetchLike = (
 
 export type RoomClient = {
   checkRoomCode(roomCode: string): Promise<unknown>;
+  createRoom(): Promise<unknown>;
   generateRoomCode(roomCode: string): Promise<unknown>;
   closeRoomCode(roomCode: string): Promise<unknown>;
   saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<unknown>;
@@ -34,6 +35,9 @@ export function createRoomClient(config: PublicConfig, fetchImpl: FetchLike = de
     checkRoomCode(roomCode) {
       assertCode(roomCode);
       return post(endpoints.checkRoomCode, { roomCode });
+    },
+    createRoom() {
+      return post(endpoints.generateRoomCode, { create: true });
     },
     generateRoomCode(roomCode) {
       assertCode(roomCode);

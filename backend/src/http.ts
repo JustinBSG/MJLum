@@ -1,11 +1,19 @@
 export type ErrorBody = { error: { code: string; message: string } };
 
-export type HandlerResult = { status: number; body: ErrorBody };
+export type HandlerResult = { status: number; body: unknown };
+
+export function ok(body: Record<string, unknown>): HandlerResult {
+  return { status: 200, body };
+}
+
+export function fail(status: number, code: string, message: string): HandlerResult {
+  return { status, body: { error: { code, message } } };
+}
 
 export function notImplemented(name: string): HandlerResult {
-  return { status: 501, body: { error: { code: 'not_implemented', message: `${name} is not implemented.` } } };
+  return fail(501, 'not_implemented', `${name} is not implemented.`);
 }
 
 export function invalid(message: string): HandlerResult {
-  return { status: 422, body: { error: { code: 'validation_error', message } } };
+  return fail(422, 'validation_error', message);
 }

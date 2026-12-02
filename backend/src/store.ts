@@ -1,13 +1,22 @@
 import { addOneYear, emptyDocument, isRoomDocument, type RoomDocument, type RoomRow } from './room.ts';
 
+export type CodeLookup =
+  | { state: 'active'; room: RoomRow }
+  | { state: 'disabled'; roomId: string }
+  | { state: 'unknown' };
+
 export type RoomStore = {
   create(now: Date): Promise<RoomRow>;
   getById(id: string): Promise<RoomRow | null>;
   list(): Promise<RoomRow[]>;
+  issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
+  closeCode(roomId: string, now: Date): Promise<RoomRow>;
+  lookupCode(code: string): Promise<CodeLookup>;
 };
 
 export class MemoryRoomStore implements RoomStore {
   private readonly rows = new Map<string, RoomRow>();
+  private readonly disabled = new Map<string, string>();
   private readonly ids: () => string;
 
   constructor(ids?: () => string) {
@@ -35,6 +44,42 @@ export class MemoryRoomStore implements RoomStore {
 
   async list(): Promise<RoomRow[]> {
     return [...this.rows.values()].map(clone);
+  }
+
+  async issueCode(roomId: string, code: string, now: Date): Promise<RoomRow> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    if (this.codeTaken(code)) throw new Error('That room code is already used.');
+    if (row.code) this.disabled.set(row.code, roomId);
+    row.code = code;
+    row.updatedAt = now.toISOString();
+    return clone(row);
+  }
+
+  async closeCode(roomId: string, now: Date): Promise<RoomRow> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    if (row.code) this.disabled.set(row.code, roomId);
+    row.code = null;
+    row.updatedAt = now.toISOString();
+    return clone(row);
+  }
+
+  async lookupCode(code: string): Promise<CodeLookup> {
+    for (const row of this.rows.values()) {
+      if (row.code === code) return { state: 'active', room: clone(row) };
+    }
+    const roomId = this.disabled.get(code);
+    if (roomId !== undefined) return { state: 'disabled', roomId };
+    return { state: 'unknown' };
+  }
+
+  private codeTaken(code: string): boolean {
+    if (this.disabled.has(code)) return true;
+    for (const row of this.rows.values()) {
+      if (row.code === code) return true;
+    }
+    return false;
   }
 }
 
@@ -88,6 +133,71 @@ export function createPostgrestRoomStore(options: {
       );
       return rows.map(fromDb);
     },
+    async issueCode(roomId, code, now) {
+      const current = await this.getById(roomId);
+      if (!current) throw new Error('Unknown room.');
+      if (current.code) {
+        await send(fetchImpl, `${base}/rest/v1/room_codes?code=eq.${encodeURIComponent(current.code)}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ disabled_at: now.toISOString() }),
+        });
+      }
+      await send(fetchImpl, `${base}/rest/v1/room_codes`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ code, room_id: roomId, disabled_at: null }),
+      });
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ code, updated_at: now.toISOString() }),
+        },
+      );
+      return one(rows, 'issue');
+    },
+    async closeCode(roomId, now) {
+      const current = await this.getById(roomId);
+      if (!current) throw new Error('Unknown room.');
+      if (current.code) {
+        await send(fetchImpl, `${base}/rest/v1/room_codes?code=eq.${encodeURIComponent(current.code)}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ disabled_at: now.toISOString() }),
+        });
+      }
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ code: null, updated_at: now.toISOString() }),
+        },
+      );
+      return one(rows, 'close');
+    },
+    async lookupCode(code) {
+      const active = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?code=eq.${encodeURIComponent(code)}&select=id,code,created_at,updated_at,expires_at,document`,
+        { method: 'GET', headers },
+      );
+      const row = active[0];
+      if (row) return { state: 'active', room: fromDb(row) };
+      const codes = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_codes?code=eq.${encodeURIComponent(code)}&select=room_id,disabled_at`,
+        { method: 'GET', headers },
+      );
+      if (!Array.isArray(codes) || codes.length === 0) return { state: 'unknown' };
+      const match = codes[0];
+      if (!isRecord(match) || typeof match.room_id !== 'string') throw new Error('The room database returned an unreadable code.');
+      return { state: 'disabled', roomId: match.room_id };
+    },
   };
 }
 
@@ -107,10 +217,22 @@ type DbRoom = {
   document: RoomDocument;
 };
 
-async function request(fetchImpl: FetchLike, url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<DbRoom[]> {
+async function send(
+  fetchImpl: FetchLike,
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string },
+): Promise<unknown> {
   const response = await fetchImpl(url, init);
   if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
-  const body: unknown = await response.json();
+  return response.json();
+}
+
+async function request(
+  fetchImpl: FetchLike,
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string },
+): Promise<DbRoom[]> {
+  const body = await send(fetchImpl, url, init);
   if (!Array.isArray(body)) throw new Error('The room database returned an unreadable row.');
   return body.map(readDb);
 }

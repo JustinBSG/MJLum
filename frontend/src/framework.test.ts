@@ -37,9 +37,12 @@ describe('frontend framework', () => {
       seen.push({ url, authorization, body: init.body });
       return { status: 501, json: async () => ({ error: { code: 'not_implemented' } }) };
     });
+    await client.createRoom();
     await client.saveGame({ roomCode: '234567', updatedAt: '2026-12-02T00:00:00.000Z', document: '{}' });
-    assert.equal(seen[0]?.url, 'https://example.supabase.co/functions/v1/save-game');
-    assert.equal(seen[0]?.authorization, 'Bearer anon');
+    assert.equal(seen[0]?.url, 'https://example.supabase.co/functions/v1/generate-room-code');
+    assert.equal(seen[0]?.body, '{"create":true}');
+    assert.equal(seen[1]?.url, 'https://example.supabase.co/functions/v1/save-game');
+    assert.equal(seen[1]?.authorization, 'Bearer anon');
     assert.equal(liveChannel('234567'), 'room:234567');
   });
 });
