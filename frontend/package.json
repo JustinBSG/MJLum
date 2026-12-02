@@ -45,6 +45,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "node --experimental-strip-types --test src/framework.test.ts src/score/score.test.ts src/rules/setup.test.ts src/rules/repository.test.ts src/session/session.test.ts src/session/repository.test.ts src/session/hand.test.ts src/session/settlement.test.ts src/session/statistics.test.ts src/session/dice.test.ts src/session/fan-help.test.ts",
+    "build:cloudflare": "node --experimental-strip-types scripts/build-cloudflare.mjs",
+    "typecheck": "tsc --noEmit",
     "generate:brand": "node --experimental-strip-types scripts/generate-brand-assets.mjs"
   }
 }
