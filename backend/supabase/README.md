@@ -29,4 +29,4 @@ Copy `.env.example` to a file that is not committed and fill it in when the proj
 
 The public site build is in [frontend/DEPLOY.md](../../frontend/DEPLOY.md). Do not put the service-role key in an `EXPO_PUBLIC_` variable.
 
-`check-room-code`, `generate-room-code`, and `close-room-code` are implemented. They do not yet require a GM login. `save-game`, `delete-room`, and `expire-rooms` still answer `not_implemented`. Deploy the functions with `npx supabase functions deploy` after the project exists. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and, when the site origin is known, `ALLOWED_ORIGINS`.
+The six functions are implemented. A GM must be logged in to write. `expire-rooms` also needs `CRON_SECRET` in the `x-cron-secret` header. Deploy them with `npx supabase functions deploy` after the project exists. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, and, when the site origin is known, `ALLOWED_ORIGINS`. Set `GM_MAIL_FROM` and `GM_MAIL_APP_PASSWORD` at deploy so delete mail can leave Google. Set `CRON_SECRET` and call `expire-rooms` on a schedule. The mail address is not in this repo.
