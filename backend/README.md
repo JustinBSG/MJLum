@@ -4,6 +4,8 @@ The Version 2 server. Supabase holds this code and the Postgres database. Edge F
 
 The service-role key stays here. The public site in `frontend/` receives only the public URL and the public anon key.
 
+The room row is `public.rooms`: one JSON document for the open game, past games, rules, and the latest dice roll. `anon` and `authenticated` cannot read or write it. Create the project and apply the migration as described in [supabase/README.md](supabase/README.md). The project is not created yet, and it is not the Travel Bill Splitting database.
+
 These functions are the framework. Each one answers `not_implemented` until its feature branch fills it in:
 
 | Function | Feature branch |

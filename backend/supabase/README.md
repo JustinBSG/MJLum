@@ -1,0 +1,32 @@
+# Supabase project
+
+This is a new MJLum project. It is not the Travel Bill Splitting database. Version 1 on iOS and Android stays on the phone's SQLite and is not pointed here.
+
+`config.toml` is the local project file from `supabase init`. `project_id` is `mjlum`. There is no project ref in this repo. Justin creates the hosted project and records its URL and keys.
+
+## Apply the room row
+
+From `backend/`, after the hosted project exists:
+
+```bash
+npx supabase link --project-ref <ref>
+npx supabase db push
+```
+
+The migration `migrations/20261202091632_room_row.sql` creates `public.rooms`. One `jsonb` document holds the open game, past games, that room's rules, and the latest dice roll. `expires_at` is one year after the room is created. The current code column stays empty until `v2/features/room-code` fills it.
+
+`anon` and `authenticated` have no privileges on the table, and row level security is forced on with no policies. Edge Functions use the service role. The browser does not receive that key.
+
+## Server environment
+
+Copy `.env.example` to a file that is not committed and fill it in when the project exists:
+
+| Name | Where it goes |
+|---|---|
+| `SUPABASE_URL` | Server, and the public site build (`EXPO_PUBLIC_SUPABASE_URL`) |
+| `SUPABASE_ANON_KEY` | Public site build only |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only |
+
+The public site build is in [frontend/DEPLOY.md](../../frontend/DEPLOY.md). Do not put the service-role key in an `EXPO_PUBLIC_` variable.
+
+GM login, the room code, saves, live updates, and the one-year delete are later branches. Those functions still answer `not_implemented`.
