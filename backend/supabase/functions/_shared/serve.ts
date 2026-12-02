@@ -1,3 +1,4 @@
+import { verifyAccessToken } from '../../../src/auth.ts';
 import { configureServer, handle } from '../../../src/functions.ts';
 import { createPostgrestRoomStore } from '../../../src/store.ts';
 
@@ -19,7 +20,13 @@ export function serveEndpoint(name: string): void {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(request) });
     let body: unknown = {};
     if (request.method === 'POST') body = await request.json().catch(() => ({}));
-    const result = await handle(name, body);
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')?.trim();
+    const header = request.headers.get('authorization') ?? '';
+    const token = header.replace(/^Bearer\s+/i, '');
+    const gm = url && anonKey && token && token !== anonKey
+      ? await verifyAccessToken({ url, anonKey, accessToken: token })
+      : null;
+    const result = await handle(name, body, { gm });
     return json(request, result.status, result.body);
   });
 }

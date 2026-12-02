@@ -1,8 +1,11 @@
+import type { GmIdentity } from './auth.ts';
 import { generateRoomCode } from './code.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import type { RoomRow } from './room.ts';
 import { MemoryRoomStore, type RoomStore } from './store.ts';
+
+export type CallContext = { gm?: GmIdentity | null };
 
 export type SaveGameBody = {
   roomCode: string;
@@ -27,43 +30,42 @@ export function resetServer(): void {
   server = defaultServer();
 }
 
-const handlers: Record<EndpointName, (body: unknown) => Promise<HandlerResult>> = {
+const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promise<HandlerResult>> = {
   [endpoints.checkRoomCode]: checkRoomCode,
   [endpoints.generateRoomCode]: generate,
   [endpoints.closeRoomCode]: closeRoomCode,
-  [endpoints.saveGame](body) {
-    const save = readSave(body);
-    if (save === null) return Promise.resolve(invalid('A save needs the room code, updated_at, the game document, and the GM role.'));
-    if (!canWrite(save.role)) return Promise.resolve(invalid('A player cannot write.'));
-    return Promise.resolve(notImplemented(endpoints.saveGame));
-  },
-  [endpoints.deleteRoom]: (body) => Promise.resolve(withCode(body, endpoints.deleteRoom)),
+  [endpoints.saveGame]: saveGame,
+  [endpoints.deleteRoom]: deleteRoom,
   [endpoints.expireRooms]: () => Promise.resolve(notImplemented(endpoints.expireRooms)),
 };
 
-export async function handle(endpoint: string, body: unknown): Promise<HandlerResult> {
+export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
   const handler = handlers[endpoint as EndpointName];
   if (handler === undefined) return invalid('Unknown endpoint.');
-  return handler(body);
+  return handler(body, ctx);
 }
 
 export function endpointNames(): EndpointName[] {
   return Object.keys(handlers) as EndpointName[];
 }
 
-async function checkRoomCode(body: unknown): Promise<HandlerResult> {
+async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerResult> {
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
-  return ok(roomBody(found.room, roomCode));
+  if (ctx.gm) await server.store.addGm(found.room.id, account(ctx.gm, body));
+  const room = (await server.store.getById(found.room.id)) ?? found.room;
+  return ok(roomBody(room, roomCode));
 }
 
-async function generate(body: unknown): Promise<HandlerResult> {
+async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult> {
   if (!isRecord(body)) return invalid('A new room code needs create or the current room code.');
+  if (!ctx.gm) return fail(403, 'gm_required', 'A GM must be logged in.');
   if (body.create === true) {
     const room = await server.store.create(server.now());
+    await server.store.addGm(room.id, account(ctx.gm, body));
     const issued = await issueFresh(room.id);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
     return ok({ ...roomBody(issued, issued.code ?? ''), previousCode: null });
@@ -73,19 +75,57 @@ async function generate(body: unknown): Promise<HandlerResult> {
   const found = await server.store.lookupCode(roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
+  const denied = await requireMember(found.room.id, ctx);
+  if (denied) return denied;
   const issued = await issueFresh(found.room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
   return ok({ ...roomBody(issued, issued.code ?? ''), previousCode: roomCode });
 }
 
-async function closeRoomCode(body: unknown): Promise<HandlerResult> {
+async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerResult> {
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
+  const denied = await requireMember(found.room.id, ctx);
+  if (denied) return denied;
   const room = await server.store.closeCode(found.room.id, server.now());
   return ok({ roomId: room.id, closed: true, updatedAt: room.updatedAt });
+}
+
+async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const save = readSave(body);
+  if (save === null) return invalid('A save needs the room code, updated_at, the game document, and the GM role.');
+  if (!canWrite(save.role)) return invalid('A player cannot write.');
+  const found = await server.store.lookupCode(save.roomCode);
+  if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
+  if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
+  const denied = await requireMember(found.room.id, ctx);
+  if (denied) return denied;
+  return notImplemented(endpoints.saveGame);
+}
+
+async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomCode = readCode(body);
+  if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
+  const found = await server.store.lookupCode(roomCode);
+  if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
+  if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
+  const denied = await requireMember(found.room.id, ctx);
+  if (denied) return denied;
+  return notImplemented(endpoints.deleteRoom);
+}
+
+async function requireMember(roomId: string, ctx: CallContext): Promise<HandlerResult | null> {
+  if (!ctx.gm) return fail(403, 'gm_required', 'A GM must be logged in.');
+  if (!(await server.store.isGm(roomId, ctx.gm.userId))) return fail(403, 'not_a_gm', 'This account is not a GM of the room.');
+  return null;
+}
+
+function account(gm: GmIdentity, body: unknown): { userId: string; email: string; name: string } {
+  const name = isRecord(body) && typeof body.name === 'string' ? body.name : '';
+  return { userId: gm.userId, email: gm.email, name };
 }
 
 async function issueFresh(roomId: string): Promise<RoomRow | null> {
@@ -107,12 +147,6 @@ function roomBody(room: RoomRow, roomCode: string): Record<string, unknown> {
     expiresAt: room.expiresAt,
     document: room.document,
   };
-}
-
-function withCode(body: unknown, name: EndpointName): HandlerResult {
-  const roomCode = readCode(body);
-  if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
-  return notImplemented(name);
 }
 
 function readCode(body: unknown): string | null {

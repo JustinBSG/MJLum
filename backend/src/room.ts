@@ -7,6 +7,12 @@ export type RoomDocument = {
   dice: unknown | null;
 };
 
+export type GmAccount = {
+  userId: string;
+  email: string;
+  name: string;
+};
+
 export type RoomRow = {
   id: string;
   code: string | null;
@@ -14,6 +20,7 @@ export type RoomRow = {
   updatedAt: string;
   expiresAt: string;
   document: RoomDocument;
+  gms: GmAccount[];
 };
 
 export function emptyDocument(): RoomDocument {

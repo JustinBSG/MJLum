@@ -15,8 +15,8 @@ describe('backend framework', () => {
     assert.equal(errorCode(result.body), 'validation_error');
   });
 
-  it('leaves a valid call unimplemented', async () => {
-    const result = await handle(endpoints.deleteRoom, { roomCode: '234567' });
+  it('leaves the year-end job unimplemented', async () => {
+    const result = await handle(endpoints.expireRooms, {});
     assert.equal(result.status, 501);
     assert.equal(errorCode(result.body), 'not_implemented');
   });
@@ -37,12 +37,12 @@ describe('backend framework', () => {
       document: '{}',
       role: 'gm',
     });
-    assert.equal(gm.status, 501);
+    assert.equal(gm.status, 404);
   });
 
   it('names the year-end job', async () => {
     assert.equal((await handle(endpoints.expireRooms, {})).status, 501);
-    assert.equal((await handle(endpoints.deleteRoom, { roomCode: '234567' })).status, 501);
+    assert.equal((await handle(endpoints.deleteRoom, { roomCode: '234567' })).status, 404);
   });
 });
 

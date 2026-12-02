@@ -8,12 +8,13 @@ import { endpoints } from './contract.ts';
 import { configureServer, handle, resetServer } from './functions.ts';
 
 const NOW = new Date('2026-12-02T01:00:00.000Z');
+const gm = { userId: 'user-1', email: 'gm@example.com' };
 
 describe('room code', () => {
   it('issues a code from the alphabet, then checks it', async () => {
     resetServer();
     configureServer({ random: indexes(0), now: () => NOW });
-    const created = await handle(endpoints.generateRoomCode, { create: true });
+    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
     assert.equal(created.status, 200);
     const body = record(created.body);
     assert.equal(body.roomCode, '222222');
@@ -30,8 +31,8 @@ describe('room code', () => {
   it('disables the previous code when a GM generates a new one', async () => {
     resetServer();
     configureServer({ random: indexesFrom([...Array(6).fill(0), ...Array(6).fill(1)]), now: () => NOW });
-    await handle(endpoints.generateRoomCode, { create: true });
-    const rotated = await handle(endpoints.generateRoomCode, { roomCode: '222222' });
+    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const rotated = await handle(endpoints.generateRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(record(rotated.body).roomCode, '333333');
     assert.equal(record(rotated.body).previousCode, '222222');
     const closed = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
@@ -44,15 +45,15 @@ describe('room code', () => {
   it('closes the current code and leaves the room in place', async () => {
     resetServer();
     configureServer({ random: indexes(0), now: () => NOW });
-    const created = await handle(endpoints.generateRoomCode, { create: true });
+    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
     const roomId = record(created.body).roomId;
-    const closed = await handle(endpoints.closeRoomCode, { roomCode: '222222' });
+    const closed = await handle(endpoints.closeRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(closed.status, 200);
     assert.equal(record(closed.body).closed, true);
     assert.equal(record(closed.body).roomId, roomId);
     const check = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
     assert.equal(errorCode(check.body), 'room_code_closed');
-    const again = await handle(endpoints.closeRoomCode, { roomCode: '222222' });
+    const again = await handle(endpoints.closeRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(errorCode(again.body), 'room_code_closed');
   });
 
@@ -60,8 +61,8 @@ describe('room code', () => {
     resetServer();
     const drawn = [...Array(12).fill(0), ...Array(6).fill(1)];
     configureServer({ random: indexesFrom(drawn), now: () => NOW });
-    await handle(endpoints.generateRoomCode, { create: true });
-    const second = await handle(endpoints.generateRoomCode, { create: true });
+    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const second = await handle(endpoints.generateRoomCode, { create: true }, { gm });
     assert.equal(record(second.body).roomCode, '333333');
   });
 

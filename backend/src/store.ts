@@ -1,4 +1,4 @@
-import { addOneYear, emptyDocument, isRoomDocument, type RoomDocument, type RoomRow } from './room.ts';
+import { addOneYear, emptyDocument, isRoomDocument, type GmAccount, type RoomDocument, type RoomRow } from './room.ts';
 
 export type CodeLookup =
   | { state: 'active'; room: RoomRow }
@@ -12,6 +12,8 @@ export type RoomStore = {
   issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
   closeCode(roomId: string, now: Date): Promise<RoomRow>;
   lookupCode(code: string): Promise<CodeLookup>;
+  addGm(roomId: string, gm: GmAccount): Promise<void>;
+  isGm(roomId: string, userId: string): Promise<boolean>;
 };
 
 export class MemoryRoomStore implements RoomStore {
@@ -32,6 +34,7 @@ export class MemoryRoomStore implements RoomStore {
       updatedAt: createdAt,
       expiresAt: addOneYear(now).toISOString(),
       document: emptyDocument(),
+      gms: [],
     };
     this.rows.set(row.id, clone(row));
     return clone(row);
@@ -72,6 +75,24 @@ export class MemoryRoomStore implements RoomStore {
     const roomId = this.disabled.get(code);
     if (roomId !== undefined) return { state: 'disabled', roomId };
     return { state: 'unknown' };
+  }
+
+  async addGm(roomId: string, gm: GmAccount): Promise<void> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    const name = gm.name.trim();
+    const existing = row.gms.find((item) => item.userId === gm.userId);
+    if (existing) {
+      existing.email = gm.email;
+      if (name !== '') existing.name = name;
+      return;
+    }
+    row.gms.push({ userId: gm.userId, email: gm.email, name });
+  }
+
+  async isGm(roomId: string, userId: string): Promise<boolean> {
+    const row = this.rows.get(roomId);
+    return row?.gms.some((item) => item.userId === userId) ?? false;
   }
 
   private codeTaken(code: string): boolean {
@@ -198,6 +219,21 @@ export function createPostgrestRoomStore(options: {
       if (!isRecord(match) || typeof match.room_id !== 'string') throw new Error('The room database returned an unreadable code.');
       return { state: 'disabled', roomId: match.room_id };
     },
+    async addGm(roomId, gm) {
+      await send(fetchImpl, `${base}/rest/v1/room_gms`, {
+        method: 'POST',
+        headers: { ...headers, prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ room_id: roomId, user_id: gm.userId, email: gm.email, name: gm.name.trim() }),
+      });
+    },
+    async isGm(roomId, userId) {
+      const body = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}&select=user_id`,
+        { method: 'GET', headers },
+      );
+      return Array.isArray(body) && body.length > 0;
+    },
   };
 }
 
@@ -269,6 +305,7 @@ function fromDb(row: DbRoom): RoomRow {
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,
     document: row.document,
+    gms: [],
   };
 }
 
@@ -285,6 +322,7 @@ function clone(row: RoomRow): RoomRow {
       rules: { saved: [...row.document.rules.saved], active: row.document.rules.active },
       dice: row.document.dice,
     },
+    gms: row.gms.map((gm) => ({ ...gm })),
   };
 }
 
