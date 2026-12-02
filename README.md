@@ -85,11 +85,11 @@ iOS and Android persist records locally. The web version is an interface preview
 |---|---|
 | [Documentation index](docs/README.md) | Product scope and document map |
 | [Release notes](docs/releases/v1.0.0.md) | Version 1 · Release 1 |
-| [Version 2 plan](docs/releases/v2.0.0.md) | Planned web game rooms, with recorded answers, open items, and a host suggestion |
+| [Version 2 plan](docs/releases/v2.0.0.md) | Planned web game rooms, with Cloudflare, Supabase, Google mail, and screen design on `v2/ui` |
 | [Standalone installation](docs/deployment.md) | Android APK, free iPhone signing, EAS distribution, offline checks, and troubleshooting |
 | [Product and scoring guide](docs/guide.md) | Scoring rules, session behavior, and evidence behind decisions |
 | [Feature guide](docs/features.md) | Implemented features and interactions |
 | [App development guide](app/README.md) | Setup, checks, storage, and brand-asset generation |
 | [Design system](design-system/mjlum/MASTER.md) | Colors, typography, accessibility, and interaction guidelines |
 
-Version 1 covers Hong Kong Mahjong scorekeeping. Wireless TV score display is planned for Version 1 · Release 2. Version 2 · Release 1, a web game-room release, is planned in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). That note records the 2 December 2026 answers, lists what is still open, and suggests Cloudflare for the website and Supabase for the server code and the database. Other regional Mahjong variants are outside the current release.
+Version 1 covers Hong Kong Mahjong scorekeeping. Wireless TV score display is planned for Version 1 · Release 2. Version 2 · Release 1, a web game-room release, is planned in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). That note records the 2 December 2026 answers: Cloudflare Workers serves the website, Supabase holds the server code and the database, Google delivers the email verification code, and the login, create-room, and join screens are designed on `v2/ui`. Version 1 · Release 1 must not use those rooms. Other regional Mahjong variants are outside the current release.
