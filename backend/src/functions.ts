@@ -112,12 +112,18 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (!isRoomDocument(parsed)) return invalid('The game document is unreadable.');
   const saved = await server.store.saveDocument(found.room.id, save.updatedAt, parsed, server.now());
   if (saved.status === 'conflict') {
+    await server.store.recordRefused(found.room.id, {
+      updatedAtSent: save.updatedAt,
+      document: parsed,
+      recordedAt: server.now().toISOString(),
+    });
     return {
       status: 409,
       body: {
         error: { code: 'conflict', message: 'The room changed since this save was read.' },
         updatedAt: saved.room.updatedAt,
         document: saved.room.document,
+        refused: parsed,
       },
     };
   }

@@ -16,10 +16,12 @@ export type CloudDocument = {
 
 export class SaveConflict extends Error {
   readonly document: CloudDocument;
+  readonly refused: CloudDocument | null;
 
-  constructor(document: CloudDocument) {
+  constructor(document: CloudDocument, refused: CloudDocument | null = null) {
     super('The room changed since this save was read.');
     this.document = document;
+    this.refused = refused;
   }
 }
 
@@ -43,7 +45,7 @@ export function createCloudRepositories(options: {
     if (result.status === 409 && isCloudDocument(body.document) && typeof body.updatedAt === 'string') {
       document = body.document;
       updatedAt = body.updatedAt;
-      throw new SaveConflict(body.document);
+      throw new SaveConflict(body.document, isCloudDocument(body.refused) ? body.refused : null);
     }
     if (result.status !== 200 || typeof body.updatedAt !== 'string' || !isCloudDocument(body.document)) {
       throw new Error('The room did not save.');

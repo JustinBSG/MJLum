@@ -20,11 +20,19 @@ export type RoomStore = {
     document: RoomDocument,
     now: Date,
   ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
+  recordRefused(roomId: string, entry: RefusedSave): Promise<void>;
+};
+
+export type RefusedSave = {
+  updatedAtSent: string;
+  document: RoomDocument;
+  recordedAt: string;
 };
 
 export class MemoryRoomStore implements RoomStore {
   private readonly rows = new Map<string, RoomRow>();
   private readonly disabled = new Map<string, string>();
+  private readonly refused = new Map<string, RefusedSave[]>();
   private readonly ids: () => string;
 
   constructor(ids?: () => string) {
@@ -113,6 +121,12 @@ export class MemoryRoomStore implements RoomStore {
     };
     row.updatedAt = now.toISOString();
     return { status: 'saved' as const, room: clone(row) };
+  }
+
+  async recordRefused(roomId: string, entry: RefusedSave): Promise<void> {
+    const list = this.refused.get(roomId) ?? [];
+    list.push(entry);
+    this.refused.set(roomId, list);
   }
 
   private codeTaken(code: string): boolean {
@@ -269,6 +283,18 @@ export function createPostgrestRoomStore(options: {
       const current = await this.getById(roomId);
       if (!current) throw new Error('Unknown room.');
       return { status: 'conflict' as const, room: current };
+    },
+    async recordRefused(roomId, entry) {
+      await send(fetchImpl, `${base}/rest/v1/refused_saves`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          room_id: roomId,
+          updated_at_sent: entry.updatedAtSent,
+          document: entry.document,
+          recorded_at: entry.recordedAt,
+        }),
+      });
     },
   };
 }
