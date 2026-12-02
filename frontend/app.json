@@ -7,28 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "mjlum",
     "userInterfaceStyle": "light",
-    "ios": {
-      "bundleIdentifier": "com.justinbsg.mjlum",
-      "icon": "./assets/images/icon.png",
-      "infoPlist": {
-        "CFBundleDevelopmentRegion": "zh-Hant-HK",
-        "CFBundleLocalizations": [
-          "zh-Hant-HK"
-        ]
-      },
-      "buildNumber": "1"
-    },
-    "android": {
-      "package": "com.justinbsg.mjlum",
-      "allowBackup": false,
-      "adaptiveIcon": {
-        "backgroundColor": "#1E3A8A",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "versionCode": 1
-    },
     "web": {
       "output": "server",
       "favicon": "./assets/images/favicon.png"
@@ -43,7 +21,6 @@
           "imageWidth": 180
         }
       ],
-      "expo-sqlite",
       [
         "expo-localization",
         {
@@ -63,9 +40,6 @@
         "asyncRoutes": {
           "web": true
         }
-      },
-      "eas": {
-        "projectId": "930fdbd5-d9e8-4cc2-8340-74718a08ace2"
       }
     }
   }

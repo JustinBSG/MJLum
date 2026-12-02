@@ -26,4 +26,4 @@ Expose control semantics, accessible names, and selected/disabled states. Use a 
 
 ## Brand icon
 
-Use an original rounded red-dragon Mahjong tile mascot with a white face, navy outline and smile, and dark-green tile base. The app icon has a solid navy background; Home and the splash screen use the transparent mascot. The vector source is `app/src/constants/brand.ts`. Run `npm run generate:brand` from `app` to export iOS, Android, web, and splash assets.
+Use an original rounded red-dragon Mahjong tile mascot with a white face, navy outline and smile, and dark-green tile base. The app icon has a solid navy background; Home and the splash screen use the transparent mascot. The vector source is `frontend/src/constants/brand.ts`. Run `npm run generate:brand` from `frontend` to export the icon and splash assets.

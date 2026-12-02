@@ -2,7 +2,7 @@
 
 Current device deployment and standalone installation steps are in the [Android and iOS installation guide](deployment.md), including free iPhone signing and offline verification.
 
-**Release status, 17 November 2026: Version 1 · Release 1 (1.0.0) has completed UAT.** Current run and validation commands are in the [App README](../app/README.md); release scope is in [v1.0.0](releases/v1.0.0.md). The package investigation from 14–15 November 2026 below is retained as historical background. Installed versions are defined by `app/package-lock.json`.
+**Release status, 17 November 2026: Version 1 · Release 1 (1.0.0) has completed UAT.** Current run and validation commands for this branch are in the [web client README](../frontend/README.md); Version 1 release scope is in [v1.0.0](releases/v1.0.0.md). The package investigation from 14–15 November 2026 below is retained as historical background. Installed versions for the web client are defined by `frontend/package-lock.json`.
 
 **Version 2 · Release 1 is planned** as a web game-room release and is recorded in [v2.0.0](releases/v2.0.0.md). The web client framework is in [frontend/](../frontend/). The server framework is in [backend/](../backend/). Feature behavior is not filled in. Run `npm test` in each of those directories. Version 1 on iOS and Android stays offline and local, without those rooms. The wireless second-screen plan below remains Version 1 · Release 2.
 

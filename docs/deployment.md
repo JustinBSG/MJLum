@@ -2,6 +2,8 @@
 
 For MJLum Version 1 · Release 1 (`1.0.0`, build `1`). Instructions checked on 17 November 2026 (Asia/Hong_Kong).
 
+This guide describes the Version 1 phone installers. Those native projects are on the Version 1 branches. This branch is the web client in `frontend/` and the server in `backend/`. Paths below that name `app/` refer to the Version 1 tree.
+
 A standalone build installs **麻雀諗** as its own app, with JavaScript and assets included. The scorekeeper can run without Expo Go, Metro, USB, or a computer on the same Wi-Fi. Sessions use the phone's local SQLite database.
 
 Building, downloading, and signing require internet access. Apple may also require signing verification before a device can launch an app. These requirements are separate from MJLum's offline scorekeeping. This guide does not indicate that an installer has already been built or uploaded.

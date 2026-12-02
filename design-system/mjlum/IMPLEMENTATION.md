@@ -15,6 +15,6 @@ Visual design follows [MASTER.md](MASTER.md). Functionality and scoring follow [
 - **Settlement:** non-zero net balances and the unallocated pool. **Statistics:** existing counts, rates, titles, and radar charts.
 - **Dice:** SVG faces and short rolling animation that respects reduced-motion preferences.
 
-Shared components are in `app/src/components/`. Action icons use Lucide SVG; the Mahjong brand icon is original vector artwork. The production platforms are iOS and Android with local SQLite storage. The web version is a preview with an in-memory database. The delivered theme is light.
+Shared components are in `frontend/src/components/`. Action icons use Lucide SVG; the Mahjong brand icon is original vector artwork. On this branch the client is the web app, and the open game is an in-memory stand-in until the cloud room is connected. The delivered theme is light.
 
-Dependencies are pinned in `app/package-lock.json`. `@resvg/resvg-js` is a development dependency for brand-asset export, not an app native module. The in-app loading screen works in Expo Go; verify the native splash in a standalone installation.
+Dependencies are pinned in `frontend/package-lock.json`. `@resvg/resvg-js` is a development dependency for brand-asset export, not an app native module. The in-app loading screen works in Expo Go; verify the native splash in a standalone installation.

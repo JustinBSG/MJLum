@@ -13,7 +13,7 @@ MJLum (麻雀諗) is a scorekeeper for in-person Hong Kong Mahjong. The third ch
 | [product.md](product.md) | Entry point to product rules |
 | [features.md](features.md) | Implemented features and interface interactions |
 | [development.md](development.md) | Development background, second-release TV display planning including planned Spotify now-playing info, planned phone info and an AirPlay notification setting for the release after AirPlay, and a later-planning note on YouTube sharing the AirPlay screen |
-| [../app/README.md](../app/README.md) | Environment setup, Expo Go, validation, and asset-generation commands |
+| [../frontend/README.md](../frontend/README.md) | Version 2 web client, checks, and asset-generation commands |
 | [../design-system/mjlum/MASTER.md](../design-system/mjlum/MASTER.md) | Adopted design system |
 | [../design-system/mjlum/IMPLEMENTATION.md](../design-system/mjlum/IMPLEMENTATION.md) | Screen mapping and shared components |
 | [ui-ux-pro-max-skill.md](ui-ux-pro-max-skill.md) | Design-skill installation and usage background |

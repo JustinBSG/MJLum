@@ -1,8 +1,8 @@
 # MJLum — 麻雀諗
 
-A mobile scorekeeper for in-person Hong Kong Mahjong. Record winning hands, track player balances, and review settlement totals while everyone plays with physical tiles.
+A scorekeeper for in-person Hong Kong Mahjong. Record winning hands, track player balances, and review settlement totals while everyone plays with physical tiles. The interface is Traditional Chinese (Hong Kong).
 
-MJLum runs on one device at the table, stores records locally, and requires no account. The app has no ads, cloud sync, or session-data sharing. Its interface is Traditional Chinese (Hong Kong).
+This branch is the Version 2 web client and server. The open game is an in-memory stand-in until the cloud room is connected. Version 1 runs on one phone, stores records in SQLite, and requires no account. That phone app is on `main` and `uat`.
 
 ## Current release
 
@@ -31,33 +31,25 @@ Scoring follows the documented product rules. Unsupported combinations remain bl
 
 ## Quick start
 
-You need Node.js **22.13+ within the 22.x series**, or **24.3+ within the 24.x series**, npm, and Expo Go on your phone.
+This branch is Version 2. The web client is in [`frontend/`](frontend/). The server is in [`backend/`](backend/). Version 1 on iOS and Android, including the phone SQLite store, is on `main` and `uat`.
+
+You need Node.js **22.13+ within the 22.x series**, or **24.3+ within the 24.x series**, and npm.
 
 From the repository root:
 
 ```powershell
-cd app
+cd frontend
 npm ci
-npx expo start --go --lan
+npm run web
 ```
 
-Connect your phone and computer to the same Wi-Fi network, then scan the QR code shown in the terminal. Keep the terminal running while testing.
-
-If the app still shows an older interface, first update your checkout, then restart Expo with a clean bundler cache:
-
-```powershell
-npx expo start --go --lan --clear
-```
-
-Expo Go supports UI testing and the in-app loading screen. Validate the complete native splash screen and home-screen icon in a standalone build.
-
-To install the app on a phone and use it without Metro or the same Wi-Fi network, follow the [standalone installation guide](docs/deployment.md). It covers Android APKs, free iPhone installation with Xcode, and iOS distribution through EAS and TestFlight.
+The open game is an in-memory stand-in until the cloud room save is connected. A refresh clears it. Phone installers for Version 1 are described in the [standalone installation guide](docs/deployment.md); those native projects are on the Version 1 branches.
 
 ## Development
 
-The app uses **Expo SDK 58**, **React Native 0.88**, **React 19.3**, **Expo Router**, and **SQLite**. Dependency versions are pinned in [`app/package-lock.json`](app/package-lock.json).
+This branch is Version 2. The web client uses **Expo SDK 58**, **React Native 0.88**, **React 19.3**, and **Expo Router**. Dependency versions are pinned in [`frontend/package-lock.json`](frontend/package-lock.json). The server is in [`backend/`](backend/). Version 1 on iOS and Android, including its SQLite store, is not in this tree.
 
-Run checks from the `app` directory:
+Run checks from the `frontend` directory:
 
 ```powershell
 npm run lint
@@ -65,21 +57,20 @@ npx tsc --noEmit
 npm test
 ```
 
-The release passed lint, TypeScript, 103 automated tests, and production bundle exports for iOS and Android.
+Checks for this branch are lint, TypeScript, and `npm test` in `frontend/` and `backend/`.
 
 | Location | Purpose |
 |---|---|
-| [`app/src/app/`](app/src/app/) | Screens and navigation |
-| [`app/src/components/`](app/src/components/) | Shared controls, tables, score displays, and animations |
-| [`app/src/session/`](app/src/session/) | Session state, hand processing, history, and statistics |
-| [`app/src/rules/`](app/src/rules/) | Presets and custom rule configuration |
-| [`app/src/score/`](app/src/score/) | Exact-score arithmetic |
-| [`app/src/storage/`](app/src/storage/) | Local SQLite storage |
-| [`frontend/`](frontend/) | Version 2 web client framework |
-| [`backend/`](backend/) | Version 2 Supabase server framework |
+| [`frontend/src/app/`](frontend/src/app/) | Screens and navigation |
+| [`frontend/src/components/`](frontend/src/components/) | Shared controls, tables, score displays, and animations |
+| [`frontend/src/session/`](frontend/src/session/) | Session state, hand processing, history, and statistics |
+| [`frontend/src/rules/`](frontend/src/rules/) | Presets and custom rule configuration |
+| [`frontend/src/score/`](frontend/src/score/) | Exact-score arithmetic |
+| [`frontend/`](frontend/) | Version 2 web client |
+| [`backend/`](backend/) | Version 2 Supabase server |
 | [`design-system/mjlum/`](design-system/mjlum/) | Visual guidelines and implementation notes |
 
-iOS and Android persist records locally. The web version is an interface preview with in-memory storage; refreshing it clears that preview's data.
+The open game on this branch is an in-memory stand-in until the cloud room save is connected. A refresh clears it.
 
 ## Documentation
 
@@ -91,7 +82,7 @@ iOS and Android persist records locally. The web version is an interface preview
 | [Standalone installation](docs/deployment.md) | Android APK, free iPhone signing, EAS distribution, offline checks, and troubleshooting |
 | [Product and scoring guide](docs/guide.md) | Scoring rules, session behavior, and evidence behind decisions |
 | [Feature guide](docs/features.md) | Implemented features and interactions |
-| [App development guide](app/README.md) | Setup, checks, storage, and brand-asset generation |
+| [Web client](frontend/README.md) | Version 2 client, checks, and brand-asset generation |
 | [Design system](design-system/mjlum/MASTER.md) | Colors, typography, accessibility, and interaction guidelines |
 
 Version 1 covers Hong Kong Mahjong scorekeeping. Wireless TV score display is planned for Version 1 · Release 2. Version 2 · Release 1, a web game-room release, is planned in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The web client framework is in [frontend/](frontend/) and the server framework is in [backend/](backend/). Feature behavior is not filled in. Version 1 on iOS and Android stays offline and local, without those rooms. Other regional Mahjong variants are outside the current release.

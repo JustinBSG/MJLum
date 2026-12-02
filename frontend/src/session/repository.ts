@@ -5,7 +5,7 @@ import type { SessionRepository } from './repository-types.ts';
 
 const memory = createMemorySessionRepository();
 
-/** Web is not a first-release platform. This keeps the session screens tappable in a browser. */
+/** In-memory stand-in until the cloud room save is connected. A refresh clears it. */
 export function useSessionRepository(): SessionRepository {
   return useMemo(() => memory, []);
 }

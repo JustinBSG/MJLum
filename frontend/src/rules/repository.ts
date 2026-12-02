@@ -5,7 +5,7 @@ import type { RuleRepository } from './repository-types.ts';
 
 const memory = createMemoryRuleRepository();
 
-/** Web is not a first-release platform. This keeps the setup screens tappable in a browser. */
+/** In-memory stand-in until the cloud room save is connected. A refresh clears it. */
 export function useRuleRepository(): RuleRepository {
   return useMemo(() => memory, []);
 }
