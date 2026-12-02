@@ -6,7 +6,7 @@ The service-role key stays here. The public site in `frontend/` receives only th
 
 The room row is `public.rooms`: one JSON document for the open game, past games, rules, and the latest dice roll. `anon` and `authenticated` cannot read or write it. Create the project and apply the migration as described in [supabase/README.md](supabase/README.md). The project is not created yet, and it is not the Travel Bill Splitting database.
 
-`check-room-code`, `generate-room-code`, and `close-room-code` issue, replace, close, and check a code. They do not yet require a GM login. `save-game`, `delete-room`, and `expire-rooms` still answer `not_implemented`.
+`check-room-code`, `generate-room-code`, and `close-room-code` issue, replace, close, and check a code. A GM must be logged in to create, replace, or close a code. A player check is read-only. `save-game` refuses a player and a non-member, then still answers `not_implemented` until cloud save. `delete-room` requires a GM and then answers `not_implemented`. `expire-rooms` still answers `not_implemented`.
 
 | Function | Feature branch |
 |---|---|
