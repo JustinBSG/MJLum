@@ -75,6 +75,8 @@ The release passed lint, TypeScript, 103 automated tests, and production bundle 
 | [`app/src/rules/`](app/src/rules/) | Presets and custom rule configuration |
 | [`app/src/score/`](app/src/score/) | Exact-score arithmetic |
 | [`app/src/storage/`](app/src/storage/) | Local SQLite storage |
+| [`frontend/`](frontend/) | Version 2 web client framework |
+| [`backend/`](backend/) | Version 2 Supabase server framework |
 | [`design-system/mjlum/`](design-system/mjlum/) | Visual guidelines and implementation notes |
 
 iOS and Android persist records locally. The web version is an interface preview with in-memory storage; refreshing it clears that preview's data.
