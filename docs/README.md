@@ -7,7 +7,7 @@ MJLum (麻雀諗) is a scorekeeper for in-person Hong Kong Mahjong. The third ch
 | Document | Purpose |
 |---|---|
 | [releases/v1.0.0.md](releases/v1.0.0.md) | First-release scope, provenance, versions, and validation record |
-| [releases/v2.0.0.md](releases/v2.0.0.md) | Planned Version 2 · Release 1: web game rooms in a cloud database |
+| [releases/v2.0.0.md](releases/v2.0.0.md) | Planned Version 2 · Release 1, including a suggestion for the website, server code, and database |
 | [deployment.md](deployment.md) | Android APKs, free iPhone installation and renewal, EAS/TestFlight, offline checks, and troubleshooting |
 | [guide.md](guide.md) | Scoring, session behavior, and product decisions, with reference evidence distinguished from inference |
 | [product.md](product.md) | Entry point to product rules |
