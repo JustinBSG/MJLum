@@ -6,7 +6,7 @@ The service-role key stays here. The public site in `frontend/` receives only th
 
 The room row is `public.rooms`: one JSON document for the open game, past games, rules, and the latest dice roll. `anon` and `authenticated` cannot read or write it. Create the project and apply the migration as described in [supabase/README.md](supabase/README.md). The project is not created yet, and it is not the Travel Bill Splitting database.
 
-These functions are the framework. Each one answers `not_implemented` until its feature branch fills it in:
+`check-room-code`, `generate-room-code`, and `close-room-code` issue, replace, close, and check a code. They do not yet require a GM login. `save-game`, `delete-room`, and `expire-rooms` still answer `not_implemented`.
 
 | Function | Feature branch |
 |---|---|
@@ -14,7 +14,7 @@ These functions are the framework. Each one answers `not_implemented` until its 
 | `save-game` | `v2/features/cloud-save` and `v2/features/two-gm-save` |
 | `delete-room`, `expire-rooms` | `v2/features/retention` |
 
-A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. The room row belongs in `v2/features/room-database`. GM login uses Supabase Auth on `v2/features/gm-login`.
+A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. GM login uses Supabase Auth on `v2/features/gm-login`. The deployed functions need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Until those are set, a function answers `project_unprovisioned`.
 
 ```bash
 npm test
