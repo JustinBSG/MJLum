@@ -1,5 +1,6 @@
 import { verifyAccessToken } from '../../../src/auth.ts';
 import { configureServer, handle } from '../../../src/functions.ts';
+import { broadcastRoom } from '../../../src/live.ts';
 import { createPostgrestRoomStore } from '../../../src/store.ts';
 
 /** Supabase Edge Function entry. The service-role key is read from the function env, never from the browser. */
@@ -27,8 +28,26 @@ export function serveEndpoint(name: string): void {
       ? await verifyAccessToken({ url, anonKey, accessToken: token })
       : null;
     const result = await handle(name, body, { gm });
+    if (url && serviceRoleKey) await publishLive(url, serviceRoleKey, result.body);
     return json(request, result.status, result.body);
   });
+}
+
+async function publishLive(url: string, serviceRoleKey: string, body: unknown): Promise<void> {
+  if (!isRecord(body) || typeof body.roomCode !== 'string' || typeof body.updatedAt !== 'string' || !isRecord(body.document)) return;
+  await broadcastRoom({
+    url,
+    serviceRoleKey,
+    event: { roomCode: body.roomCode, updatedAt: body.updatedAt, document: body.document as never, dice: body.dice ?? null },
+    fetchImpl: async (broadcastUrl, init) => {
+      const response = await fetch(broadcastUrl, init);
+      return { ok: response.ok, status: response.status };
+    },
+  }).catch(() => undefined);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function json(request: Request, status: number, body: unknown): Response {

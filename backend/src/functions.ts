@@ -3,6 +3,7 @@ import { generateRoomCode } from './code.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
+import { MemoryLive, type LiveHub } from './live.ts';
 import { MemoryRoomStore, type RoomStore } from './store.ts';
 
 export type CallContext = { gm?: GmIdentity | null };
@@ -18,6 +19,7 @@ type Server = {
   store: RoomStore;
   random: () => number;
   now: () => Date;
+  live: LiveHub;
 };
 
 let server: Server = defaultServer();
@@ -127,7 +129,14 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
       },
     };
   }
-  return ok({ roomId: saved.room.id, updatedAt: saved.room.updatedAt, document: saved.room.document });
+  const event = {
+    roomCode: save.roomCode,
+    updatedAt: saved.room.updatedAt,
+    document: saved.room.document,
+    dice: saved.room.document.dice,
+  };
+  server.live.publish(event);
+  return ok({ roomId: saved.room.id, roomCode: save.roomCode, updatedAt: saved.room.updatedAt, document: saved.room.document, dice: event.dice });
 }
 
 async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
@@ -192,5 +201,5 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function defaultServer(): Server {
-  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date() };
+  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date(), live: new MemoryLive() };
 }

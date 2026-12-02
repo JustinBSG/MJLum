@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import Svg, { Circle, Rect } from "react-native-svg";
 import { Minus, Plus } from "lucide-react-native";
+import { reportDiceRoll } from "@/live";
 import {
   clampDiceCount,
   MIN_DICE,
@@ -104,6 +105,7 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
     if (reduceMotion) {
       setFaces(final.faces);
       setResult(final);
+      reportDiceRoll(final);
       return;
     }
     locked.current = true;
@@ -130,6 +132,7 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
       if (!finished) return;
       setFaces(final.faces);
       setResult(final);
+      reportDiceRoll(final);
       setRolling(false);
     });
   }
