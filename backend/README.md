@@ -14,7 +14,7 @@ The room row is `public.rooms`: one JSON document for the open game, past games,
 | `save-game` | `v2/features/cloud-save` and `v2/features/two-gm-save` |
 | `delete-room`, `expire-rooms` | `v2/features/retention` |
 
-A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. GM login uses Supabase Auth on `v2/features/gm-login`. The deployed functions need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Until those are set, a function answers `project_unprovisioned`.
+A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. GM login is Google or an email code through Supabase Auth. The email code is delivered by Google SMTP once `GM_MAIL_FROM` is set at deploy. The address is not in this repo. The deployed functions need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Until those are set, a function answers `project_unprovisioned`.
 
 ```bash
 npm test
