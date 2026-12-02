@@ -60,7 +60,7 @@ The following points are decided for Version 2 · Release 1:
 - A GM and a player both log in, with a Google account or an email verification code. Login is how an account returns to rooms it has joined. The account that creates a room is its GM, and is the only GM until a GM assigns that role to another player in the room. A code or a share link joins a logged-in account as a player. The account enters its name for that room. A player can only read. The room code, the one-year keep, and a GM delete are recorded in the release record.
 - Scoring includes the reference options whose formulas are recorded below, such as 半銃, 詐糊, 出銃者包自摸, 出銃者包輸, and Jackpot. Formulas that still have not been demonstrated remain unspecified and must not be invented. This release scores Hong Kong mahjong only. 台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 stay deferred. Utilities are statistics, titles, a radar chart, a dice utility, and fan-help.
 - The room keeps the open game, past games, the points in those games, and that room's rules. It stands in for the Version 1 device. The code is not sent by email. The code alone does not open the room.
-- After login, an account sees the rooms it has joined and its role in each one. A television browser opening a player link is not part of this release.
+- After login, an account sees the rooms it has joined and its role in each one. That screen also creates a new game room. A television browser opening a player link is not part of this release.
 - Scoring, session, and settings behavior follow the local reference where that behavior is established, as recorded in the sections below. Behavior that was not found in the reference remains unspecified.
 
 ## This release
@@ -78,7 +78,7 @@ The scorekeeper screens are implemented. Their mapping is in [features.md](featu
 - **Settlement:** a view of current net session balances. 麻雀諗 shows those results and lets the players finish payment themselves (product decision). Details are in the Settlement section.
 - **Statistics, titles, and radar chart:** session-wide statistics follow the local reference where that behaviour is established. Title-award rules, rate denominators, the 平均番數 formula, and the radar mapping are the 15 November 2026 麻雀諗 product decisions recorded below.
 - **Dice utility and fan-help:** table utilities. Their established behaviour, the 麻雀諗 dice purpose, and the demonstrated 番數? text are recorded below. Viewers see a roll.
-- **Room access:** both roles log in. After login, the account sees the rooms it has joined and its role in each one. A code or a share link joins that account as a player. A GM writes. A player reads. There is no separate result-card or settlement export.
+- **Room access:** both roles log in. After login, the account sees the rooms it has joined and its role in each one, and can create a new game room from that screen. A code or a share link joins that account as a player. A GM writes. A player reads. There is no separate result-card or settlement export.
 - **Settings:** follow the local reference, as listed in the Settings section. The app itself is ad-free (this is a product rule, not an optional setting), and the UI language and locale is Traditional Chinese — Hong Kong only.
 - **History:** the room keeps the open game and past games. The screens that browse them are in the feature guide.
 
@@ -91,7 +91,7 @@ Intended use, at a high level:
 1. People play Hong Kong Mahjong in person with physical tiles.
 2. A GM keeps the table's scores in 麻雀諗. The GM enters who won, the fan value, and how the win happened; the app applies the chosen score table. A logged-in player can read the same room.
 
-Screen layout for the scorekeeper is the implemented interface in [features.md](features.md). After login, the account sees the rooms it has joined.
+Screen layout for the scorekeeper is the implemented interface in [features.md](features.md). After login, the account sees the rooms it has joined, with a control to create a game room and a control to enter one by code.
 
 ## Platforms
 
@@ -639,7 +639,6 @@ Resolved, 14 November 2026, and recorded in the sections above (kept here only a
 
 Still open for this release, and recorded in [releases/v2.0.0.md](releases/v2.0.0.md) rather than given a formula here:
 
-- Where the logged-in creator starts a room. The 3 December decision records the login screen, the joined-room list with each role, and entering by code or share link. It does not place the control that creates a room.
 - Scoring cases the guide does not record a formula for. Those stay blocked: 一炮多響 together with 包自摸 or 包輸; 例牌 together with 詐糊 or 一炮多響; fan-help text beyond the short popup; typing over the calculated total while entering a hand; and fan rows that were never opened when 滿糊 is set past the demonstrated table.
 
 New decided rules should be added to the sections above and removed from this list.

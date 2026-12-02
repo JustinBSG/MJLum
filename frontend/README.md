@@ -6,7 +6,7 @@ The Version 2 web client. Cloudflare Workers serves this site as a static Expo w
 
 Until a room is bound, a refresh still clears the in-memory game. `createCloudRepositories` is the cloud `SessionRepository` and `RuleRepository`. `v2/ui` binds that room.
 
-The 3 December entry decision is in the [release record](../docs/releases/v2.0.0.md). The first screen is login, by a Google account or an email verification code. After login, the account sees the rooms it has joined and its role in each one, and can enter another room with a code. A share link requires login, then enters that room. The entry screens on `v2/ui` are the earlier flow until they are changed.
+The 3 December entry decision is in the [release record](../docs/releases/v2.0.0.md). The first screen is login, by a Google account or an email verification code. After login, the account sees the rooms it has joined and its role in each one, and can create a new game room or enter another room with a code. A share link requires login, then enters that room. The entry screens on `v2/ui` are the earlier flow until they are changed.
 
 ```bash
 npm test
