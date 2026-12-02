@@ -1,0 +1,183 @@
+import { addOneYear, emptyDocument, isRoomDocument, type RoomDocument, type RoomRow } from './room.ts';
+
+export type RoomStore = {
+  create(now: Date): Promise<RoomRow>;
+  getById(id: string): Promise<RoomRow | null>;
+  list(): Promise<RoomRow[]>;
+};
+
+export class MemoryRoomStore implements RoomStore {
+  private readonly rows = new Map<string, RoomRow>();
+  private readonly ids: () => string;
+
+  constructor(ids?: () => string) {
+    this.ids = ids ?? randomId;
+  }
+
+  async create(now: Date): Promise<RoomRow> {
+    const createdAt = now.toISOString();
+    const row: RoomRow = {
+      id: this.ids(),
+      code: null,
+      createdAt,
+      updatedAt: createdAt,
+      expiresAt: addOneYear(now).toISOString(),
+      document: emptyDocument(),
+    };
+    this.rows.set(row.id, clone(row));
+    return clone(row);
+  }
+
+  async getById(id: string): Promise<RoomRow | null> {
+    const row = this.rows.get(id);
+    return row ? clone(row) : null;
+  }
+
+  async list(): Promise<RoomRow[]> {
+    return [...this.rows.values()].map(clone);
+  }
+}
+
+export type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string },
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+
+export function createPostgrestRoomStore(options: {
+  url: string;
+  serviceRoleKey: string;
+  fetchImpl?: FetchLike;
+}): RoomStore {
+  const base = options.url.replace(/\/$/, '');
+  const fetchImpl = options.fetchImpl ?? nodeFetch;
+  const headers = {
+    apikey: options.serviceRoleKey,
+    authorization: `Bearer ${options.serviceRoleKey}`,
+    'content-type': 'application/json',
+  };
+
+  return {
+    async create(now) {
+      const createdAt = now.toISOString();
+      const rows = await request(fetchImpl, `${base}/rest/v1/rooms`, {
+        method: 'POST',
+        headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({
+          code: null,
+          created_at: createdAt,
+          updated_at: createdAt,
+          expires_at: addOneYear(now).toISOString(),
+          document: emptyDocument(),
+        }),
+      });
+      return one(rows, 'create');
+    },
+    async getById(id) {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(id)}&select=id,code,created_at,updated_at,expires_at,document`,
+        { method: 'GET', headers },
+      );
+      return rows[0] ? fromDb(rows[0]) : null;
+    },
+    async list() {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?select=id,code,created_at,updated_at,expires_at,document`,
+        { method: 'GET', headers },
+      );
+      return rows.map(fromDb);
+    },
+  };
+}
+
+export function roomStoreFromEnv(env: Record<string, string | undefined>, fetchImpl?: FetchLike): RoomStore {
+  const url = env.SUPABASE_URL?.trim();
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (url && serviceRoleKey) return createPostgrestRoomStore({ url, serviceRoleKey, fetchImpl });
+  return new MemoryRoomStore();
+}
+
+type DbRoom = {
+  id: string;
+  code: string | null;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+  document: RoomDocument;
+};
+
+async function request(fetchImpl: FetchLike, url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<DbRoom[]> {
+  const response = await fetchImpl(url, init);
+  if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
+  const body: unknown = await response.json();
+  if (!Array.isArray(body)) throw new Error('The room database returned an unreadable row.');
+  return body.map(readDb);
+}
+
+function one(rows: DbRoom[], action: string): RoomRow {
+  const row = rows[0];
+  if (!row) throw new Error(`The room database did not return a row for ${action}.`);
+  return fromDb(row);
+}
+
+function readDb(value: unknown): DbRoom {
+  if (!isRecord(value)) throw new Error('The room database returned an unreadable row.');
+  if (typeof value.id !== 'string') throw new Error('The room database returned an unreadable row.');
+  if (value.code !== null && typeof value.code !== 'string') throw new Error('The room database returned an unreadable row.');
+  if (typeof value.created_at !== 'string' || typeof value.updated_at !== 'string' || typeof value.expires_at !== 'string') {
+    throw new Error('The room database returned an unreadable row.');
+  }
+  if (!isRoomDocument(value.document)) throw new Error('The room database returned an unreadable document.');
+  return {
+    id: value.id,
+    code: value.code,
+    created_at: value.created_at,
+    updated_at: value.updated_at,
+    expires_at: value.expires_at,
+    document: value.document,
+  };
+}
+
+function fromDb(row: DbRoom): RoomRow {
+  return {
+    id: row.id,
+    code: row.code,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    expiresAt: row.expires_at,
+    document: row.document,
+  };
+}
+
+function clone(row: RoomRow): RoomRow {
+  return {
+    id: row.id,
+    code: row.code,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    expiresAt: row.expiresAt,
+    document: {
+      open: row.document.open,
+      archived: [...row.document.archived],
+      rules: { saved: [...row.document.rules.saved], active: row.document.rules.active },
+      dice: row.document.dice,
+    },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function randomId(): string {
+  const cryptoApi = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (!cryptoApi?.randomUUID) throw new Error('This server has no randomUUID.');
+  return cryptoApi.randomUUID();
+}
+
+const nodeFetch: FetchLike = async (url, init) => {
+  const fetchImpl = (globalThis as { fetch?: FetchLike }).fetch;
+  if (!fetchImpl) throw new Error('This server has no fetch.');
+  return fetchImpl(url, init);
+};
