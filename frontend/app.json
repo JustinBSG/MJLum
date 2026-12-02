@@ -8,7 +8,7 @@
     "scheme": "mjlum",
     "userInterfaceStyle": "light",
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -36,11 +36,7 @@
     },
     "extra": {
       "release": 1,
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      }
+      "router": {}
     }
   }
 }
