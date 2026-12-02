@@ -35,7 +35,7 @@ Run lint and typecheck before declaring any task done.
 npx expo start --web
 ```
 
-Cloudflare Workers serves the exported site. This tree has no iOS or Android project and no phone SQLite store. Version 1 native builds stay on the Version 1 branches.
+Cloudflare Workers serves the static web export (`npm run build:cloudflare`, then `npx wrangler deploy`). `web.output` is `single`. This tree has no iOS or Android project and no phone SQLite store. Version 1 native builds stay on the Version 1 branches.
 
 ## Rules
 
