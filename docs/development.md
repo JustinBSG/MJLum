@@ -4,7 +4,7 @@ Current device deployment and standalone installation steps are in the [Android 
 
 **Release status, 17 November 2026: Version 1 · Release 1 (1.0.0) has completed UAT.** Current run and validation commands are in the [App README](../app/README.md); release scope is in [v1.0.0](releases/v1.0.0.md). The package investigation from 14–15 November 2026 below is retained as historical background. Installed versions are defined by `app/package-lock.json`.
 
-**Version 2 · Release 1 is planned** as a web game-room release and is recorded in [v2.0.0](releases/v2.0.0.md). The 2 December 2026 answers are in that note: Cloudflare Workers serves the website, Supabase holds the server code and the database, Google delivers the email verification code, and the login, create-room, and join screens are designed on `v2/ui`. Version 1 · Release 1 must not use those rooms. It is not implemented. The wireless second-screen plan below remains Version 1 · Release 2.
+**Version 2 · Release 1 is planned** as a web game-room release and is recorded in [v2.0.0](releases/v2.0.0.md). The 2 December 2026 answers are in that note: Cloudflare Workers serves the website, Supabase holds the server code and the database, Google delivers the email verification code, and the login, create-room, and join screens are designed on `v2/ui`. Version 1 on iOS and Android stays offline and local, without those rooms. It is not implemented. The wireless second-screen plan below remains Version 1 · Release 2.
 
 Documentation is in English; the app interface remains Traditional Chinese (Hong Kong). The original screen label 現時賽果 means Current Scores; 半銃 means half-discard payment. See the [guide glossary](guide.md#interface-and-rule-terminology) for other literal labels.
 
