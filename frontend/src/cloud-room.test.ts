@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import type { RoomClient } from './api.ts';
+import { createCloudRepositories, SaveConflict, type CloudDocument } from './cloud-room.ts';
+import { createCustomDraft } from './rules/setup.ts';
+import { startSession } from './session/session.ts';
+
+describe('cloud repositories', () => {
+  it('round-trips a game and a rule setup for a GM', async () => {
+    let updatedAt = '2026-12-02T01:00:00.000Z';
+    let stored = emptyCloud();
+    const repos = createCloudRepositories({
+      client: fakeClient(async (body) => {
+        stored = JSON.parse(body.document) as CloudDocument;
+        updatedAt = '2026-12-02T02:00:00.000Z';
+        return { status: 200, body: { updatedAt, document: stored } };
+      }),
+      roomCode: '222222',
+      role: 'gm',
+      initial: { updatedAt, document: stored },
+    });
+    const session = startSession({
+      rules: createCustomDraft(),
+      names: ['甲家', '乙家', '丙家', '丁家'],
+      dealerIndex: 0,
+      startedAt: '2026-12-02T01:00:00.000Z',
+    });
+    await repos.sessions.saveOpen(session);
+    assert.equal((await repos.sessions.getOpen())?.id, session.id);
+    const rules = createCustomDraft();
+    await repos.rules.save(rules);
+    await repos.rules.setActive(rules);
+    assert.equal((await repos.rules.listSaved())[0]?.id, rules.id);
+    assert.equal((await repos.rules.getActive())?.id, rules.id);
+  });
+
+  it('refuses a player write before the request', async () => {
+    let called = false;
+    const repos = createCloudRepositories({
+      client: fakeClient(async () => {
+        called = true;
+        return { status: 200, body: {} };
+      }),
+      roomCode: '222222',
+      role: 'player',
+      initial: { updatedAt: '2026-12-02T01:00:00.000Z', document: emptyCloud() },
+    });
+    const session = startSession({
+      rules: createCustomDraft(),
+      names: ['甲家', '乙家', '丙家', '丁家'],
+      dealerIndex: 0,
+      startedAt: '2026-12-02T01:00:00.000Z',
+    });
+    await assert.rejects(() => repos.sessions.saveOpen(session), /player cannot write/);
+    assert.equal(called, false);
+  });
+
+  it('keeps the other save when updated_at is stale', async () => {
+    const kept = emptyCloud();
+    const repos = createCloudRepositories({
+      client: fakeClient(async () => ({
+        status: 409,
+        body: { error: { code: 'conflict' }, updatedAt: '2026-12-02T03:00:00.000Z', document: kept },
+      })),
+      roomCode: '222222',
+      role: 'gm',
+      initial: { updatedAt: '2026-12-02T01:00:00.000Z', document: emptyCloud() },
+    });
+    const session = startSession({
+      rules: createCustomDraft(),
+      names: ['甲家', '乙家', '丙家', '丁家'],
+      dealerIndex: 0,
+      startedAt: '2026-12-02T01:00:00.000Z',
+    });
+    await assert.rejects(() => repos.sessions.saveOpen(session), (error: unknown) => error instanceof SaveConflict);
+    assert.equal(await repos.sessions.getOpen(), null);
+  });
+});
+
+function emptyCloud(): CloudDocument {
+  return { open: null, archived: [], rules: { saved: [], active: null }, dice: null };
+}
+
+function fakeClient(saveGame: (body: { roomCode: string; updatedAt: string; document: string; role?: string }) => Promise<{ status: number; body: unknown }>): RoomClient {
+  return {
+    checkRoomCode: unused,
+    createRoom: unused,
+    generateRoomCode: unused,
+    closeRoomCode: unused,
+    deleteRoom: unused,
+    saveGame: (body) => saveGame(body),
+  };
+}
+
+function unused(): Promise<{ status: number; body: unknown }> {
+  return Promise.reject(new Error('unused'));
+}
