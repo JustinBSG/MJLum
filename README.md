@@ -15,7 +15,7 @@ This tree is the Version 2 web client and server. The open game is an in-memory 
 | Git tag when accepted | `v2.0.0` |
 | Platform | Web |
 
-See the [release record](docs/releases/v2.0.0.md). A logged-in GM writes a cloud room. A player joins by code or link and can only read.
+See the [release record](docs/releases/v2.0.0.md). A GM and a player both log in. The creator writes the cloud room. A player joins by code or link and can only read.
 
 ## Features
 
