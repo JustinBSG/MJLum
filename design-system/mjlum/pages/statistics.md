@@ -9,5 +9,5 @@ Overrides to ../MASTER.md for the physical-table Expo / React Native app.
 - Touch controls ≥52 units, gap ≥8, visible 3-unit focus ring, explicit selected state, safe areas and scrolling.
 - Lucide SVG; no emoji, gradients, glass or decorative animation. Respect system reduced-motion preferences; dice rolling has a short functional animation.
 - Traditional Chinese (Hong Kong) UI only; use the pool label 彩池 for Jackpot UI.
-- Product source: docs/guide.md as designated by docs/README.md. docs/product.md links to that guide; docs/features.md records the implemented Version 1 / Release 1 UI.
-- Keep existing exact-score engine, local repositories, player attribution and statistics formulas. Settlement shows non-zero roster balances and unallocated pool; no transfer calculation or payment tracking.
+- Product source: docs/guide.md as designated by docs/README.md. docs/product.md links to that guide; docs/features.md records the Version 2 web client.
+- Keep the exact-score engine, player attribution, and statistics formulas. The open game is an in-memory stand-in until the cloud room is connected. Settlement shows non-zero roster balances and the unallocated pool; no transfer calculation or payment tracking.

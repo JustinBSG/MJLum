@@ -1,14 +1,14 @@
 # MJLum scoring and session guide
 
-**Version 1 · Release 1 (1.0.0) completed UAT on 17 November 2026.** See [features.md](features.md) for implemented interactions and the [release record](releases/v1.0.0.md) for versions and validation scope. This guide retains earlier video observations. Where an interface or history flow was originally marked unspecified, later product decisions and the current feature guide describe the implemented behavior. The release declaration does not change scoring formulas or evidence labels.
+This guide is the scoring source for **Version 2 · Release 1**. Implemented screens are in [features.md](features.md). Rooms, roles, login, and retention are in [releases/v2.0.0.md](releases/v2.0.0.md). This guide retains earlier video observations. Where an interface or history flow was originally marked unspecified, later product decisions and the feature guide describe the implemented behavior. The release record does not change scoring formulas or evidence labels.
 
 The GitHub repository for this app is [MJLum](https://github.com/JustinBSG/MJLum).
 
-This document is the scoring and session guide for 麻雀諗. It records decided product direction as of 15 November 2026, plus later dated 麻雀諗 product decisions in the sections below, and the demonstrated rules a complete scorekeeper app will need. Where a flow, screen, or rule has not been specified yet, it is marked as **unspecified**. Those sections describe the intended topic only; they do not invent UI layout, control labels, or scoring rules.
+This document records decided product direction and the demonstrated rules the scorekeeper uses. Where a flow, screen, or rule has not been specified yet, it is marked as **unspecified**. Those sections describe the intended topic only; they do not invent UI layout, control labels, or scoring rules.
 
 Scoring, session, and settings behaviour that is marked **taken from the local reference** (reference-demonstrated) is established by that reference and should be followed. **MJLum product decisions** are decided for this app and must not be treated as reference-established fact. Behaviour that was not found in the reference and has not been decided is marked **unspecified** and must not be invented. This document does not copy a competitor UI. Ads that appear in the local reference are the reference app’s, not 麻雀諗 features.
 
-How facts are labelled is in [`docs/README.md`](README.md). Technical choices are in [`docs/development.md`](development.md).
+How facts are labelled is in [`docs/README.md`](README.md). Where to run the client and the server is in [`docs/development.md`](development.md).
 
 ## Interface and rule terminology
 
@@ -46,78 +46,56 @@ Preset names such as 3番4, 二五雞, 五一, 一二蚊, 半辣上, and 辣辣�
 
 麻雀諗 is a table scorekeeper for in-person Hong Kong Mahjong. It is not a tile game: it does not deal, draw, or display a playable wall of tiles, and it is not meant to replace physical tiles at the table.
 
-Players use the app to keep and show scores during a live game. In the second release, the scoreboard can also be shown on a smart TV wirelessly, and planned Spotify now-playing info (song name, duration, and similar) can be shown on that unique AirPlay 現時賽果 screen.
+Players use the website to keep and show scores during a live game. The open game, past games, and that room's rules live in one cloud room, as recorded in [releases/v2.0.0.md](releases/v2.0.0.md).
 
 ## Decided product direction
 
-The following points are decided:
+The following points are decided for Version 2 · Release 1:
 
-- The app is a cross-platform mobile app. First-release platforms are iOS and Android.
+- The scorekeeper is a website. Cloudflare Workers serves the static export. Supabase holds the room.
 - The app has no ads.
-- At the current stage the app is completely free.
 - The UI/UX is distinct, and is not a copy of the existing iPhone app 麻將計數機.
-- All UI/UX should be designed by AI. AI should follow this guide to design the most user-friendly UI/UX, and should use https://github.com/nextlevelbuilder/ui-ux-pro-max-skill to assist generation. This is a design-process decision; this document does not include those designs.
-- The first release is a personal/table tool only, not a public App Store or Play Store app yet.
+- The adopted interface is in [the design system](../design-system/mjlum/MASTER.md) and [current features](features.md).
 - The UI language and locale is Traditional Chinese — Hong Kong only.
-- Only one device is used at the table. The first release does not support more than one device following the same session.
-- The first release has exactly the same functionality as the local reference. That includes all reference scoring options, such as 半銃, 詐糊, 出銃者包自摸, 出銃者包輸, and Jackpot. Formulas that have been demonstrated are recorded in the sections below. Formulas that still have not been demonstrated remain unspecified and must not be invented. This release scores Hong Kong mahjong only. 台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 wait until after the second release. Utilities in this release are statistics, titles, a radar chart, a dice utility, and fan-help. The already-decided 麻雀諗 product rules in the list above that are not about external display / wireless TV are part of this first release, not extra features: no ads; a distinct UI; Traditional Chinese — Hong Kong only; one device at the table; iOS and Android; local-only data; and no metadata sharing.
-- The second release is the wireless connection to a smart TV, together with the related external-display product rules recorded in the External display section, including the 25 November 2026 decision to show Spotify now-playing info on the unique AirPlay 現時賽果 screen. Other extra features beyond the first-release point-counter scope can also come in a later release.
-- A 25 November 2026 (Asia/Hong Kong) 麻雀諗 product decision plans, for the **next release after** the AirPlay / second release, showing current phone info on the AirPlay 現時賽果 screen (such as battery level, time, and date), and a setting for whether notifications are shown on that screen. These items are not second-release fulfilment and are not Version 1 · Release 1 (1.0.0) work. Details are in the External display section.
-- A 25 November 2026 (Asia/Hong Kong) 麻雀諗 product note, for **later planning**, records that only YouTube is fine to share the AirPlay screen with 現時賽果 (Netflix and Disney+ are not planned), and that he may split the AirPlay screen into two: one side 現時賽果, the other YouTube, so people can watch video or play an MV during the game for background music or noise. This is not AirPlay / second-release fulfilment and is not the post-AirPlay phone-info work. Official-doc and player-policy tensions remain open in the External display section.
-- The app keeps all in-game records (all the things in the game) across sessions, stored locally only.
-- Data is local only: no backup, no cloud, and no account or sign-in requirement. Storage should be kept light.
-- The app does not share metadata or session data, including results, history, player information, settlement, or other session information. It is a simple local tool. For the second-release external display, the share-screen control is a local display connection, not sharing of metadata.
+- A logged-in GM creates a room and is the only writer. Login is a Google account or an email verification code. After login, a GM enters their name for that room. A player joins with a code or a link, does not log in, enters their name, and can only read. One room can have more than one GM. The room code, the one-year keep, and a GM delete are recorded in the release record.
+- Scoring includes the reference options whose formulas are recorded below, such as 半銃, 詐糊, 出銃者包自摸, 出銃者包輸, and Jackpot. Formulas that still have not been demonstrated remain unspecified and must not be invented. This release scores Hong Kong mahjong only. 台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 stay deferred. Utilities are statistics, titles, a radar chart, a dice utility, and fan-help.
+- The room keeps the open game, past games, and that room's rules. Anyone who has the current code can read that room's names, scores, and past games. The code is not sent by email.
+- What a returning user sees first is still unwritten. A television browser opening a player link is not part of this release.
 - Scoring, session, and settings behavior follow the local reference where that behavior is established, as recorded in the sections below. Behavior that was not found in the reference remains unspecified.
 
-Visual design and navigation for Version 1 / Release 1 are implemented; see [the design system](../design-system/mjlum/MASTER.md) and [current features](features.md). Expo plus libraries is the recorded development approach for building the iOS and Android apps; individual libraries are suggestions unless stated otherwise. Details are in [`docs/development.md`](development.md).
+## This release
 
-## First release and second release
+Version 2 · Release 1 is the table scorekeeper on the web, inside a room. It keeps the scoring, session, settings, statistics, titles, radar chart, dice utility, and fan-help recorded below, including options whose formulas were not demonstrated. Those undemonstrated formulas stay **unspecified** and must not be invented. The interface does not copy the reference UI.
 
-The first release develops the point-counter / table scorekeeper features: exactly the same functionality as the local reference, together with the already-decided 麻雀諗 product rules listed above that are not about external display / wireless TV.
-
-Same-functionality here means the scoring, session, settings, statistics, titles, radar chart, dice utility, fan-help, and other behaviors established in the local reference, including options whose formulas were not demonstrated. Those undemonstrated formulas stay **unspecified** and must not be invented. The first release does not copy the reference UI.
-
-The already-decided 麻雀諗 product rules that apply in the first release are: no ads; a distinct UI; Traditional Chinese — Hong Kong only; one device at the table; iOS and Android; local-only data with all in-game records kept across sessions; and no sharing of metadata or session data.
-
-The second release is the wireless connection to a smart TV, together with the related external-display product rules recorded in the External display section, including the 25 November 2026 decision to show Spotify now-playing info on the unique AirPlay 現時賽果 screen. Other extra features beyond that first-release point-counter scope can also come in a later release. Version 2 · Release 1 is one such later release: planned web game rooms, recorded in [releases/v2.0.0.md](releases/v2.0.0.md). The Version 1 rules in this guide stay as written.
-
-A 25 November 2026 (Asia/Hong Kong) 麻雀諗 product decision plans, for the **next release after** the AirPlay / second release, showing current phone info on the AirPlay 現時賽果 screen (such as battery level, time, and date), and a setting for whether notifications are shown on that screen. These items are not second-release fulfilment and are not Version 1 · Release 1 (1.0.0) work. Details are in the External display section.
-
-A 25 November 2026 (Asia/Hong Kong) 麻雀諗 product note, for later planning, records that only YouTube is fine to share the AirPlay screen with 現時賽果 (Netflix and Disney+ are not planned), and that he may split the AirPlay screen into two: one side 現時賽果, the other YouTube, so people can watch video or play an MV during the game for background music or noise. This is not assigned to a numbered release. Official-doc and player-policy tensions remain open in the External display section.
+The product rules that apply are: no ads; a distinct UI; Traditional Chinese — Hong Kong only; a cloud room with a GM writer and read-only players; and Hong Kong Mahjong only. Room, login, and retention details are in [releases/v2.0.0.md](releases/v2.0.0.md).
 
 ## How screens and functions fit together
 
-The following function areas are planned so the app can serve as a table scorekeeper. Screen names, information architecture, and how the user moves between them are **unspecified**. UI/UX for these areas is to be designed later by AI, following this guide and using https://github.com/nextlevelbuilder/ui-ux-pro-max-skill to assist generation.
+The scorekeeper screens are implemented. Their mapping is in [features.md](features.md) and [the design system](../design-system/mjlum/IMPLEMENTATION.md). Scoring behavior that was taken from the local reference is recorded below.
 
-- **Scoreboard / table view:** planned as the in-app view that shows current scores. Other pages are opened in the app to check. In the second release, the external display shows 現時賽果 only, plus the planned Spotify now-playing info recorded in the External display section.
-- **Session and scoring entry:** planned as the way players start or continue a game and record scoring events. Scoring and session behavior that was taken from the local reference is recorded below.
-- **Settlement:** a user-requested view of current net session balances. 麻雀諗 shows those results and lets the user finish payment themselves (product decision). Details are in the Settlement section.
-- **Statistics, titles, and radar chart:** included in the first release. Session-wide statistics follow the local reference where that behaviour is established. Title-award rules and the radar mapping are 麻雀諗 product decisions, recorded below. Rate denominators and the 平均番數 formula remain unspecified.
-- **Dice utility and fan-help:** included in the first release. These are table utilities; their established behaviour, the 麻雀諗 dice purpose, and the demonstrated 番數? text are recorded below.
-- **Sharing of metadata or session data:** not supported. The app is a simple local tool and does not share results, history, player information, settlement, or other session information.
-- **Settings:** follow the local reference, as listed in the Settings section. The app itself is ad-free (this is a product rule, not an optional setting), and the UI language and locale is Traditional Chinese — Hong Kong only. A setting for whether notifications are shown on the AirPlay screen is planned for the release after AirPlay; its default and which notifications it covers are unspecified.
-- **External display (second release):** planned as a wireless connection to a smart TV, showing 現時賽果 only, plus planned Spotify now-playing info (song name, duration, and similar) on the unique AirPlay 現時賽果 screen, on iOS and Android. On iOS / iPhone the path is AirPlay for unique 現時賽果. On Android the path must be an official wireless path (Miracast-class Presentation and/or Cast — not yet chosen). Unofficial Android AirPlay senders are not fulfilment. Official wired HDMI / USB-C Presentation exists, but is not the chosen fulfilment. The user starts and ends the connection with the same share-screen button in the app. Any other page must be opened in the app to check. The reason is that players and the user can check the score immediately, and the developer does not need to design interaction or controls for the external display. The look of that 現時賽果 display is left to later AI design. Behavior when the connection drops is unspecified. Playing or remote-controlling Spotify from the app is unspecified. Technical detail is in `docs/development.md`.
-- **Phone info and AirPlay notification setting (release after AirPlay):** planned work for the next release after the AirPlay / second release, not for that AirPlay release itself: show current phone info on the AirPlay 現時賽果 screen, such as battery level, time, and date; and add a setting for whether notifications are shown on the AirPlay screen. Layout, artwork, the setting default, which notifications are covered, interaction on the TV, and Android-path behaviour are unspecified. Details are in the External display section.
-- **YouTube on the AirPlay screen (later planning):** a 25 November 2026 product note records that only YouTube is fine to share the AirPlay screen with 現時賽果, and that he may split the screen (one side 現時賽果, the other YouTube) so people can watch video or play an MV during the game for background music or noise. This is later planning, not second-release fulfilment and not the post-AirPlay phone-info work. Official-doc and player-policy tensions, and the unspecified split and path details, are recorded in the External display section. Do not invent a layout that claims to satisfy both YouTube’s rules and the noninteractive unique-scene model.
-- **History:** the app keeps all in-game records across sessions, stored locally only. How the user browses, resumes, or deletes past sessions is unspecified, except that storage is local only and should be kept light.
+- **Scoreboard / table view:** 現時賽果 shows the current scores inside the room.
+- **Session and scoring entry:** a GM starts or continues a game and records scoring events.
+- **Settlement:** a view of current net session balances. 麻雀諗 shows those results and lets the players finish payment themselves (product decision). Details are in the Settlement section.
+- **Statistics, titles, and radar chart:** session-wide statistics follow the local reference where that behaviour is established. Title-award rules, rate denominators, the 平均番數 formula, and the radar mapping are the 15 November 2026 麻雀諗 product decisions recorded below.
+- **Dice utility and fan-help:** table utilities. Their established behaviour, the 麻雀諗 dice purpose, and the demonstrated 番數? text are recorded below. Viewers see a roll.
+- **Room access:** the room code or link is the read key. A GM writes. A player reads. There is no separate result-card or settlement export.
+- **Settings:** follow the local reference, as listed in the Settings section. The app itself is ad-free (this is a product rule, not an optional setting), and the UI language and locale is Traditional Chinese — Hong Kong only.
+- **History:** the room keeps the open game and past games. The screens that browse them are in the feature guide.
 
-No wireframes, component list, or visual style are specified in this document on purpose.
+No wireframes or component list are specified in this document on purpose. The visual style is the design system.
 
 ## How to use it
 
 Intended use, at a high level:
 
 1. People play Hong Kong Mahjong in person with physical tiles.
-2. One device at the table is used to keep the table's scores in 麻雀諗. The recorder enters who won, the fan value, and how the win happened; the app applies the chosen score table.
-3. Optionally, in the second release, 現時賽果 is shown on a smart TV wirelessly, and planned Spotify now-playing info may appear on that unique AirPlay 現時賽果 screen. The user starts and ends that connection with the share-screen button in the app. Any other page is opened in the app to check.
+2. A GM keeps the table's scores in 麻雀諗. The GM enters who won, the fan value, and how the win happened; the app applies the chosen score table. Players with the room code can read the same room.
 
-Detailed first-run, player-setup, and in-game screen layout are **unspecified** and are left to later AI UI/UX design, following this guide.
+Screen layout for the scorekeeper is the implemented interface in [features.md](features.md). What a returning user sees first is still unwritten.
 
 ## Platforms
 
-First-release platforms are iOS and Android. Wireless connection to a smart TV is second-release work, not first-release fulfilment.
-
-Expo plus libraries is the recorded development approach for building the iOS and Android apps; individual libraries are suggestions unless stated otherwise. Details are in [`docs/development.md`](development.md).
+This release is the website. How to run it and how it is deployed are in [`docs/development.md`](development.md) and [frontend/DEPLOY.md](../frontend/DEPLOY.md).
 
 ## Language and locale
 
@@ -125,15 +103,15 @@ The UI language and locale is Traditional Chinese — Hong Kong only. Other lang
 
 ## Devices at the table
 
-Only one device is used at the table. The first release does not support more than one device following the same session.
+Several browsers can open one room. A GM writes. A player reads. A seat is still a name in the game. The login is the writer, and the seat is the person at the table.
 
 ## History and storage
 
-The app keeps all in-game records (all the things in the game) across sessions. Data is local only: no backup, no cloud, and no account or sign-in requirement. Storage should be kept light.
+The room keeps the open game, past games, and that room's rules for one year from when the room is created. A GM deletes the whole room by clicking delete. Closing the room code leaves the games in place. Those rules are in [releases/v2.0.0.md](releases/v2.0.0.md). Until the cloud room is bound, the browser preview is an in-memory copy and a refresh clears it.
 
 **Taken from the local reference:** during a session, the app keeps running net balances, a chronological hand/event ledger, and accumulated session statistics. The ledger can emphasize events, score changes, or a combined view, and can be shown in forward or reverse order.
 
-**Unspecified:** how past sessions are browsed, resumed, or reopened after a new session starts; and whether an older history row can be edited or deleted. Statistic fields that were demonstrated are recorded below; rate denominators and the 平均番數 formula remain unspecified.
+Past games for the room are the archived sessions. Statistic formulas are the 15 November 2026 decisions recorded below.
 
 ## UI/UX design process
 
@@ -313,7 +291,7 @@ The following **半辣上** tables were opened through 13 (滿糊 at the right-h
 
 A saved custom setup can be deleted: the reference asks 確定刪除嗎?, and after confirmation the custom list can show 未有自訂玩法. Adding a custom setup (增加玩法) creates another 新玩法. The default custom table starts at 3番起糊 with ordinary-win amount 4 and 8番滿糊, doubling each fan (3: 4/6, 4: 8/12, 5: 16/24, 6: 32/48). Extending 滿糊 to 13 kept doubling through 13: 4096/6144. Ordinary-win cells are individually editable; the matching 自摸分數 updates to ×1.50 of that cell. Editing one fan does not automatically recalculate later fans: after raising fans 3–6, fan 7 stayed 64/96, so 6 and 7 tied. That unsaved custom was then abandoned (放棄設定嗎? confirmed), returning to 未有自訂玩法. After configuration, 儲存此玩法嗎？ offers 取消, 直接使用, or 儲存; a saved setup appears under 自訂玩法.
 
-台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 are not in this release. They wait until after the second release. Do not invent their scoring tables before then.
+台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 are not in this release. They stay deferred. Do not invent their scoring tables.
 
 ### Player count and payment mode
 
@@ -402,7 +380,7 @@ In an opened 五一辣辣上 rule setup, Jackpot 啟用 was off by default. Turn
 
 **平分Jackpot.** Tapping the on-board Jackpot amount opens 請選擇 → 平分Jackpot → 平分給哪些玩家？ (在位玩家), then confirm. The control is available for a three-player table as well as a four-player table. Demonstrated all-four split: all four were −50, Jackpot 200, 南圈南風, c 莊; after confirm, all four were 0, Jackpot 0, same 莊 and 圈風 (200/4 = 50 each). A three-player split of 200 is 200/3 each.
 
-The first release includes Jackpot as a visible option.
+This release includes Jackpot as a visible option.
 
 **MJLum product decision:** 平分Jackpot gives the whole current pool to one or more players who are sitting now. Nobody selected cannot confirm. Someone who has left the table is not a recipient. Taking only part of the pool is not in this scope. 找數 shows the pool remainder and marks a non-zero pool 尚未分配. It does not list transfers.
 
@@ -487,7 +465,7 @@ Demonstrated 13-fan 詐糊, with 詐糊賠位自摸 off. The preview footer show
 
 After confirmation, running totals, session progress, statistics, and the hand history update.
 
-The first release includes 詐糊, 出銃者包自摸, and 出銃者包輸 as visible options. Confirmed settlements for 詐糊賠位自摸 off and on, 出銃者包自摸, and 出銃者包輸 are now recorded. Three-player amounts are in the Player count section. A 詐糊 does not count as 食糊, 自摸, or 出銃.
+This release includes 詐糊, 出銃者包自摸, and 出銃者包輸 as visible options. Confirmed settlements for 詐糊賠位自摸 off and on, 出銃者包自摸, and 出銃者包輸 are now recorded. Three-player amounts are in the Player count section. A 詐糊 does not count as 食糊, 自摸, or 出銃.
 
 **例牌** records a normal win at the current 滿糊 amount. It still needs a winner and either 自摸 or a discarder. It does not add a second multiplier, and it is not a 流局. 例牌 with 詐糊 or 一炮多響 is refused.
 
@@ -544,20 +522,18 @@ This reconciles: c pays 24 + 196 = 220; b pays 668; d pays 8; e receives 24; a r
 
 The transfer list above is what the local reference demonstrated. It is not a 麻雀諗 requirement.
 
-**MJLum product decision:** settlement (找數) shows each non-zero net, including anyone who has left a seat with a balance, plus the Jackpot remainder. A zero is omitted. A non-zero pool is marked 尚未分配 and is not treated as another player. The user finishes payment themselves. 麻雀諗 does not compute payment instructions, does not choose a set of transfers, and does not need a transfer-choice algorithm, tie-breaking among transfer sets, or a currency label. Paid-tracking and payment execution stay out.
-
-Settlement is checked in the app. When a second-release external display is connected, it is not checked on that display. That display shows 現時賽果 only, plus the planned Spotify now-playing info recorded in the External display section. The share-screen connection remains a local display connection, not a share of session data to another person or service.
+**MJLum product decision:** settlement (找數) shows each non-zero net, including anyone who has left a seat with a balance, plus the Jackpot remainder. A zero is omitted. A non-zero pool is marked 尚未分配 and is not treated as another player. The user finishes payment themselves. 麻雀諗 does not compute payment instructions, does not choose a set of transfers, and does not need a transfer-choice algorithm, tie-breaking among transfer sets, or a currency label. Paid-tracking and payment execution stay out. Settlement is a screen in the room. A joined player can open it and cannot change it.
 
 ## Statistics, titles, radar, dice, and fan-help
 
-These utilities are part of the same-functionality first release, not extra features for a later release. Layout and visual design are left to later AI design. This section records established behavior, not a UI to copy.
+These utilities are part of this release. The screens are in [features.md](features.md). This section records established behavior, not a UI to copy.
 
 **Taken from the local reference:**
 
 - Statistics are session-wide. They include everyone on the roster, including a player who has left a seat and a reserve player added before taking a seat.
 - The overview counts recorded wins (食糊), self-draw wins (自摸), and occasions of dealing a winning discard (出銃). In the demonstrated totals, 自摸 is a subset of 食糊, not an extra category added on top of it.
-- Individual player details also show 平均番數, 食糊率, 自摸率, 出銃率, and 平均出銃番數. In demonstrated cards, 自摸率 matched 自摸/食糊 where 食糊 > 0. Exact denominators for 食糊率 and 出銃率, the 平均番數 formula, rounding, substitution treatment, and multiple-winner aggregation were not printed and are not established.
-- Title badges summarize performance. Demonstrated titles include 自摸王, 出銃王, 食糊王, 大牌王, 細牌王, 陪跑員, and 冧莊王 (冧 U+51A7; shown on an empty-session card together with 陪跑員). More than one player can hold the same title at once, so a title is not automatically exclusive (in the demonstrated list, c and d both had 6 出銃 and both showed 出銃王). How 冧莊王 is awarded remains unspecified.
+- Individual player details also show 平均番數, 食糊率, 自摸率, 出銃率, and 平均出銃番數. In demonstrated cards, 自摸率 matched 自摸/食糊 where 食糊 > 0. Exact denominators for 食糊率 and 出銃率, the 平均番數 formula, rounding, substitution treatment, and multiple-winner aggregation were not printed on that card. The 15 November 2026 decision below is the one that applies.
+- Title badges summarize performance. Demonstrated titles include 自摸王, 出銃王, 食糊王, 大牌王, 細牌王, 陪跑員, and 冧莊王 (冧 U+51A7; shown on an empty-session card together with 陪跑員). More than one player can hold the same title at once, so a title is not automatically exclusive (in the demonstrated list, c and d both had 6 出銃 and both showed 出銃王). How 冧莊王 is awarded was not shown on that card. The 15 November 2026 decision below is the one that applies.
 - A radar chart is a visual summary of a player across three labelled dimensions: 進攻, 牌力, and 防守. No numeric scale, weights, or formula was established in the reference; the 麻雀諗 mapping is recorded below as a product decision.
 - A dice utility (擲骰) can be used at the table to roll dice. The demonstrated dialog is − / 擲骰 / +. The count ranges from 1 to 9. A roll shows a total and a seat label (對家, 自家, and 上家 were seen; 下家 did not appear in those rolls). Demonstrated rolls: 35 對家 (9 dice), 29 自家 (9), 20 上家 (6), 13 自家 (3), 9 自家 (3), 3 對家 (1). After the dialog closed, scores were still 0 and d was still 莊 with 東圈東風: the roll did not assign the dealer or write scores. The button label is 擲骰, not 重擲.
 - Fan-help is opened from the 食糊! dialog by the circled ? beside 番數. It is not a separate page. The full demonstrated help text is only: title "Under the current settings" (現時設定下); body "Only enter the hand-pattern fan here" (這裏只需輸入牌型番數) (這裏 uses 裏 U+88CF, not 這裡). A separate page titled 番數說明 was not shown, and no further help content was opened. This help text is reference-demonstrated, not a 麻雀諗 invention.
@@ -606,9 +582,7 @@ The demonstrated title list is consistent with this rule. Other players’ 平�
 
 ## Sharing
 
-The app does not share metadata or session data, including results, history, player information, settlement, or other session information. It is a simple local tool.
-
-The second-release share-screen control for an external display is a local display connection, not sharing of metadata. Do not add result-card, profile, or settlement sharing.
+The room code and the room link are the same read key. Anyone who has the current code can read that room's names, scores, and past games. The code is not sent by email. A disabled code no longer opens the room. Do not add a separate result-card, profile, or settlement export.
 
 ## Settings
 
@@ -624,7 +598,7 @@ Settings follow the local reference. This is a behavior and options inventory, n
 | 番數設定 (min / max) | Minimum winning fan (起糊) and capped fan (滿糊) | Not generally stated. 起糊 can go to 0. 滿糊 was moved from 8 through 10 to 13, where the control sat at its right-hand end in the reference. For 麻雀諗, 滿糊 may be set above 13 (product decision); do not invent undemonstrated rows. |
 | 食糊分數 (per fan) | Editable ordinary-win amount for each fan level in range | No universal default. Depends on the chosen preset or custom edits. The demonstrated custom 3–10 table is recorded in the Fan range section; opened 辣辣上 and 半辣上 tables are recorded in the Rules, presets section. Editing one cell does not automatically recalculate later fans. |
 | 自摸分數 / 自摸倍數 | Displayed self-draw total, derived from the ordinary amount × the current multiplier | Demonstrated default ×1.50. The multiplier is editable (×2.00 was used in play). |
-| Jackpot 啟用 | Optional shared pool associated with drawn hands. Included in the first release as a visible option. 流局 contributions, 贏取Jackpot, and 平分Jackpot are recorded in the Jackpot section. | Off in the opened 五一辣辣上 rule setup. |
+| Jackpot 啟用 | Optional shared pool associated with drawn hands. Included as a visible option. 流局 contributions, 贏取Jackpot, and 平分Jackpot are recorded in the Jackpot section. | Off in the opened 五一辣辣上 rule setup. |
 | 流局時每位玩家須付彩池 | When Jackpot is on: numeric contribution each player owes the pool on a drawn hand | The field is hidden when Jackpot is off. When first revealed, the value started at 0 and is editable. A typed 010 was used as 10. Applying the contribution in play is recorded in the Jackpot section. |
 | 紀錄莊家及圈風 | Enable dealer and circle/wind progress tracking (does not change score-table amounts) | On in the opened 五一辣辣上 rule setup, and enabled in the played reference sessions. Not independently labelled as a global product default. |
 | 流局時過莊 | When dealer/wind tracking is on: whether the dealer passes on a drawn hand | On in some demonstrated setups; off in another. Both states are recorded in the Dealer section. |
@@ -644,72 +618,9 @@ After configuration, the setup is confirmed. An edited-preset path may offer to 
 
 **Unspecified:** any preference layer beyond the rule setup and the in-session display/dealer controls listed.
 
-## External display
-
-External-display support is a decided 麻雀諗 product requirement for the **second release**, not first-release fulfilment: 現時賽果 can be shown on a smart TV wirelessly.
-
-The following are decided for the second release:
-
-- The plan is a wireless connection to a smart TV, on both iOS and Android.
-- On iOS / iPhone, the path is AirPlay, showing unique 現時賽果 only (not only a phone-UI mirror).
-- On Android, the path must be an official wireless Android-to-smart-TV path (Wi-Fi Display / Miracast-class Presentation and/or Google Cast — which of those to ship is not yet chosen). Unofficial or commercial Android AirPlay senders are not fulfilment.
-- Official wired HDMI / USB-C Presentation exists, but it is not the chosen fulfilment.
-- Start screen sharing by clicking the share-screen button in the app; end sharing by clicking the same button again. Connection start and end are that toggle. Share-screen is a local display connection, not sharing of metadata.
-- The external display should show 現時賽果 only, plus the planned Spotify now-playing info below. Any other page must be opened in the app to check.
-- The reason is that players and the user can check the score immediately, and the developer does not need to design interaction or controls for the external display.
-- The look of that 現時賽果 display, including how any now-playing info is presented, is left to later AI design. Do not invent placement, artwork, or TV controls.
-
-**麻雀諗 product decision (25 November 2026, Asia/Hong Kong):** showing Spotify now-playing info (song name, duration, and similar) on the unique AirPlay 現時賽果 screen is planned work for that release. Playing music or showing now-playing was not previously a recorded product decision. This is a decision to display that info, not a decision to play or remote-control Spotify from the app. Playing or remote-controlling Spotify from 麻雀諗 remains unspecified / not decided. This is not Version 1 · Release 1 (1.0.0) scope.
-
-The official-doc / research-backed technical path is recorded in `docs/development.md`: the official Spotify Platform is required (iOS App Remote SDK and/or Web API currently-playing / playback-state); Apple MediaPlayer / system Now Playing cannot officially read Spotify metadata; drawing the metadata is ordinary UI on the existing unique-display path, with no separate AirPlay-metadata API; Expo Go and the Simulator cannot host App Remote; an iPad is not an official AirPlay receiver, and a 2018+ Mac with AirPlay Receiver remains a valid official development stand-in.
-
-The following are still **unspecified** (second-release planning, not first-release blockers):
-
-- What happens if the external display disconnects during a session
-- Which official Android wireless path to ship (Miracast-class Presentation, Cast, or both), and the other open technical decisions recorded in `docs/development.md`
-- Whether the same Spotify now-playing info is also shown on that official Android wireless path
-- The recorded local-only / no-account / no-cloud rule versus a Spotify developer app plus user authorization (and Web API network calls)
-- Spotify Developer Policy: attribution and a required link back to the content; must not offer metadata as a standalone product; prohibition on synchronizing sound recordings with visual media; prohibition on creating a “game, including trivia quizzes.” Whether a Mahjong scorekeeper TV overlay plus now-playing falls under those last two is unsettleable from the public text
-- AirPlay may also take over audio; public docs do not clearly let the app pin Spotify sound to the iPhone while only the scoreboard goes to the display
-- Privacy, disconnect, and data-deletion requirements in Spotify policy, which also sit in tension with no-account if authorization is used at all; do not invent a design
-
-The local reference does not demonstrate live external-display behavior. The share-screen toggle and the 現時賽果-only rule above, plus this planned now-playing info, remain the decided 麻雀諗 display model for the second release. Technical detail is in `docs/development.md`.
-
-**麻雀諗 product decision (25 November 2026, Asia/Hong Kong), for the next release after the AirPlay / second release:**
-
-1. Show current phone info on the AirPlay 現時賽果 screen, such as battery level, time, and date.
-2. Add a setting for whether notifications are shown on the AirPlay screen.
-
-These two items are planned work for that later release. They are not AirPlay / second-release fulfilment, and they are not Version 1 · Release 1 (1.0.0) scope. The already-recorded Spotify now-playing info remains planned for the AirPlay / second release and is not moved. These later items would appear on that same unique AirPlay 現時賽果 screen; they do not move other pages to the TV.
-
-The following details are still **unspecified** (planning for the release after AirPlay; do not invent them):
-
-- The exact layout of battery, time, and date
-- Artwork
-- The default of the notification setting
-- Which notifications are covered (system versus in-app)
-- Any interaction on the TV
-- Whether, and how, the same phone info and notification setting apply on the still-unchosen official Android wireless path
-
-**麻雀諗 product note (25 November 2026, Asia/Hong Kong), for later planning:** only YouTube is fine to share the AirPlay screen with 現時賽果. Netflix and Disney+ are not planned. He may split the AirPlay screen into two: one side shows 現時賽果, the other shows YouTube, so people can watch video or play an MV on the AirPlay screen during the game for background music or noise.
-
-This is later planning, not AirPlay / second-release fulfilment, not work for the release after AirPlay that records phone info and a notification setting, and not Version 1 · Release 1 (1.0.0) work. It does not cancel or move those earlier planned items.
-
-Recording that he may split the screen is a planning note, not a decided layout. Exact split (which side, sizes, whether both are always visible), whether this uses the official unique-scene path or some other display mode, Android behaviour, accounts versus the recorded local-only / no-account rule, and any implementation path remain unspecified and must not be invented. This note does not invent a split-screen layout, control placement, or a “scores on one side, player on the other” design that claims to satisfy YouTube’s rules and the noninteractive unique-scene model at the same time.
-
-The following official-doc / policy tensions are still **open** (do not invent a yes or no):
-
-- Official docs do not describe placing a YouTube IFrame / YTPlayerView on the unique noninteractive AirPlay 現時賽果 scene.
-- YouTube Developer Policies prohibit modifying, building upon, or blocking any portion of a YouTube player, separating audio and video, and playing from a background player (a player not displayed on the screen the user is viewing).
-- Required Minimum Functionality forbids overlays or other visual elements in front of any part of the player, including controls, and requires a player with controls to be large enough to show them fully.
-- The unique scene is documented as noninteractive and was previously recorded as 現時賽果-only (plus planned Spotify now-playing info for the second release, and planned phone info / a notification setting for the release after that).
-
-Technical context is in `docs/development.md`.
-
-
 ## Unanswered questions
 
-These decisions are still open and should be specified before implementation is treated as complete. The first release still includes the corresponding options and categories; the gaps below are missing formulas or flows, not a decision to omit the feature.
+These scoring decisions were specified and recorded above. The release still includes the corresponding options. A missing formula stays blocked; it is not filled in by assumption.
 
 Resolved, 14 November 2026, and recorded in the sections above (kept here only as a pointer):
 
@@ -726,13 +637,9 @@ Resolved, 14 November 2026, and recorded in the sections above (kept here only a
 - 新牌局 reuse switches prefill the next session and do not block it. Both on keeps people, seats, and rules. Players only returns to 玩法設定 with those people. Rules only opens empty seats with the same rules. Both off opens 玩法設定 with empty seats. Scores, statistics, history, 連莊, and 圈風 reset. A non-zero Jackpot pool must be allocated or the old session kept; it is not carried silently. A change of seat count asks who sits, and anyone not chosen stays a reserve (15 November 2026).
 - Settlement transfer-choice is not needed (麻雀諗 product decision).
 
-The technical approach for building the iOS and Android apps is Expo plus libraries. Details are in [`docs/development.md`](development.md).
+Still open for this release, and recorded in [releases/v2.0.0.md](releases/v2.0.0.md) rather than given a formula here:
 
-Still open:
+- What a returning user sees first.
+- Scoring cases the guide does not record a formula for. Those stay blocked: 一炮多響 together with 包自摸 or 包輸; 例牌 together with 詐糊 or 一炮多響; fan-help text beyond the short popup; typing over the calculated total while entering a hand; and fan rows that were never opened when 滿糊 is set past the demonstrated table.
 
-1. What happens if the external display disconnects during a session (second-release planning, not a first-release blocker).
-2. The still-open second-release product and policy checks for planned Spotify now-playing info, recorded in the External display section and in `docs/development.md`: local-only / no-account versus Spotify authorization; Spotify Developer Policy (attribution, no standalone metadata product, synchronizing sound recordings with visual media, and “game, including trivia quizzes,” the last two unsettleable from the public text); AirPlay audio takeover; privacy / disconnect / data-deletion versus no-account; and whether now-playing info is also shown on the official Android wireless path.
-3. The still-unspecified details of the planned phone info and AirPlay notification setting for the release after AirPlay, recorded in the External display section: exact layout of battery, time, and date; artwork; the default of the notification setting; which notifications are covered (system versus in-app); any interaction on the TV; and Android-path behaviour.
-4. The still-open official-doc and player-policy tensions for the later-planning YouTube AirPlay-screen note, recorded in the External display section and in `docs/development.md`: official docs do not describe placing a YouTube IFrame / YTPlayerView on the unique noninteractive AirPlay 現時賽果 scene; YouTube Developer Policies (modifying, building upon, or blocking any portion of a player; separating audio and video; background players); Required Minimum Functionality (no overlays in front of any part of the player, including controls; a player with controls must be large enough to show them fully); and the unique scene being noninteractive and previously recorded as 現時賽果-only plus earlier planned items. Exact split, display mode, Android, accounts versus local-only, and any implementation path also remain unspecified. Do not invent a layout that claims to satisfy both.
-
-This list can grow as product decisions are made. New decided rules should be added to the sections above and removed from this still-open list.
+New decided rules should be added to the sections above and removed from this list.

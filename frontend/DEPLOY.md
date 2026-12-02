@@ -41,7 +41,7 @@ That needs a Cloudflare login. It is optional for the unit tests.
 2. Set the root directory to `frontend`.
 3. Build command: `npm run build:cloudflare`.
 4. Deploy command: `npx wrangler deploy`.
-5. Set the production branch to `v2/uat`. Version 1 `main` is the offline app and is not this site.
+5. Set the production branch to `v2/uat`. `main` is not this site.
 6. Turn on preview builds. Other branches, including `v2/features/*`, should build as previews.
 
 The Worker name in the dashboard must match `"name"` in `frontend/wrangler.jsonc` (`mjlum`).

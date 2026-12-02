@@ -1,4 +1,4 @@
-This is the Version 2 web client. The server is in `backend/`. Version 1 on iOS and Android is not in this tree.
+This is the Version 2 web client. The server is in `backend/`. This tree has no phone project.
 
 ## Expo has changed — do not trust your training data
 
@@ -35,7 +35,7 @@ Run lint and typecheck before declaring any task done.
 npx expo start --web
 ```
 
-Cloudflare Workers serves the static web export (`npm run build:cloudflare`, then `npx wrangler deploy`). `web.output` is `single`. This tree has no iOS or Android project and no phone SQLite store. Version 1 native builds stay on the Version 1 branches.
+Cloudflare Workers serves the static web export (`npm run build:cloudflare`, then `npx wrangler deploy`). `web.output` is `single`. This tree has no iOS or Android project and no phone SQLite store.
 
 ## Rules
 

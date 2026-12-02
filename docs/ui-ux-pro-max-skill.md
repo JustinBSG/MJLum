@@ -2,7 +2,7 @@
 
 This page retains the command-line setup reference for the UI/UX skill. The repository already includes the skill under `.cursor/skills/` and `.agents/skills/`, plus a generated [`design-system/default/MASTER.md`](../design-system/default/MASTER.md). Reinstallation or regeneration is not required to use the existing files.
 
-Version 1 / Release 1 UI design is implemented; the adopted specification is [the MJLum design system](../design-system/mjlum/MASTER.md). [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) was selected to assist design work. The historical setup used the npm package [`ui-ux-pro-max-cli`](https://www.npmjs.com/package/ui-ux-pro-max-cli) (command `uipro`), rather than cloning the upstream repository or using the older `uipro-cli` package.
+The Version 2 interface is implemented. The adopted specification is [the MJLum design system](../design-system/mjlum/MASTER.md). [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) was selected to assist design work. The historical setup used the npm package [`ui-ux-pro-max-cli`](https://www.npmjs.com/package/ui-ux-pro-max-cli) (command `uipro`), rather than cloning the upstream repository or using the older `uipro-cli` package.
 
 Versions below were re-checked on 14 November 2026 (Asia/Hong Kong). npm `ui-ux-pro-max-cli` latest was `2.15.0`, published 14 August 2026, 01:10 HKT. The npm `license` field and the upstream GitHub README say MIT. The npm package README footer says CC-BY-NC-4.0. This page follows the license field and the GitHub README and does not treat the footer as definitive.
 

@@ -1,6 +1,6 @@
 # Supabase project
 
-This is a new MJLum project. It is not the Travel Bill Splitting database. Version 1 on iOS and Android stays on the phone's SQLite and is not pointed here.
+This is the MJLum room database. It is not the Travel Bill Splitting database. This tree has no phone SQLite store.
 
 `config.toml` is the local project file from `supabase init`. `project_id` is `mjlum`. There is no project ref in this repo. Justin creates the hosted project and records its URL and keys.
 

@@ -1,6 +1,6 @@
 # Implemented interface features
 
-The current version is **Version 1 · Release 1 (1.0.0)**. See the [release record](releases/v1.0.0.md) for the full scope and validation record.
+These are the scorekeeper screens in the Version 2 web client. Rooms, login, and who may write are in the [release record](releases/v2.0.0.md). Entry screens for login, create-room, and join stay on `v2/ui`.
 
 Product behavior follows [guide.md](guide.md); visual design follows [MASTER.md](../design-system/mjlum/MASTER.md).
 
@@ -17,4 +17,4 @@ Product behavior follows [guide.md](guide.md); visual design follows [MASTER.md]
 - **Settlement:** player net balances and unallocated pool status.
 - **Statistics:** existing counts, rates, titles, and radar charts; interface changes do not introduce new formulas.
 - **Numeric input:** Done, Cancel, Delete, decimals, and exact fractions, with existing validation retained.
-- **Startup:** the Mahjong mascot and a table-preparation message (正在準備牌桌) remain visible while the local database initializes. Expo Go displays the shared in-app loading screen; verify the complete native splash behavior in a standalone release build.
+- **Startup:** the Mahjong mascot and a table-preparation message (正在準備牌桌) stay visible while the website starts. The in-app loading screen is that cover.

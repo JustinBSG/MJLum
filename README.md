@@ -2,20 +2,20 @@
 
 A scorekeeper for in-person Hong Kong Mahjong. Record winning hands, track player balances, and review settlement totals while everyone plays with physical tiles. The interface is Traditional Chinese (Hong Kong).
 
-This branch is the Version 2 web client and server. The open game is an in-memory stand-in until the cloud room is connected. Version 1 runs on one phone, stores records in SQLite, and requires no account. That phone app is on `main` and `uat`.
+This tree is the Version 2 web client and server. The open game is an in-memory stand-in until the cloud room is connected.
 
 ## Current release
 
-**Version 1 · Release 1** has completed UAT and is available on `main`.
+**Version 2 · Release 1** is planned. It is not accepted yet, so there is no release tag.
 
 | Item | Value |
 |---|---|
-| App version | `1.0.0` |
-| Release / native build | `1` |
-| Git tag | [`v1.0.0`](https://github.com/JustinBSG/MJLum/tree/v1.0.0) |
-| Target platforms | iOS and Android |
+| App version when accepted | `2.0.0` |
+| Release | `1` |
+| Git tag when accepted | `v2.0.0` |
+| Platform | Web |
 
-See the [release notes](docs/releases/v1.0.0.md) for the release scope and validation record. This is a source-code release; signed installers and app-store distribution are separate steps.
+See the [release record](docs/releases/v2.0.0.md). A logged-in GM writes a cloud room. A player joins by code or link and can only read.
 
 ## Features
 
@@ -23,7 +23,7 @@ See the [release notes](docs/releases/v1.0.0.md) for the release scope and valid
 - **Player management:** seats, dealer selection, substitutions, seat swaps, and separate displays for seated and unseated players.
 - **Hand scoring:** select winners, fan values, and self-draw or discard outcomes; preview balance changes before recording. Supported special cases include multiple winners, half-discard payments, false-win penalties, and liability payments.
 - **Live scores and progress:** large balance displays, dealer indicators, prevailing-wind or hand-count views, and confirmation dialogs for draws and undo.
-- **History and settlement:** locally saved sessions, event and score tables, undo/redo, supported record edits, net balances, and unallocated Jackpot funds. Settlement does not generate transfer pairings.
+- **History and settlement:** the room's open game and past games, event and score tables, undo/redo, supported record edits, net balances, and unallocated Jackpot funds. Settlement does not generate transfer pairings.
 - **Statistics and utilities:** player counts and rates, titles, radar charts, and animated rolls of one to nine dice with reduced-motion support.
 - **Table-friendly interface:** large touch targets, clear selection states, a light theme, and an original Mahjong-tile mascot and loading screen.
 
@@ -31,7 +31,7 @@ Scoring follows the documented product rules. Unsupported combinations remain bl
 
 ## Quick start
 
-This branch is Version 2. The web client is in [`frontend/`](frontend/). The server is in [`backend/`](backend/). Version 1 on iOS and Android, including the phone SQLite store, is on `main` and `uat`.
+The web client is in [`frontend/`](frontend/). The server is in [`backend/`](backend/).
 
 You need Node.js **22.13+ within the 22.x series**, or **24.3+ within the 24.x series**, and npm.
 
@@ -43,11 +43,11 @@ npm ci
 npm run web
 ```
 
-The open game is an in-memory stand-in until the cloud room save is connected. A refresh clears it. Phone installers for Version 1 are described in the [standalone installation guide](docs/deployment.md); those native projects are on the Version 1 branches.
+The open game is an in-memory stand-in until the cloud room save is connected. A refresh clears it. Website deploy steps are in [frontend/DEPLOY.md](frontend/DEPLOY.md).
 
 ## Development
 
-This branch is Version 2. The web client uses **Expo SDK 58**, **React Native 0.88**, **React 19.3**, and **Expo Router**. Dependency versions are pinned in [`frontend/package-lock.json`](frontend/package-lock.json). The server is in [`backend/`](backend/). Version 1 on iOS and Android, including its SQLite store, is not in this tree.
+The web client uses **Expo SDK 58**, **React Native 0.88**, **React 19.3**, and **Expo Router**. Dependency versions are pinned in [`frontend/package-lock.json`](frontend/package-lock.json). The server is in [`backend/`](backend/). This tree has no phone project.
 
 Run checks from the `frontend` directory:
 
@@ -77,12 +77,11 @@ The open game on this branch is an in-memory stand-in until the cloud room save 
 | Document | Contents |
 |---|---|
 | [Documentation index](docs/README.md) | Product scope and document map |
-| [Release notes](docs/releases/v1.0.0.md) | Version 1 · Release 1 |
-| [Version 2 plan](docs/releases/v2.0.0.md) | Planned web game rooms, with the `frontend/` client and the `backend/` server |
-| [Standalone installation](docs/deployment.md) | Android APK, free iPhone signing, EAS distribution, offline checks, and troubleshooting |
+| [Release record](docs/releases/v2.0.0.md) | Version 2 · Release 1: rooms, roles, and where the code lives |
+| [Website deploy](frontend/DEPLOY.md) | Cloudflare Workers static export |
 | [Product and scoring guide](docs/guide.md) | Scoring rules, session behavior, and evidence behind decisions |
-| [Feature guide](docs/features.md) | Implemented features and interactions |
-| [Web client](frontend/README.md) | Version 2 client, checks, and brand-asset generation |
+| [Feature guide](docs/features.md) | Implemented scorekeeper screens |
+| [Web client](frontend/README.md) | Client, checks, and brand-asset generation |
 | [Design system](design-system/mjlum/MASTER.md) | Colors, typography, accessibility, and interaction guidelines |
 
-Version 1 covers Hong Kong Mahjong scorekeeping. Wireless TV score display is planned for Version 1 · Release 2. Version 2 · Release 1, a web game-room release, is planned in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The web client is in [frontend/](frontend/) and the server is in [backend/](backend/). The nine feature branches are filled in. Entry screens stay on `v2/ui`. Version 1 on iOS and Android stays offline and local, without those rooms. Other regional Mahjong variants are outside the current release.
+Version 2 · Release 1 is the web game room in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The client is in [frontend/](frontend/) and the server is in [backend/](backend/). The nine feature branches are filled in. Entry screens stay on `v2/ui`. Other regional Mahjong variants stay deferred.
