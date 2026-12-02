@@ -1,5 +1,6 @@
 import { verifyAccessToken } from '../../../src/auth.ts';
 import { configureServer, handle } from '../../../src/functions.ts';
+import { createMailer, sendGoogleSmtp } from '../../../src/mail.ts';
 import { broadcastRoom } from '../../../src/live.ts';
 import { createPostgrestRoomStore } from '../../../src/store.ts';
 
@@ -7,7 +8,23 @@ import { createPostgrestRoomStore } from '../../../src/store.ts';
 export function serveEndpoint(name: string): void {
   const url = Deno.env.get('SUPABASE_URL')?.trim();
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-  if (url && serviceRoleKey) configureServer({ store: createPostgrestRoomStore({ url, serviceRoleKey }) });
+  configureServer({
+    ...(url && serviceRoleKey ? { store: createPostgrestRoomStore({ url, serviceRoleKey }) } : {}),
+    mailer: createMailer(
+      {
+        GM_MAIL_FROM: Deno.env.get('GM_MAIL_FROM') ?? '',
+        GM_MAIL_APP_PASSWORD: Deno.env.get('GM_MAIL_APP_PASSWORD') ?? '',
+      },
+      async (from, notice) => {
+        await sendGoogleSmtp({
+          from,
+          password: Deno.env.get('GM_MAIL_APP_PASSWORD') ?? '',
+          notice,
+          open: openGmail,
+        });
+      },
+    ),
+  });
 
   Deno.serve(async (request) => {
     if (!url || !serviceRoleKey) {
@@ -27,10 +44,39 @@ export function serveEndpoint(name: string): void {
     const gm = url && anonKey && token && token !== anonKey
       ? await verifyAccessToken({ url, anonKey, accessToken: token })
       : null;
-    const result = await handle(name, body, { gm });
+    const cronSecret = Deno.env.get('CRON_SECRET')?.trim();
+    const cronAuthorized = Boolean(cronSecret) && request.headers.get('x-cron-secret') === cronSecret;
+    const result = await handle(name, body, { gm, cronAuthorized });
     if (url && serviceRoleKey) await publishLive(url, serviceRoleKey, result.body);
     return json(request, result.status, result.body);
   });
+}
+
+async function openGmail() {
+  const conn = await Deno.connectTls({ hostname: 'smtp.gmail.com', port: 465 });
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  return {
+    async write(data: string) {
+      await conn.write(encoder.encode(data));
+    },
+    async read() {
+      while (!buffer.includes('\n')) {
+        const chunk = new Uint8Array(1024);
+        const count = await conn.read(chunk);
+        if (count === null) break;
+        buffer += decoder.decode(chunk.subarray(0, count));
+      }
+      const end = buffer.indexOf('\n');
+      const line = end === -1 ? buffer : buffer.slice(0, end);
+      buffer = end === -1 ? '' : buffer.slice(end + 1);
+      return line.trim();
+    },
+    async close() {
+      conn.close();
+    },
+  };
 }
 
 async function publishLive(url: string, serviceRoleKey: string, body: unknown): Promise<void> {

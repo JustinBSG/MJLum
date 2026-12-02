@@ -4,9 +4,10 @@ import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from '.
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
 import { MemoryLive, type LiveHub } from './live.ts';
+import { createMailer, type Mailer } from './mail.ts';
 import { MemoryRoomStore, type RoomStore } from './store.ts';
 
-export type CallContext = { gm?: GmIdentity | null };
+export type CallContext = { gm?: GmIdentity | null; cronAuthorized?: boolean };
 
 export type SaveGameBody = {
   roomCode: string;
@@ -20,6 +21,7 @@ type Server = {
   random: () => number;
   now: () => Date;
   live: LiveHub;
+  mailer: Mailer;
 };
 
 let server: Server = defaultServer();
@@ -38,7 +40,7 @@ const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promis
   [endpoints.closeRoomCode]: closeRoomCode,
   [endpoints.saveGame]: saveGame,
   [endpoints.deleteRoom]: deleteRoom,
-  [endpoints.expireRooms]: () => Promise.resolve(notImplemented(endpoints.expireRooms)),
+  [endpoints.expireRooms]: expireRooms,
 };
 
 export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
@@ -147,7 +149,24 @@ async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResul
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
-  return notImplemented(endpoints.deleteRoom);
+  const current = await server.store.getById(found.room.id);
+  const to = current?.gms.map((gm) => gm.email) ?? [];
+  await server.store.deleteRoom(found.room.id);
+  const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: found.room.id });
+  return ok({ roomId: found.room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
+}
+
+async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (ctx.cronAuthorized !== true) return fail(403, 'cron_unprovisioned', 'The one-year job is not authorized.');
+  const due = await server.store.listExpired(server.now());
+  const expired = [];
+  for (const room of due) {
+    const to = room.gms.map((gm) => gm.email);
+    await server.store.deleteRoom(room.id);
+    const mail = await server.mailer.sendRoomDeleted({ to, reason: 'expired', roomId: room.id });
+    expired.push({ roomId: room.id, mail: mail.sent ? 'sent' : mail.reason });
+  }
+  return ok({ expired });
 }
 
 async function requireMember(roomId: string, ctx: CallContext): Promise<HandlerResult | null> {
@@ -201,5 +220,5 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function defaultServer(): Server {
-  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date(), live: new MemoryLive() };
+  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date(), live: new MemoryLive(), mailer: createMailer({}) };
 }

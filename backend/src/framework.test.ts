@@ -15,10 +15,10 @@ describe('backend framework', () => {
     assert.equal(errorCode(result.body), 'validation_error');
   });
 
-  it('leaves the year-end job unimplemented', async () => {
+  it('refuses the year-end job without the cron secret', async () => {
     const result = await handle(endpoints.expireRooms, {});
-    assert.equal(result.status, 501);
-    assert.equal(errorCode(result.body), 'not_implemented');
+    assert.equal(result.status, 403);
+    assert.equal(errorCode(result.body), 'cron_unprovisioned');
   });
 
   it('requires updated_at on a save and refuses a player', async () => {
@@ -41,7 +41,7 @@ describe('backend framework', () => {
   });
 
   it('names the year-end job', async () => {
-    assert.equal((await handle(endpoints.expireRooms, {})).status, 501);
+    assert.equal((await handle(endpoints.expireRooms, {})).status, 403);
     assert.equal((await handle(endpoints.deleteRoom, { roomCode: '234567' })).status, 404);
   });
 });

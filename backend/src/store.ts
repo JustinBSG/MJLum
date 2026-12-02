@@ -21,6 +21,8 @@ export type RoomStore = {
     now: Date,
   ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
   recordRefused(roomId: string, entry: RefusedSave): Promise<void>;
+  deleteRoom(roomId: string): Promise<void>;
+  listExpired(now: Date): Promise<RoomRow[]>;
 };
 
 export type RefusedSave = {
@@ -127,6 +129,19 @@ export class MemoryRoomStore implements RoomStore {
     const list = this.refused.get(roomId) ?? [];
     list.push(entry);
     this.refused.set(roomId, list);
+  }
+
+  async deleteRoom(roomId: string): Promise<void> {
+    this.rows.delete(roomId);
+    this.refused.delete(roomId);
+    for (const [code, id] of this.disabled) {
+      if (id === roomId) this.disabled.delete(code);
+    }
+  }
+
+  async listExpired(now: Date): Promise<RoomRow[]> {
+    const instant = now.toISOString();
+    return [...this.rows.values()].filter((row) => row.expiresAt <= instant).map(clone);
   }
 
   private codeTaken(code: string): boolean {
@@ -296,6 +311,30 @@ export function createPostgrestRoomStore(options: {
         }),
       });
     },
+    async deleteRoom(roomId) {
+      const response = await fetchImpl(`${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
+    },
+    async listExpired(now) {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?expires_at=lte.${encodeURIComponent(now.toISOString())}&select=id,code,created_at,updated_at,expires_at,document`,
+        { method: 'GET', headers },
+      );
+      const rooms = rows.map(fromDb);
+      for (const room of rooms) {
+        const body = await send(
+          fetchImpl,
+          `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(room.id)}&select=user_id,email,name`,
+          { method: 'GET', headers },
+        );
+        room.gms = Array.isArray(body) ? body.flatMap(readGm) : [];
+      }
+      return rooms;
+    },
   };
 }
 
@@ -386,6 +425,11 @@ function clone(row: RoomRow): RoomRow {
     },
     gms: row.gms.map((gm) => ({ ...gm })),
   };
+}
+
+function readGm(value: unknown): GmAccount[] {
+  if (!isRecord(value) || typeof value.user_id !== 'string' || typeof value.email !== 'string') return [];
+  return [{ userId: value.user_id, email: value.email, name: typeof value.name === 'string' ? value.name : '' }];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
