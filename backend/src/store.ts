@@ -14,6 +14,12 @@ export type RoomStore = {
   lookupCode(code: string): Promise<CodeLookup>;
   addGm(roomId: string, gm: GmAccount): Promise<void>;
   isGm(roomId: string, userId: string): Promise<boolean>;
+  saveDocument(
+    roomId: string,
+    expectedUpdatedAt: string,
+    document: RoomDocument,
+    now: Date,
+  ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
 };
 
 export class MemoryRoomStore implements RoomStore {
@@ -93,6 +99,20 @@ export class MemoryRoomStore implements RoomStore {
   async isGm(roomId: string, userId: string): Promise<boolean> {
     const row = this.rows.get(roomId);
     return row?.gms.some((item) => item.userId === userId) ?? false;
+  }
+
+  async saveDocument(roomId: string, expectedUpdatedAt: string, document: RoomDocument, now: Date) {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    if (row.updatedAt !== expectedUpdatedAt) return { status: 'conflict' as const, room: clone(row) };
+    row.document = {
+      open: document.open,
+      archived: [...document.archived],
+      rules: { saved: [...document.rules.saved], active: document.rules.active },
+      dice: document.dice,
+    };
+    row.updatedAt = now.toISOString();
+    return { status: 'saved' as const, room: clone(row) };
   }
 
   private codeTaken(code: string): boolean {
@@ -233,6 +253,22 @@ export function createPostgrestRoomStore(options: {
         { method: 'GET', headers },
       );
       return Array.isArray(body) && body.length > 0;
+    },
+    async saveDocument(roomId, expectedUpdatedAt, document, now) {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}&updated_at=eq.${encodeURIComponent(expectedUpdatedAt)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ document, updated_at: now.toISOString() }),
+        },
+      );
+      const saved = rows[0];
+      if (saved) return { status: 'saved' as const, room: fromDb(saved) };
+      const current = await this.getById(roomId);
+      if (!current) throw new Error('Unknown room.');
+      return { status: 'conflict' as const, room: current };
     },
   };
 }

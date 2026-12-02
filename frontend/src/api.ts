@@ -8,27 +8,34 @@ export type FetchLike = (
   init: { method: 'POST'; headers: Record<string, string>; body: string },
 ) => Promise<{ status: number; json: () => Promise<unknown> }>;
 
+export type RoomCall = { status: number; body: unknown };
+
 export type RoomClient = {
-  checkRoomCode(roomCode: string): Promise<unknown>;
-  createRoom(): Promise<unknown>;
-  generateRoomCode(roomCode: string): Promise<unknown>;
-  closeRoomCode(roomCode: string): Promise<unknown>;
-  saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<unknown>;
-  deleteRoom(roomCode: string): Promise<unknown>;
+  checkRoomCode(roomCode: string): Promise<RoomCall>;
+  createRoom(): Promise<RoomCall>;
+  generateRoomCode(roomCode: string): Promise<RoomCall>;
+  closeRoomCode(roomCode: string): Promise<RoomCall>;
+  saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
+  deleteRoom(roomCode: string): Promise<RoomCall>;
 };
 
-export function createRoomClient(config: PublicConfig, fetchImpl: FetchLike = defaultFetch): RoomClient {
-  async function post(endpoint: EndpointName, body: unknown): Promise<unknown> {
+export function createRoomClient(
+  config: PublicConfig,
+  fetchImpl: FetchLike = defaultFetch,
+  auth: { accessToken?: string; role?: 'gm' | 'player' } = {},
+): RoomClient {
+  const bearer = auth.accessToken ?? config.anonKey;
+  async function post(endpoint: EndpointName, body: unknown): Promise<RoomCall> {
     const response = await fetchImpl(`${config.url}/functions/v1/${endpoint}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         apikey: config.anonKey,
-        authorization: `Bearer ${config.anonKey}`,
+        authorization: `Bearer ${bearer}`,
       },
       body: JSON.stringify(body),
     });
-    return response.json();
+    return { status: response.status, body: await response.json() };
   }
 
   return {
@@ -49,7 +56,7 @@ export function createRoomClient(config: PublicConfig, fetchImpl: FetchLike = de
     },
     saveGame(body) {
       assertCode(body.roomCode);
-      return post(endpoints.saveGame, body);
+      return post(endpoints.saveGame, { ...body, role: auth.role ?? 'gm' });
     },
     deleteRoom(roomCode) {
       assertCode(roomCode);

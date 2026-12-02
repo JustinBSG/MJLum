@@ -51,7 +51,7 @@ describe('GM and player access', () => {
       { roomCode: '222222', updatedAt: '2026-12-02T01:00:00.000Z', document: '{}', role: 'gm' },
       { gm: other },
     );
-    assert.equal(save.status, 501);
+    assert.equal(save.status, 422);
   });
 
   it('locks the GM table away from the browser roles', () => {

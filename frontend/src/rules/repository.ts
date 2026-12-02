@@ -1,11 +1,10 @@
-import { useMemo } from 'react';
-
+import { boundRoom } from '../cloud-binding.ts';
 import { createMemoryRuleRepository } from './memory-repository.ts';
 import type { RuleRepository } from './repository-types.ts';
 
 const memory = createMemoryRuleRepository();
 
-/** In-memory stand-in until the cloud room save is connected. A refresh clears it. */
+/** In-memory stand-in until a cloud room is bound. A refresh clears the stand-in. */
 export function useRuleRepository(): RuleRepository {
-  return useMemo(() => memory, []);
+  return boundRoom()?.rules ?? memory;
 }

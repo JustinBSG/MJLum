@@ -2,7 +2,7 @@ import type { GmIdentity } from './auth.ts';
 import { generateRoomCode } from './code.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
-import type { RoomRow } from './room.ts';
+import { isRoomDocument, type RoomRow } from './room.ts';
 import { MemoryRoomStore, type RoomStore } from './store.ts';
 
 export type CallContext = { gm?: GmIdentity | null };
@@ -103,7 +103,25 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
-  return notImplemented(endpoints.saveGame);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(save.document);
+  } catch {
+    return invalid('The game document is unreadable.');
+  }
+  if (!isRoomDocument(parsed)) return invalid('The game document is unreadable.');
+  const saved = await server.store.saveDocument(found.room.id, save.updatedAt, parsed, server.now());
+  if (saved.status === 'conflict') {
+    return {
+      status: 409,
+      body: {
+        error: { code: 'conflict', message: 'The room changed since this save was read.' },
+        updatedAt: saved.room.updatedAt,
+        document: saved.room.document,
+      },
+    };
+  }
+  return ok({ roomId: saved.room.id, updatedAt: saved.room.updatedAt, document: saved.room.document });
 }
 
 async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {

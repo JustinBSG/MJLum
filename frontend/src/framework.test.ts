@@ -43,6 +43,7 @@ describe('frontend framework', () => {
     assert.equal(seen[0]?.body, '{"create":true}');
     assert.equal(seen[1]?.url, 'https://example.supabase.co/functions/v1/save-game');
     assert.equal(seen[1]?.authorization, 'Bearer anon');
+    assert.match(seen[1]?.body ?? '', /"role":"gm"/);
     assert.equal(liveChannel('234567'), 'room:234567');
   });
 });
