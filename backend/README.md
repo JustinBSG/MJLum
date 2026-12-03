@@ -14,7 +14,7 @@ The room row is `public.rooms`: one JSON document for the open game, past games,
 | `save-game` | `v2/features/cloud-save` and `v2/features/two-gm-save` |
 | `delete-room`, `expire-rooms` | `v2/features/retention` |
 
-A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. GM login is Google or an email code through Supabase Auth. The email code is delivered by Google SMTP once `GM_MAIL_FROM` is set at deploy. The address is not in this repo. The deployed functions need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Until those are set, a function answers `project_unprovisioned`.
+A player read uses the room code and cannot write. That check belongs in `v2/features/gm-player-access`. GM login is Google or an email code through Supabase Auth. The email code is delivered by Google SMTP once `GM_MAIL_FROM` is set at deploy. The address is not in this repo. The 3 December decision uses the same email-code rules as Travel Bill Splitting: 6 digits, a 600-second lifetime, a 60-second resend cooldown, and 30 emails per hour. The checked-in Auth scaffold still has a 3600-second lifetime, a 1-second resend gap, and 2 emails per hour. That scaffold is implementation lag. `config.toml` is not changed by this record. The deployed functions need `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Until those are set, a function answers `project_unprovisioned`.
 
 ```bash
 npm test
