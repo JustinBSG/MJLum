@@ -429,7 +429,11 @@ This release includes Jackpot as a visible option.
 
 The on-state behavior of the 新牌局 reuse options, including reserve players and seats, is already recorded under Unanswered questions (15 November 2026, with the 3 December 2026 轉入新局 confirmation) and is not unspecified.
 
-**Unspecified:** the screen layout for browsing a previous session after a new one starts.
+**MJLum product decision (3 December 2026).** Browsing a previous session after a new one starts is scoped to the game room. It is not a device-local home list. After 新牌局 archives the current game and opens the next one in the same room, the live table stays on the new open session. Inside that room, a 牌局紀錄 control in the 更多 menu, with the other session utilities, opens this room's session list. It is not on the account room-list page, and it is not on the game-room settings page. 清除牌局紀錄 stays the separate GM-only clear-history control on game-room settings. 詳細紀錄 remains the ledger of the session that is open now.
+
+The 牌局紀錄 screen lists the open session first, when there is one, then this room's past games, newest first. If the list is empty, it shows 未有牌局. Each row heading uses that session's 牌局名稱 when it is non-empty, and otherwise the start time. Each row shows 玩法 / 狀態 and 玩家 / 累積分數. 狀態 uses the existing Version 1 labels: 進行中, 暫停, 完成, and 作廢. 查看牌局明細 opens that session's ledger on the same screen. A back control returns to the current open session in the room. Opening a previous session's ledger does not switch the live table to that session.
+
+On the ledger, 順序 / 倒序 and 事件 / 分數 / 綜合 are the same on-screen display as in-session history: defaults 順序 and 事件, screen state only, not a saved preference. Both a GM and a player can open 牌局紀錄 and 查看牌局明細. A player still cannot write scorekeeper records. 繼續牌局 and 刪除 sit on that session's detail, with the ledger. 繼續牌局 is hidden when that session's status is 作廢. If another session is already open, 繼續牌局 is refused with 請先完成現時牌局. After 新牌局, that refusal applies. 刪除 removes a past game. 刪除 on the open in-progress session is refused with 進行中的牌局不能刪除. Only a GM can use 繼續牌局 and 刪除. In a player's view those controls are visible but greyed out and disabled, except where 繼續牌局 is hidden for 作廢. 繼續牌局 remains a session-status control, not a finish action. On the open session, 暫停 and 繼續牌局 keep their already-recorded meaning. A game archived by 新牌局 does not get a new session-status label. 狀態 stays the session's existing label.
 
 ### Score entry types
 
