@@ -57,10 +57,10 @@ The following points are decided for Version 2 · Release 1:
 - The UI/UX is distinct, and is not a copy of the existing iPhone app 麻將計數機.
 - The adopted interface is in [the design system](../design-system/mjlum/MASTER.md) and [current features](features.md).
 - The UI language and locale is Traditional Chinese — Hong Kong only.
-- A GM and a player both log in, with a Google account or an email verification code. The user enters their name the first time they log in. A room does not ask for a name. Login is how an account returns to rooms it has joined. The account that creates a room is its GM and remains a GM after setting another player's role to GM. That player has to enter the room first, and the GM sets the role on the game room's setting page. A code or a share link joins a logged-in account as a player. A player can only read. From that setting page, the account can leave the room. The room code, the one-year keep, and a GM delete are recorded in the release record.
+- A GM and a player both log in, with a Google account or an email verification code. The same email is one account. The user enters their name on the first login only. A later login does not ask again. A room does not ask for a name, and seats use only the account name. The name can later be changed on the room-list setting page. It may use any characters or emoji, and its length is under 20. That page also covers delete account, rename, change logo, generating, replacing, or closing the room code, deleting the room, kick, and promoting or demoting a GM. A room may have more than one GM and is not capped at two. It must keep at least one GM. A code or a share link joins a logged-in account as a player. A player can only read. Leaving the room is on the game room's setting page. The room code, leave, kick, the idle zone, saves, the one-year keep, and the notification emails are recorded in the release record.
 - Scoring includes the reference options whose formulas are recorded below, such as 半銃, 詐糊, 出銃者包自摸, 出銃者包輸, and Jackpot. Formulas that still have not been demonstrated remain unspecified and must not be invented. This release scores Hong Kong mahjong only. 台灣麻將, 日本麻雀, 碰槓牌（跑馬仔）, and 港式台灣麻將 stay deferred. Utilities are statistics, titles, a radar chart, a dice utility, and fan-help.
 - The room keeps the open game, past games, the points in those games, and that room's rules. It stands in for the Version 1 device. The code is not sent by email. The code alone does not open the room.
-- After login, an account sees the rooms it has joined and its role in each one. With no joined rooms, that list shows nothing and the screen shows the create-room control and the enter-by-code control. Creating a room opens that room. A go back button returns to the list. A closed or unknown code tells the user that the code is not available anymore. A television browser opening a player link is not part of this release.
+- After login, an account sees the rooms it has joined and its role in each one. With no joined rooms, that list shows nothing and the screen shows the create-room control and the enter-by-code control. Creating a room opens that room. A go back button returns to the list. A session that is still signed in skips login and reopens the previously open room, and lands on the room list when that reopen is over 24 hours. A closed or replaced link or code does not let a new account join. A television browser opening a player link is not part of this release.
 - Scoring, session, and settings behavior follow the local reference where that behavior is established, as recorded in the sections below. Behavior that was not found in the reference remains unspecified.
 
 ## This release
@@ -78,7 +78,7 @@ The scorekeeper screens are implemented. Their mapping is in [features.md](featu
 - **Settlement:** a view of current net session balances. 麻雀諗 shows those results and lets the players finish payment themselves (product decision). Details are in the Settlement section.
 - **Statistics, titles, and radar chart:** session-wide statistics follow the local reference where that behaviour is established. Title-award rules, rate denominators, the 平均番數 formula, and the radar mapping are the 15 November 2026 麻雀諗 product decisions recorded below.
 - **Dice utility and fan-help:** table utilities. Their established behaviour, the 麻雀諗 dice purpose, and the demonstrated 番數? text are recorded below. Viewers see a roll.
-- **Room access:** both roles log in. The user enters their name on the first login. After login, the account sees the rooms it has joined and its role in each one, and can create a new game room from that screen. Creating a room opens that room. A code or a share link joins that account as a player. A closed or unknown code tells the user that the code is not available anymore. A GM writes. A player reads. The game room's setting page is where a user leaves the room and where a GM sets another player's role to GM. There is no separate result-card or settlement export.
+- **Room access:** both roles log in. The same email is one account. The user enters their name on the first login only. After login, the account sees the rooms it has joined and its role in each one, and can create a new game room from that screen. Creating a room opens that room. A go back button returns to the list. A session that is still signed in skips login and reopens the previously open room, and lands on the room list when that reopen is over 24 hours. A code or a share link joins that account as a player. A share link requires login, then the name entry when this is the first login, then that room. A closed or replaced link or code does not let a new account join. A GM writes. A player reads. The game room's setting page is where a user leaves the room. The room-list setting page is where a GM promotes or demotes a GM. There is no separate result-card or settlement export.
 - **Settings:** follow the local reference, as listed in the Settings section. The app itself is ad-free (this is a product rule, not an optional setting), and the UI language and locale is Traditional Chinese — Hong Kong only.
 - **History:** the room keeps the open game and past games. The screens that browse them are in the feature guide.
 
@@ -91,7 +91,7 @@ Intended use, at a high level:
 1. People play Hong Kong Mahjong in person with physical tiles.
 2. A GM keeps the table's scores in 麻雀諗. The GM enters who won, the fan value, and how the win happened; the app applies the chosen score table. A logged-in player can read the same room.
 
-Screen layout for the scorekeeper is the implemented interface in [features.md](features.md). After login, the account sees the rooms it has joined, with a control to create a game room and a control to enter one by code. Creating a room opens that room, and a go back button returns to the list.
+Screen layout for the scorekeeper is the implemented interface in [features.md](features.md). After login, the account sees the rooms it has joined, with a control to create a game room and a control to enter one by code. Creating a room opens that room, and a go back button returns to the list. A session that is still signed in skips login and reopens the previously open room, and lands on the room list when that reopen is over 24 hours.
 
 ## Platforms
 
@@ -103,11 +103,11 @@ The UI language and locale is Traditional Chinese — Hong Kong only. Other lang
 
 ## Devices at the table
 
-Several browsers can open one room. A GM writes. A player reads. A seat is still a name in the game. The login is the account, and the seat is the person at the table.
+Several browsers can open one room. A room may have more than one GM and is not capped at two. A GM writes. A player reads. Seats use only the account name. The login is the account.
 
 ## History and storage
 
-The room keeps the open game, past games, and that room's rules for one year from when the room is created. A GM deletes the whole room by clicking delete. Closing the room code leaves the games in place. Those rules are in [releases/v2.0.0.md](releases/v2.0.0.md). Until the cloud room is bound, the browser preview is an in-memory copy and a refresh clears it.
+The room keeps the open game, past games, and that room's rules for one year from when the room is created. A GM deletes the whole room by clicking delete. Joined players are told as well as the GMs. Closing the room code leaves the games in place. Version 1 stays the local offline app and does not use the game room. Those rules, including the notification wording, are in [releases/v2.0.0.md](releases/v2.0.0.md). Until the cloud room is bound, the browser preview is an in-memory copy and a refresh clears it.
 
 **Taken from the local reference:** during a session, the app keeps running net balances, a chronological hand/event ledger, and accumulated session statistics. The ledger can emphasize events, score changes, or a combined view, and can be shown in forward or reverse order.
 
@@ -398,6 +398,8 @@ This release includes Jackpot as a visible option.
 
 **MJLum product decision (16 November 2026).** An older hand can be revised after the rules have changed when every later row has a replayable action and the rules used for that hand were stored. Later hands keep their own rules. If a later row cannot be replayed, the edit is blocked and the message names that row.
 
+**MJLum product decision (3 December 2026).** This follows Version 1. Later rows that have a stored action are replayed. A later row that cannot be replayed blocks the edit, and the message names that row.
+
 ### Seats, roster, and substitution
 
 **Taken from the local reference:**
@@ -408,6 +410,10 @@ This release includes Jackpot as a visible option.
 
 **MJLum product decision (16 November 2026).** The roster has no maximum size. Three or four players sit; everyone else is a reserve. Only players sitting now can receive a jackpot split.
 
+**MJLum product decision (3 December 2026).** 莊 stays with the person. A seat swap only exchanges who sits where. This follows Version 1.
+
+**MJLum product decision (3 December 2026).** If an account leaves the room, that account is removed from the seat, moved to the idle zone, and keeps all of their data. The idle zone shows the players who are not in the game. It has the same meaning as Version 1 未入座玩家 (unseated players). In Version 2 it also shows player status, such as whether they have left the room.
+
 ### Starting a session and starting a new session
 
 **Taken from the local reference:**
@@ -415,7 +421,9 @@ This release includes Jackpot as a visible option.
 - A first session begins with rules selection, then seats. If a session is already open, starting a new session is distinct from recording the next hand.
 - Starting a new session can offer, independently, to reuse the current players and/or the current rules. With both reuse options off, the flow returns to rules selection and empty seats.
 
-**Unspecified:** a separate user-chosen session title, distinct from the rules name and the start date; on-state behavior of the reuse options, including reserve players and seats; an explicit pause, complete, or discard action beyond viewing settlement and starting a new session; and how a previous session remains browsable after a new one starts.
+**MJLum product decision (3 December 2026).** Finishing a game follows Version 1. 作廢, 完成, and 新牌局 archive the game. On the home screen, 清除現局並開新局 deletes the open game without archiving it. 刪除 removes a past game. An in-progress game cannot be deleted. The pool is carried into the next game only with an explicit 轉入新局. It is not carried silently. This confirms the 15 November 2026 rule that a non-zero pool is not carried silently.
+
+**Unspecified:** a separate user-chosen session title, distinct from the rules name and the start date; on-state behavior of the reuse options, including reserve players and seats; an explicit pause action; and the screen layout for browsing a previous session after a new one starts.
 
 ### Score entry types
 
@@ -582,7 +590,7 @@ The demonstrated title list is consistent with this rule. Other players’ 平�
 
 ## Sharing
 
-The room code and the room link join a logged-in account as a player. The code alone does not open the room. The code is not sent by email. A disabled code no longer lets a new account join. An account that has already joined still opens the room from its list. Do not add a separate result-card, profile, or settlement export.
+The room code and the room link join a logged-in account as a player. They do not make that account a GM. Opening a share link requires login, then the name entry when this is the first login, then that room. The code alone does not open the room. The code is not sent by email. A closed or replaced link or code is disabled and no longer lets a new account join. An account that has already joined still opens the room from its list and keeps the role it already has. Rejoining after leaving does not restore a prior GM role. Do not add a separate result-card, profile, or settlement export.
 
 ## Settings
 
@@ -634,11 +642,11 @@ Resolved, 14 November 2026, and recorded in the sections above (kept here only a
 - Demonstrated three-player 3番4辣辣上 全銃 ×1.33 rows and hands.
 - Dice UI and 1–9 limits; 番數? full text; statistics fields including 平均番數 and rates.
 - Statistic formulas, denominators, two-decimal half-up display, 一炮多響 aggregation, and 冧莊王 (15 November 2026).
-- 新牌局 reuse switches prefill the next session and do not block it. Both on keeps people, seats, and rules. Players only returns to 玩法設定 with those people. Rules only opens empty seats with the same rules. Both off opens 玩法設定 with empty seats. Scores, statistics, history, 連莊, and 圈風 reset. A non-zero Jackpot pool must be allocated or the old session kept; it is not carried silently. A change of seat count asks who sits, and anyone not chosen stays a reserve (15 November 2026).
+- 新牌局 reuse switches prefill the next session and do not block it. Both on keeps people, seats, and rules. Players only returns to 玩法設定 with those people. Rules only opens empty seats with the same rules. Both off opens 玩法設定 with empty seats. Scores, statistics, history, 連莊, and 圈風 reset. A non-zero Jackpot pool must be allocated or the old session kept; it is not carried silently. On 3 December 2026 that carry was confirmed: the pool moves into the next game only with an explicit 轉入新局. A change of seat count asks who sits, and anyone not chosen stays a reserve (15 November 2026).
 - Settlement transfer-choice is not needed (麻雀諗 product decision).
 
 Still open for this release, and recorded in [releases/v2.0.0.md](releases/v2.0.0.md) rather than given a formula here:
 
-- Scoring cases the guide does not record a formula for. Those stay blocked: 一炮多響 together with 包自摸 or 包輸; 例牌 together with 詐糊 or 一炮多響; fan-help text beyond the short popup; typing over the calculated total while entering a hand; and fan rows that were never opened when 滿糊 is set past the demonstrated table.
+- Scoring cases the guide does not record a formula for. Those stay blocked, the same five cases as Version 1: 一炮多響 together with 包自摸 or 包輸; 例牌 together with 詐糊 or 一炮多響; fan-help text beyond the short popup; typing over the calculated total while entering a hand; and fan rows that were never opened when 滿糊 is set past the demonstrated table.
 
 New decided rules should be added to the sections above and removed from this list.
