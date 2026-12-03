@@ -131,7 +131,9 @@ Three numbers are distinct:
 - **Hand score (食糊分數 / 自摸分數):** the amount the selected rules assign to that result.
 - **Running balance:** the player’s accumulated net result across recorded hands.
 
-Amount editing that is established is in **rule setup** (ordinary-win amounts in the fan table). At hand entry, the user reviews the preview and confirms. An in-entry override of the calculated total is **unspecified**.
+Amount editing that is established is in **rule setup** (ordinary-win amounts in the fan table). At hand entry, the user reviews the preview and confirms.
+
+**MJLum product decision (3 December 2026).** There is no in-entry override of the calculated total. The user does not type over 總分 while entering a hand. Amount edits stay in rule setup. This is a 麻雀諗 product choice. It is not a reference-established scoring formula.
 
 ### Rules, presets, and custom setups
 
@@ -366,6 +368,8 @@ Example of the self-draw derivation: 512 × 1.50 = 768 total; 256 paid by each o
 
 **MJLum product decision (16 November 2026).** 滿糊 may be set above 13. A declared fan above 滿糊 scores at the 滿糊 amount. If 滿糊 itself is set to 14 or higher, that fan’s cell must be filled before the session can start; the screen names the empty fans. Do not fill fan 14 from the previous cell, and do not keep doubling a 辣辣上 table past 13 unless the user typed the amount. Fans 9–13 are filled only for 一二蚊辣辣上 and 3番4半辣上（三人）, as recorded above. A three-player self-draw total is split across the two opponents.
 
+**MJLum product decision (3 December 2026).** Research did not find an official Hong Kong mahjong table for fan rows above the demonstrated cap. The 16 November 2026 rule stands: do not invent those amounts; the user fills any empty cells; the screen names the empty fans.
+
 The board and 找數 show at most two decimal places, half away from zero. 4.5 stays 4.5. −32/3 shows ≈−10.67. −10.665 shows −10.67. Tapping a score shows the exact fraction. The rounded text is not written back into the ledger. A jackpot of 200 split three ways stores 200/3 each.
 
 ### Jackpot
@@ -415,6 +419,8 @@ This release includes Jackpot as a visible option.
 **MJLum product decision (3 December 2026).** 莊 stays with the person. A seat swap only exchanges who sits where. This follows Version 1.
 
 **MJLum product decision (3 December 2026).** If an account leaves the room, that account is removed from the seat, moved to the idle zone, and keeps all of their data. The idle zone remains the existing 未入座玩家 area, with the existing 未入座 presentation and 累積分數 (accumulated balance). In Version 2 each of those cards also shows a leave-or-stay room-membership status. The leave label is 已離開: the account has left the game room (removed from the seat, moved here, data kept). A stay-in-room status exists in addition to 已離開. The stay-in-room label is 未離開. The pair is 已離開 / 未離開, shown next to the existing 未入座 / 未入座玩家 presentation.
+
+**MJLum product decision (3 December 2026).** Money can be attributed separately for a substitute, and playing statistics stay with that person. When a player who was originally not in the game joins, and one of the players who is in the game leaves, the substitution control has two options. (a) The record and points are inherited by the newly joined player. (b) Split the points and continue the game: the departing player's existing balances, history, and playing statistics stay with that person and still count in settlement; the incoming player starts that seat at 0; later hands are attributed separately, and playing statistics stay with each person. Option (b) is the already-decided separate attribution, and it matches the reference-demonstrated default recorded above. Option (a) is an additional 麻雀諗 choice at substitution time. Do not add a third option. This record does not add button labels.
 
 ### Starting a session and starting a new session
 
@@ -596,7 +602,9 @@ The demonstrated title list is consistent with this rule. Other players’ 平�
 
 **MJLum product decision:** the dice utility is only a roll so players can see where they start collecting tiles from the four walls (bridges) in real life. Minimum 1 die, maximum 9 dice. It does not assign the dealer or write scores. This purpose sentence is not on-screen copy from the reference; the demonstrated UI is recorded above.
 
-**Unspecified:** fan-help content beyond the short popup recorded above. Separate money attribution for a substitute, while the playing statistics stay with that person, is decided and not yet a control.
+**MJLum product decision (3 December 2026).** Fan-help stays the short popup already recorded above: title 現時設定下; body 這裏只需輸入牌型番數 (這裏 uses 裏 U+88CF, not 這裡). No further fan-help content is required for this release. There is no extra help article and no new fan-help flow. The user still types the 牌型番數. This help text remains reference-demonstrated, not a 麻雀諗 invention.
+
+**MJLum product decision (3 December 2026).** The substitution money-attribution control is recorded in the Seats, roster, and substitution section.
 
 ## Sharing
 
@@ -658,6 +666,8 @@ Resolved, 14 November 2026, and recorded in the sections above (kept here only a
 
 Still open for this release, and recorded in [releases/v2.0.0.md](releases/v2.0.0.md) rather than given a formula here:
 
-- Scoring cases the guide does not record a formula for. Those stay blocked, the same five cases as Version 1: 一炮多響 together with 包自摸 or 包輸; 例牌 together with 詐糊 or 一炮多響; fan-help text beyond the short popup; typing over the calculated total while entering a hand; and fan rows that were never opened when 滿糊 is set past the demonstrated table.
+- Scoring combinations the guide does not record a formula for. Those stay blocked. Research on 3 December 2026 found no clear official Hong Kong mahjong formula for them, and no formula is invented: 一炮多響 together with 包自摸 or 包輸 (the screen says 一炮多響未支援包自摸或包輸; the 16 November 2026 decision stands); and 例牌 together with 詐糊 or 一炮多響 (the screen says 例牌未支援詐糊或一炮多響; 例牌 remains a normal win at the current 滿糊 amount, and that combination is refused).
+
+Fan-help beyond the short popup, in-entry override of the calculated total, and unopened fan rows when 滿糊 is set past the demonstrated table are decided in the sections above and are no longer in this list.
 
 New decided rules should be added to the sections above and removed from this list.
