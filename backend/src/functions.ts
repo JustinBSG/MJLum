@@ -1,7 +1,7 @@
 import type { GmIdentity } from './auth.ts';
 import { generateRoomCode } from './code.ts';
 import { roomName } from './name.ts';
-import { isShareToken, shareToken } from './share.ts';
+import { isShareToken } from './share.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
@@ -129,7 +129,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
     await server.store.addGm(room.id, account(ctx.gm, body));
     const issued = await issueFresh(room.id);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-    const shared = await server.store.setShareToken(issued.id, shareToken());
+    const shared = issued;
     return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: null });
   }
   if (typeof body.roomId === 'string') return issueForRoom(body.roomId, ctx);
@@ -142,7 +142,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (denied) return denied;
   const issued = await issueFresh(found.room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-  const shared = await server.store.setShareToken(issued.id, shareToken());
+  const shared = issued;
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: roomCode });
 }
 
@@ -155,7 +155,6 @@ async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
   const room = await server.store.closeCode(found.room.id, server.now());
-  await server.store.clearShareToken(room.id);
   return ok({ roomId: room.id, closed: true, updatedAt: room.updatedAt });
 }
 
@@ -321,7 +320,7 @@ async function issueForRoom(roomId: string, ctx: CallContext): Promise<HandlerRe
   if (denied) return denied;
   const issued = await issueFresh(room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-  const shared = await server.store.setShareToken(issued.id, shareToken());
+  const shared = issued;
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: room.code });
 }
 

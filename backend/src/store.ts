@@ -1,3 +1,4 @@
+import { shareToken } from './share.ts';
 import { addOneYear, emptyDocument, isRoomDocument, type GmAccount, type RoomDocument, type RoomMember, type RoomRow } from './room.ts';
 
 export type CodeLookup =
@@ -87,6 +88,8 @@ export class MemoryRoomStore implements RoomStore {
     if (!row) throw new Error('Unknown room.');
     if (this.codeTaken(code)) throw new Error('That room code is already used.');
     if (row.code) this.disabled.set(row.code, roomId);
+    if (row.shareToken) this.disabledTokens.set(row.shareToken, roomId);
+    row.shareToken = shareToken();
     row.code = code;
     row.updatedAt = now.toISOString();
     return clone(row);
@@ -96,6 +99,8 @@ export class MemoryRoomStore implements RoomStore {
     const row = this.rows.get(roomId);
     if (!row) throw new Error('Unknown room.');
     if (row.code) this.disabled.set(row.code, roomId);
+    if (row.shareToken) this.disabledTokens.set(row.shareToken, roomId);
+    row.shareToken = null;
     row.code = null;
     row.updatedAt = now.toISOString();
     return clone(row);
@@ -357,62 +362,29 @@ export function createPostgrestRoomStore(options: {
     async list() {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?select=id,share_token,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?select=id,share_token,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       return rows.map(fromDb);
     },
     async issueCode(roomId, code, now) {
-      const current = await this.getById(roomId);
-      if (!current) throw new Error('Unknown room.');
-      if (current.code) {
-        await send(fetchImpl, `${base}/rest/v1/room_codes?code=eq.${encodeURIComponent(current.code)}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ disabled_at: now.toISOString() }),
-        });
-      }
-      await send(fetchImpl, `${base}/rest/v1/room_codes`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ code, room_id: roomId, disabled_at: null }),
+      const rows = await request(fetchImpl, `${base}/rest/v1/rpc/change_room_invitation`, {
+        method: 'POST', headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({ p_room: roomId, p_code: code, p_token: shareToken(), p_now: now.toISOString() }),
       });
-      const rows = await request(
-        fetchImpl,
-        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
-        {
-          method: 'PATCH',
-          headers: { ...headers, prefer: 'return=representation' },
-          body: JSON.stringify({ code, updated_at: now.toISOString() }),
-        },
-      );
       return one(rows, 'issue');
     },
     async closeCode(roomId, now) {
-      const current = await this.getById(roomId);
-      if (!current) throw new Error('Unknown room.');
-      if (current.code) {
-        await send(fetchImpl, `${base}/rest/v1/room_codes?code=eq.${encodeURIComponent(current.code)}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ disabled_at: now.toISOString() }),
-        });
-      }
-      const rows = await request(
-        fetchImpl,
-        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
-        {
-          method: 'PATCH',
-          headers: { ...headers, prefer: 'return=representation' },
-          body: JSON.stringify({ code: null, updated_at: now.toISOString() }),
-        },
-      );
+      const rows = await request(fetchImpl, `${base}/rest/v1/rpc/change_room_invitation`, {
+        method: 'POST', headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({ p_room: roomId, p_code: null, p_token: null, p_now: now.toISOString() }),
+      });
       return one(rows, 'close');
     },
     async lookupCode(code) {
       const active = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?code=eq.${encodeURIComponent(code)}&select=id,share_token,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?code=eq.${encodeURIComponent(code)}&select=id,share_token,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       const row = active[0];
@@ -456,7 +428,7 @@ export function createPostgrestRoomStore(options: {
     async lookupShare(token) {
       const active = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?share_token=eq.${encodeURIComponent(token)}&select=id,share_token,code,created_at,updated_at,expires_at,document,name`,
+        `${base}/rest/v1/rooms?share_token=eq.${encodeURIComponent(token)}&select=id,share_token,name,code,created_at,updated_at,expires_at,document,name`,
         { method: 'GET', headers },
       );
       const row = active[0];
