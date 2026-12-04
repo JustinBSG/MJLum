@@ -137,11 +137,11 @@ function HistoryScreen() {
 }
 
 function heading(session: Session): string {
-  const when = new Intl.DateTimeFormat("zh-Hant-HK", {
+  if (session.title) return session.title;
+  return new Intl.DateTimeFormat("zh-Hant-HK", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(session.startedAt));
-  return session.title ? `${session.title} · ${when}` : when;
 }
 
 const styles = StyleSheet.create({

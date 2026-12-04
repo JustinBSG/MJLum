@@ -75,7 +75,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Try both orders and all three modes for an open game and an archived
     game. Start a fresh visit to the history screen and verify the defaults.
 
-[ ] R07 (Low) Show only the game title in a named history row heading.
+[x] R07 (Low) Show only the game title in a named history row heading.
     Expected: A named heading shows the title. An unnamed heading uses start time.
     Observed: A named archive displayed both the title and start time.
     Code: frontend/src/app/history.tsx (heading).
