@@ -28,21 +28,28 @@ export function adoptRoomSnapshot(body: Record<string, unknown>): void {
   if (!room || !account || !config || (typeof body.roomId === 'string' && body.roomId !== room.roomId)) return;
   const updatedAt = body.updatedAt;
   const document = body.document;
-  if (typeof updatedAt !== 'string' || !isCloudDocument(document)) throw new Error('牌局室資料無法讀取。');
+  if (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt)) || !isCloudDocument(document)) {
+    throw new Error('牌局室資料無法讀取。');
+  }
   if (currentRoom()?.roomId !== room.roomId || currentAccount()?.accessToken !== account.accessToken) return;
+  const active = boundRoom();
+  const bound = active?.roomId === room.roomId ? active : null;
+  const keptVersion = bound?.roomVersion?.();
+  if (keptVersion && Date.parse(updatedAt) < Date.parse(keptVersion)) return;
   const role = body.role === 'gm' || body.role === 'player' ? body.role : room.role;
+  const roomCode = typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null;
+  const shareToken = typeof body.shareToken === 'string' ? body.shareToken : null;
   const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role });
-  rememberRoom({ ...room, role, roomCode: typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null, shareToken: typeof body.shareToken === 'string' ? body.shareToken : null });
-  const bound = boundRoom();
+  rememberRoom({ ...room, role, roomCode, shareToken });
   adoptDice(document.dice);
-  if (bound?.roomId === room.roomId && bound.role === role) {
+  if (bound?.role === role) {
     if (bound.adoptLive?.(updatedAt, document)) notifyBinding();
     return;
   }
   bindCloudRoom({ ...createCloudRepositories({
     client,
     roomId: room.roomId,
-    roomCode: room.roomCode ?? '',
+    roomCode: roomCode ?? '',
     role,
     initial: { updatedAt, document },
   }), roomId: room.roomId, role });

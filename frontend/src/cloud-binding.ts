@@ -8,6 +8,7 @@ export type BoundRoom = {
   rules: RuleRepository;
   recordDice?: (roll: unknown) => Promise<void>;
   adoptLive?: (updatedAt: string, document: unknown) => boolean;
+  roomVersion?: () => string;
 };
 
 let bound: BoundRoom | null = null;

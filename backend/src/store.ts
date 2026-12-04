@@ -24,7 +24,7 @@ export type RoomStore = {
   lookupShare(token: string): Promise<CodeLookup>;
   addGm(roomId: string, gm: GmAccount): Promise<void>;
   joinPlayer(roomId: string, gm: GmAccount, now: Date): Promise<'gm' | 'player'>;
-  listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
+  listFor(userId: string, roomId?: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
   renameAccount(userId: string, name: string): Promise<void>;
   leaveAll(userId: string, now: Date): Promise<void>;
   leaveRoom(roomId: string, userId: string, now: Date): Promise<'left' | 'deleted' | 'absent'>;
@@ -191,9 +191,10 @@ export class MemoryRoomStore implements RoomStore {
     return 'player';
   }
 
-  async listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]> {
+  async listFor(userId: string, roomId?: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]> {
     const listed = [];
     for (const row of this.rows.values()) {
+      if (roomId !== undefined && row.id !== roomId) continue;
       const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
       if (!member) continue;
       listed.push({ room: clone(row), role: member.role });
@@ -470,18 +471,19 @@ export function createPostgrestRoomStore(options: {
       if (role !== 'gm' && role !== 'player') throw new Error('Unreadable membership role.');
       return role;
     },
-    async listFor(userId) {
+    async listFor(userId, roomId) {
+      // The role and room version must come from the same database snapshot.
+      const filter = roomId === undefined ? '' : `&room_id=eq.${encodeURIComponent(roomId)}`;
       const memberships = await send(
         fetchImpl,
-        `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}&left_at=is.null&select=room_id,role`,
+        `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}&left_at=is.null${filter}&select=role,rooms(id,share_token,name,code,created_at,updated_at,expires_at,document)`,
         { method: 'GET', headers },
       );
       if (!Array.isArray(memberships)) return [];
       const listed = [];
       for (const membership of memberships) {
-        if (!isRecord(membership) || typeof membership.room_id !== 'string') continue;
-        const room = await this.getById(membership.room_id);
-        if (!room) continue;
+        if (!isRecord(membership) || !isRecord(membership.rooms)) continue;
+        const room = fromDb(readDb(membership.rooms));
         listed.push({ room, role: membership.role === 'gm' ? 'gm' as const : 'player' as const });
       }
       return listed;

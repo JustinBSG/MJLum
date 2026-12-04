@@ -10,7 +10,7 @@ import { createRoomClient, type RoomClient } from '@/api';
 import { Action, palette } from '@/components/table-ui';
 import { ThemedText } from '@/components/themed-text';
 import { currentAccount } from '@/entry/account';
-import { currentRoom, forgetRoom, gmControlsDisabled, rememberRoom } from '@/entry/current-room';
+import { currentRoom, forgetRoom, gmControlsDisabled } from '@/entry/current-room';
 import { readPublicConfig } from '@/entry/public-config';
 import { errorCode, openedRoom } from '@/entry/rooms';
 import { APP_LOCALE } from '@/locale';
@@ -100,9 +100,11 @@ function GameRoomSettingsScreen() {
       setNotice('未能產生房間碼。');
       return;
     }
-    rememberRoom({ ...open, roomCode: next.roomCode, shareToken: next.shareToken });
-    await bindScorekeeper();
-    setNotice(next.roomCode ? `新房間碼 ${next.roomCode}` : null);
+    adoptRoomSnapshot(record(result.body));
+    const current = currentRoom();
+    if (current?.roomId === open.roomId && current.roomCode === next.roomCode) {
+      setNotice(current.roomCode ? `新房間碼 ${current.roomCode}` : null);
+    }
   }
 
   async function closeCode() {
@@ -114,9 +116,9 @@ function GameRoomSettingsScreen() {
       setNotice('未能關閉房間碼。');
       return;
     }
-    rememberRoom({ ...open, roomCode: null, shareToken: null });
-    await bindScorekeeper();
-    setNotice('房間碼已關閉。');
+    adoptRoomSnapshot(record(result.body));
+    const current = currentRoom();
+    if (current?.roomId === open.roomId && current.roomCode === null) setNotice('房間碼已關閉。');
   }
 
   async function clearHistory() {

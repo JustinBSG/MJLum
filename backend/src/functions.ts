@@ -159,7 +159,7 @@ async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
   const room = await server.store.closeCode(found.room.id, server.now(), ctx.gm!.userId);
-  return ok({ roomId: room.id, closed: true, updatedAt: room.updatedAt });
+  return ok({ ...roomBody(room, ''), closed: true });
 }
 
 async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult> {
@@ -251,12 +251,10 @@ async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerRes
 async function readRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
   const roomId = readRoomId(body);
   if (roomId === null) return invalid('The room is required.');
-  const denied = await requireJoined(roomId, ctx);
-  if (denied) return denied;
-  const room = await server.store.getById(roomId);
-  if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
-  const joined = await server.store.listFor(ctx.gm!.userId);
-  return ok({ ...roomBody(room, room.code ?? ''), role: joined.find((item) => item.room.id === roomId)?.role });
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  const [joined] = await server.store.listFor(ctx.gm.userId, roomId);
+  if (!joined) return fail(403, 'not_a_member', 'This account is not in the room.');
+  return ok({ ...roomBody(joined.room, joined.room.code ?? ''), role: joined.role });
 }
 
 async function listMembers(body: unknown, ctx: CallContext): Promise<HandlerResult> {

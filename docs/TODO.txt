@@ -43,7 +43,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Deliver delayed HTTP 200 and 409 responses after a newer live update.
     Verify the repository and the table still show the newer game.
 
-[ ] R04 (High) Keep current roles and invitations when room responses arrive
+[x] R04 (High) Keep current roles and invitations when room responses arrive
     out of order.
     Expected: The client reflects the latest role and invitation state.
     Observed: A stale room read rolled the GM view back to player and restored
