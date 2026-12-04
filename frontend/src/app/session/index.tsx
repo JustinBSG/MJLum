@@ -33,15 +33,18 @@ import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { createRoomClient } from "@/api";
+import { boundRoom } from "@/cloud-binding";
 import { currentAccount } from "@/entry/account";
 import { bindScorekeeper } from "@/entry/bind-room";
 import { currentRoom } from "@/entry/current-room";
 import { readPublicConfig } from "@/entry/public-config";
 import { leftMemberNames, stayLabel } from "@/entry/stay";
+import { realtimeTransport, subscribeLive } from "@/live";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
 import { Score } from "@/score/score";
+import type { DiceRoll } from "@/session/dice";
 import {
   eligibleJackpotIds,
   formatWinPreview,
@@ -115,6 +118,7 @@ export default function SessionScreen() {
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  const [shownDice, setShownDice] = useState<DiceRoll | null>(null);
   const [leftNames, setLeftNames] = useState<ReadonlySet<string>>(new Set());
   const repo = useSessionRepository();
   useEffect(() => {
@@ -203,6 +207,33 @@ export default function SessionScreen() {
       };
     }, [repo, roomReady]),
   );
+
+  useEffect(() => {
+    if (!roomReady) return;
+    const room = currentRoom();
+    const account = currentAccount();
+    const config = readPublicConfig();
+    if (!room?.roomCode || !account || !config) return;
+    let stop = () => {};
+    let live = true;
+    const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
+    void subscribeLive(client, room.roomCode, realtimeTransport(config), (event) => {
+      if (!live) return;
+      if (boundRoom()?.adoptLive?.(event.updatedAt, event.document)) {
+        void boundRoom()?.sessions.getOpen().then((open) => {
+          if (live) setSession(open);
+        }).catch(() => undefined);
+      }
+      if (isShownDice(event.dice)) setShownDice(event.dice);
+    }).then((unsub) => {
+      if (!live) unsub();
+      else stop = unsub;
+    }).catch(() => undefined);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [roomReady]);
 
   const playerLocked = currentRoom()?.role === "player";
 
@@ -1309,7 +1340,7 @@ export default function SessionScreen() {
           {panel === "stats" ? <StatisticsSummary session={session} /> : null}
 
           {panel === "dice" ? (
-            <DiceRoller readOnly={playerLocked} onClose={() => setPanel(null)} />
+            <DiceRoller readOnly={playerLocked} shown={shownDice} onClose={() => setPanel(null)} />
           ) : null}
 
           {panel === "swap" ? (
@@ -2030,6 +2061,12 @@ export default function SessionScreen() {
       </View>
     </ThemedView>
   );
+}
+
+function isShownDice(value: unknown): value is DiceRoll {
+  if (typeof value !== "object" || value === null) return false;
+  const roll = value as DiceRoll;
+  return Array.isArray(roll.faces) && typeof roll.total === "number" && typeof roll.seat === "string";
 }
 
 function readFan(text: string): number | null {

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { RoomClient } from './api.ts';
 import { liveChannel } from './api.ts';
-import { onDiceRoll, reportDiceRoll, subscribeLive } from './live.ts';
+import { createRealtimeTransport, onDiceRoll, reportDiceRoll, subscribeLive, type LiveSocket } from './live.ts';
 import { rollDice } from './session/dice.ts';
 
 describe('live client', () => {
@@ -23,6 +23,40 @@ describe('live client', () => {
     assert.equal(subscribed, true);
     stop();
     await assert.rejects(() => subscribeLive(fakeClient(404), '222222', { subscribe() { throw new Error('should not subscribe'); } }, () => undefined));
+  });
+
+  it('joins the room channel and delivers the broadcast', () => {
+    const sent: string[] = [];
+    const socket: LiveSocket = {
+      send(data) {
+        sent.push(data);
+      },
+      close() {
+        return undefined;
+      },
+      onopen: null,
+      onmessage: null,
+    };
+    const seen: string[] = [];
+    const stop = createRealtimeTransport({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon',
+      open: () => socket,
+    }).subscribe('room:222222', (event) => {
+      seen.push(event.updatedAt);
+    });
+    socket.onopen?.();
+    assert.match(sent[0] ?? '', /phx_join/);
+    assert.match(sent[0] ?? '', /room:222222/);
+    socket.onmessage?.({
+      data: JSON.stringify({
+        topic: 'room:222222',
+        event: 'room',
+        payload: { roomCode: '222222', updatedAt: '2026-12-02T03:00:00.000Z', document: {}, dice: null },
+      }),
+    });
+    assert.deepEqual(seen, ['2026-12-02T03:00:00.000Z']);
+    stop();
   });
 
   it('reports a dice roll to the current listener', () => {
