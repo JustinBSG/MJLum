@@ -1,6 +1,6 @@
 import { withRoom } from '@/entry/room-gate';
 import { DataTable } from "@/components/data-table";
-import { LedgerTable } from "@/components/ledger-table";
+import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { Action } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState, useSyncExternalStore } from "react";
@@ -18,6 +18,7 @@ import {
   formatBalance,
   resumeSession,
   sessionStatusLabel,
+  type LedgerEmphasis,
 } from "@/session/session";
 import type { Session } from "@/session/types";
 
@@ -28,6 +29,8 @@ function HistoryScreen() {
   const [archived, setArchived] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<LedgerEmphasis>("events");
+  const [reverse, setReverse] = useState(false);
 
   const load = useCallback(() => {
     void revision;
@@ -114,7 +117,8 @@ function HistoryScreen() {
             <ThemedText accessibilityLanguage={APP_LOCALE}>
               {heading(selected)}
             </ThemedText>
-            <LedgerTable session={selected} />
+            <LedgerControls mode={mode} reverse={reverse} setMode={setMode} setReverse={setReverse} />
+            <LedgerTable session={selected} mode={mode} reverse={reverse} />
             {selected.status === "void" ? null : (
               <Action
                 label="繼續牌局"

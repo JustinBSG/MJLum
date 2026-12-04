@@ -2,7 +2,37 @@ import type { Session } from "@/session/types";
 import type { LedgerEmphasis } from "@/session/session";
 import { formatWind, formatBalance } from "@/session/session";
 import { Score } from "@/score/score";
+import { StyleSheet, View } from "react-native";
 import { DataTable } from "./data-table";
+import { Action } from "./table-ui";
+
+export function LedgerControls({
+  mode, reverse, setMode, setReverse,
+}: {
+  mode: LedgerEmphasis;
+  reverse: boolean;
+  setMode: (mode: LedgerEmphasis) => void;
+  setReverse: (reverse: boolean) => void;
+}) {
+  return (
+    <>
+      <View style={styles.controls}>
+        <Action label="事件" selected={mode === "events"} onPress={() => setMode("events")} />
+        <Action label="分數" selected={mode === "scores"} onPress={() => setMode("scores")} />
+        <Action label="綜合" selected={mode === "combined"} onPress={() => setMode("combined")} />
+      </View>
+      <View style={styles.controls}>
+        <Action label="順序" selected={!reverse} onPress={() => setReverse(false)} />
+        <Action label="倒序" selected={reverse} onPress={() => setReverse(true)} />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  controls: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+});
+
 export function LedgerTable({
   session,
   mode = "combined",

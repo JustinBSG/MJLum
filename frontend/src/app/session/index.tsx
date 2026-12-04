@@ -1,7 +1,7 @@
 import { withRoom } from '@/entry/room-gate';
 import { DiceRoller } from "@/components/dice-roller";
 import { DataTable } from "@/components/data-table";
-import { LedgerTable } from "@/components/ledger-table";
+import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
   useCallback, useSyncExternalStore,
@@ -143,7 +143,7 @@ function SessionScreen() {
   const [reusePlayers, setReusePlayers] = useState(false);
   const [reuseRules, setReuseRules] = useState(false);
   const [freshNotice, setFreshNotice] = useState<string | null>(null);
-  const [direction, setDirection] = useState<"forward" | "reverse">("forward");
+  const [reverse, setReverse] = useState(false);
   const [emphasis, setEmphasis] = useState<LedgerEmphasis>("events");
   const [winnerId, setWinnerId] = useState<string | null>(null);
   const [fanText, setFanText] = useState("");
@@ -1761,40 +1761,8 @@ function SessionScreen() {
 
           {panel === "ledger" ? (
             <>
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="事件"
-                  onPress={() => setEmphasis("events")}
-                  selected={emphasis === "events"}
-                />
-                <Choice
-                  label="分數"
-                  onPress={() => setEmphasis("scores")}
-                  selected={emphasis === "scores"}
-                />
-                <Choice
-                  label="綜合"
-                  onPress={() => setEmphasis("combined")}
-                  selected={emphasis === "combined"}
-                />
-              </ThemedView>
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="順序"
-                  onPress={() => setDirection("forward")}
-                  selected={direction === "forward"}
-                />
-                <Choice
-                  label="倒序"
-                  onPress={() => setDirection("reverse")}
-                  selected={direction === "reverse"}
-                />
-              </ThemedView>
-              <LedgerTable
-                session={session}
-                mode={emphasis}
-                reverse={direction === "reverse"}
-              />
+              <LedgerControls mode={emphasis} reverse={reverse} setMode={setEmphasis} setReverse={setReverse} />
+              <LedgerTable session={session} mode={emphasis} reverse={reverse} />
             </>
           ) : null}
         </ScrollView>

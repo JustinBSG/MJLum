@@ -64,7 +64,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Delay the older snapshot and verify a second client keeps the newer
     roll, including after reconnecting.
 
-[ ] R06 (Medium) Add display controls to room history details.
+[x] R06 (Medium) Add display controls to room history details.
     Expected: History detail offers 順序 / 倒序 and 事件 / 分數 / 綜合, with
     順序 and 事件 as defaults for the screen.
     Observed: 查看牌局明細 displayed event rows and winner labels but provided
