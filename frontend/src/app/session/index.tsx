@@ -68,7 +68,6 @@ import {
   markPoolTransfer,
   nextDealerId,
   removePlayer,
-  renamePlayer,
   reopenSession,
   resumeSession,
   seatedPlayerIds,
@@ -118,7 +117,7 @@ function SessionScreen() {
   const [savePhase, setSavePhase] = useState<"idle" | "saving" | "offline">("idle");
   const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
-  const leftNames = new Set(members.filter((m) => m.leftAt !== null).map((m) => m.name));
+  const leftNames = new Set(members.filter((m) => m.leftAt !== null).map((m) => m.userId));
   const dice = roomDice();
   const shownDice = isShownDice(dice) ? dice : null;
   const repo = useSessionRepository();
@@ -138,7 +137,6 @@ function SessionScreen() {
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
   const [substituteMode, setSubstituteMode] = useState<'inherit' | 'split'>('split');
   const [rosterPlayerId, setRosterPlayerId] = useState<string | null>(null);
-  const [rosterName, setRosterName] = useState("");
   const [swapA, setSwapA] = useState<number | null>(null);
   const [swapB, setSwapB] = useState<number | null>(null);
   const [dealerId, setDealerId] = useState<string | null>(null);
@@ -239,7 +237,11 @@ function SessionScreen() {
 
   async function addNamedReserve() {
     if (!session) return;
-    const next = addReserve(session, reserveName);
+    const member = members.find((m) => m.userId === reserveName && m.leftAt === null);
+    if (!member || session.players.some((p) => p.accountId === member.userId)) return;
+    const added = addReserve(session, member.name);
+    const newId = added.players.at(-1)?.id;
+    const next = { ...added, players: added.players.map((p) => p.id === newId ? { ...p, accountId: member.userId } : p) };
     if (next === session) return;
     setReserveName("");
     await persist(next);
@@ -883,7 +885,7 @@ function SessionScreen() {
                       <View
                         key={player.id}
                         accessible
-                        accessibilityLabel={`${player.name}，未入座，${stayLabel(leftNames.has(player.name))}，累積分數 ${formatBalance(player.balance)}`}
+                        accessibilityLabel={`${player.name}，未入座，${stayLabel(leftNames.has(player.accountId ?? ""))}，累積分數 ${formatBalance(player.balance)}`}
                         style={styles.reserveCard}
                       >
                         <View style={{ flex: 1, gap: 8 }}>
@@ -893,7 +895,7 @@ function SessionScreen() {
                             {player.name}
                           </ThemedText>
                           <ThemedText style={styles.reserveBadge}>
-                            {`未入座 · ${stayLabel(leftNames.has(player.name))}`}
+                            {`未入座 · ${stayLabel(leftNames.has(player.accountId ?? ""))}`}
                           </ThemedText>
                         </View>
                         <View style={styles.reserveBalance}>
@@ -1380,7 +1382,7 @@ function SessionScreen() {
                     {reserves.map((player) => (
                       <Choice
                         key={player.id}
-                        label={`${player.name} · ${stayLabel(leftNames.has(player.name))}`}
+                        label={`${player.name} · ${stayLabel(leftNames.has(player.accountId ?? ""))}`}
                         onPress={() =>
                           setIncomingId((current) =>
                             current === player.id ? null : player.id,
@@ -1403,24 +1405,10 @@ function SessionScreen() {
                   <ThemedText type="small" style={{ fontWeight: "600" }}>
                     加入未入座玩家
                   </ThemedText>
-                  <TextInput
-                    accessibilityLabel="新增未入座玩家名稱"
-                    accessibilityLanguage={APP_LOCALE}
-                    onChangeText={setReserveName}
-                    placeholder="玩家名稱"
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { color: theme.text, borderColor: theme.textSecondary },
-                    ]}
-                    value={reserveName}
-                  />
-                  <Choice
-                    label="加入玩家"
-                    onPress={addNamedReserve}
-                    selected={false}
-                    disabled={playerLocked || reserveName.trim() === ""}
-                  />
+                  {members.filter((m) => m.leftAt === null && !session.players.some((p) => p.accountId === m.userId)).map((m) => (
+                    <Choice key={m.userId} label={m.name} selected={reserveName === m.userId} disabled={playerLocked} onPress={() => setReserveName((id) => id === m.userId ? '' : m.userId)} />
+                  ))}
+                  <Choice label="加入玩家" onPress={addNamedReserve} selected={false} disabled={playerLocked || reserveName === ''} />
                 </View>
               </View>
               <Choice
@@ -1459,38 +1447,12 @@ function SessionScreen() {
                   onPress={() => {
                     const deselect = rosterPlayerId === player.id;
                     setRosterPlayerId(deselect ? null : player.id);
-                    setRosterName(deselect ? "" : player.name);
                   }}
                   selected={rosterPlayerId === player.id}
                 />
               ))}
-              <TextInput
-                accessibilityLabel="玩家名稱"
-                accessibilityLanguage={APP_LOCALE}
-                onChangeText={setRosterName}
-                placeholder="玩家名稱"
-                placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
-                value={rosterName}
-              />
+              <ThemedText>名稱請由玩家在帳戶設定更改。</ThemedText>
               <ThemedView style={styles.row}>
-                <Choice
-                  label="改名"
-                  disabled={playerLocked || rosterPlayerId === null || rosterName.trim() === ""}
-                  onPress={() => {
-                    if (!rosterPlayerId) return;
-                    const next = renamePlayer(
-                      session,
-                      rosterPlayerId,
-                      rosterName,
-                    );
-                    if (next !== session) persist(next);
-                  }}
-                  selected={false}
-                />
                 <Choice
                   label="移除"
                   disabled={

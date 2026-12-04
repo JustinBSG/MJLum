@@ -149,6 +149,7 @@ function parsePlayer(value: unknown): Player {
   if (!isRecord(value)) fail('player');
   return {
     id: text(value.id, 'player.id'),
+    ...(typeof value.accountId === 'string' ? { accountId: value.accountId } : {}),
     name: text(value.name, 'player.name'),
     avatar: text(value.avatar, 'player.avatar'),
     balance: exact(value.balance, 'player.balance'),

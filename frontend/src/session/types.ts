@@ -12,6 +12,8 @@ export type DealerMark =
 
 export type Player = {
   id: string;
+  /** Stable account identity; display names are not membership keys. */
+  accountId?: string;
   name: string;
   avatar: string;
   /** Exact net balance. It stays with this person after they leave a seat. */
