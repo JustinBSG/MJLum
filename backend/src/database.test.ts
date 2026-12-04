@@ -24,6 +24,10 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
     const version = (await db.query<{ updated_at: string }>('select updated_at::text from public.rooms')).rows[0]!.updated_at;
     const saved = await db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, version, document]);
     assert.equal(saved.rows.length, 1);
+    const currentVersion = (await db.query<{ updated_at: string }>('select updated_at::text from public.rooms')).rows[0]!.updated_at;
+    const invalidSeat = structuredClone(document);
+    invalidSeat.open.players[0]!.accountId = player;
+    await assert.rejects(db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, currentVersion, invalidSeat]), /active room accounts/);
     assert.equal((await db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, version, document])).rows.length, 0);
     await assert.rejects(db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, player, version, document]), /current GM/);
     await db.query('select public.change_room_invitation($1,$2,$3,now(),$4)', [room, '222222', 'token', owner]);
@@ -31,10 +35,17 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
     const closed = (await db.query<{ code: string | null; share_token: string | null }>('select code,share_token from public.rooms')).rows[0]!;
     assert.equal(closed.code, null); assert.equal(closed.share_token, null);
     await db.query('select public.join_room_member($1,$2,$3,$4,$5)', [room, player, 'player@example.invalid', 'Player', '2026-01-01']);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
+    await db.exec('set role authenticated');
+    assert.equal((await db.query<{ allowed: boolean }>('select public.can_receive_room($1) as allowed', ['room:' + room])).rows[0]!.allowed, true);
+    await db.exec('set role service_role');
     const before = await db.query<{ joined_at: string }>('select joined_at from public.room_members where user_id=$1', [player]);
     await db.query('select public.join_room_member($1,$2,$3,$4,$5)', [room, player, 'player@example.invalid', 'Player', '2026-06-01']);
     assert.deepEqual((await db.query('select joined_at from public.room_members where user_id=$1', [player])).rows, before.rows);
     await db.query("select public.change_room_member($1,$2,'leave',$2,null,true,now())", [room, owner]);
+    await db.exec('set role authenticated');
+    assert.equal((await db.query<{ allowed: boolean }>('select public.can_receive_room($1) as allowed', ['room:' + room])).rows[0]!.allowed, false);
+    await db.exec('set role service_role');
     const kept = (await db.query<{ document: typeof document }>('select document from public.rooms')).rows[0]!.document;
     assert.equal(kept.open.seats[0]!.playerId, null);
     assert.equal(kept.open.players[0]!.balance, '8');
