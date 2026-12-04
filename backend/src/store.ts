@@ -721,6 +721,8 @@ async function send(
 ): Promise<unknown> {
   const response = await fetchImpl(url, init);
   if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
+  // PostgREST commands default to return=minimal, including successful 201s.
+  if (response.status === 204 || (init.method !== 'GET' && !init.headers.prefer?.includes('return=representation'))) return null;
   return response.json();
 }
 
