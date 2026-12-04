@@ -5,9 +5,11 @@ import { describe, it } from 'node:test';
 import { endpoints } from './contract.ts';
 import { configureServer, handle, resetServer } from './functions.ts';
 import { createMailer, deletedMessage, sendGoogleSmtp, type RoomDeletedNotice, type SmtpSocket } from './mail.ts';
+import { emptyDocument } from './room.ts';
 
 const gm = { userId: 'user-1', email: 'gm@example.com' };
 const other = { userId: 'user-2', email: 'other@example.com' };
+const player = { userId: 'user-3', email: 'player@example.com' };
 
 describe('retention', () => {
   it('deletes the room on a GM click and emails every GM', async () => {
@@ -22,12 +24,16 @@ describe('retention', () => {
     });
     await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: other });
+    await handle(endpoints.checkRoomCode, { roomCode: '222222', role: 'player', name: '阿強' }, { gm: player });
     const deleted = await handle(endpoints.deleteRoom, { roomCode: '222222' }, { gm });
     assert.equal(deleted.status, 200);
     assert.equal(record(deleted.body).mail, 'sent');
-    assert.deepEqual(sent[0]?.notice.to, ['gm@example.com', 'other@example.com']);
+    assert.deepEqual(sent[0]?.notice.to, ['gm@example.com', 'other@example.com', 'player@example.com']);
     assert.equal(sent[0]?.notice.reason, 'manual');
-    assert.match(deletedMessage('sender@example.com', sent[0]!.notice), /From: sender@example.com/);
+    const message = deletedMessage('sender@example.com', sent[0]!.notice);
+    assert.match(message, /From: sender@example.com/);
+    assert.match(message, /Subject: 麻雀諗：牌局室已被刪除/);
+    assert.match(message, /牌局室「星期五」已被刪除/);
     const gone = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
     assert.equal(errorCode(gone.body), 'unknown_room');
   });
@@ -52,6 +58,8 @@ describe('retention', () => {
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.mail, 'sent');
     assert.equal(sent[0]?.reason, 'expired');
+    assert.match(deletedMessage('sender@example.com', sent[0]!), /Subject: 麻雀諗：牌局室已因滿一年而刪除/);
+    assert.match(deletedMessage('sender@example.com', sent[0]!), /牌局室「星期五」已存放滿一年/);
     const refused = await handle(endpoints.expireRooms, {});
     assert.equal(errorCode(refused.body), 'cron_unprovisioned');
   });
@@ -84,11 +92,47 @@ describe('retention', () => {
     await sendGoogleSmtp({
       from: 'sender@example.com',
       password: 'app-password',
-      notice: { to: ['gm@example.com'], reason: 'expired', roomId: 'room-1' },
+      notice: { to: ['gm@example.com'], reason: 'expired', roomId: 'room-1', roomName: '星期五' },
       open: async () => socket,
     });
     assert.equal(written.some((line) => line.startsWith('MAIL FROM:<sender@example.com>')), true);
     assert.equal(written.some((line) => line.includes('gm@example.com')), true);
+    assert.equal(written.some((line) => line.includes('Subject: 麻雀諗：牌局室已因滿一年而刪除')), true);
+  });
+
+  it('emails the room when a past game is deleted or the history is cleared', async () => {
+    const sent: RoomDeletedNotice[] = [];
+    resetServer();
+    configureServer({
+      random: () => 0,
+      now: () => new Date('2026-12-02T01:00:00.000Z'),
+      mailer: createMailer({ GM_MAIL_FROM: 'sender@example.com', GM_MAIL_APP_PASSWORD: 'app-password' }, async (_from, notice) => {
+        sent.push(notice);
+      }),
+    });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
+    await handle(endpoints.checkRoomCode, { roomCode: '222222', role: 'player', name: '阿強' }, { gm: player });
+    const updatedAt = text(record(created.body).updatedAt);
+    const roomId = text(record(created.body).roomId);
+    const kept = await handle(
+      endpoints.saveGame,
+      { roomCode: '222222', updatedAt, document: JSON.stringify({ ...emptyDocument(), archived: [{ id: 'past' }] }), role: 'gm' },
+      { gm },
+    );
+    const removed = await handle(
+      endpoints.saveGame,
+      { roomCode: '222222', updatedAt: text(record(kept.body).updatedAt), document: JSON.stringify(emptyDocument()), role: 'gm' },
+      { gm },
+    );
+    assert.equal(removed.status, 200);
+    assert.equal(sent[0]?.reason, 'past-game');
+    assert.deepEqual(sent[0]?.to, ['gm@example.com', 'player@example.com']);
+    assert.match(deletedMessage('sender@example.com', sent[0]!), /Subject: 麻雀諗：一場牌局紀錄已被刪除/);
+    const cleared = await handle(endpoints.clearHistory, { roomId }, { gm });
+    assert.equal(cleared.status, 200);
+    assert.equal(sent[1]?.reason, 'history');
+    assert.match(deletedMessage('sender@example.com', sent[1]!), /Subject: 麻雀諗：牌局室的牌局紀錄已被清除/);
+    assert.match(deletedMessage('sender@example.com', sent[1]!), /牌局室「星期五」/);
   });
 });
 

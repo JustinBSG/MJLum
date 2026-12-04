@@ -341,7 +341,7 @@ export function createPostgrestRoomStore(options: {
     async getById(id) {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(id)}&select=id,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(id)}&select=id,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       return rows[0] ? fromDb(rows[0]) : null;
@@ -680,7 +680,7 @@ export function createPostgrestRoomStore(options: {
     async listExpired(now) {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?expires_at=lte.${encodeURIComponent(now.toISOString())}&select=id,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?expires_at=lte.${encodeURIComponent(now.toISOString())}&select=id,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       const rooms = rows.map(fromDb);
