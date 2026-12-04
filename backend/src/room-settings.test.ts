@@ -131,6 +131,10 @@ describe('game room settings', () => {
     assert.equal(record(issued.body).roomCode, '333333');
     const player = await handle(endpoints.generateRoomCode, { roomId }, { gm: early });
     assert.equal(player.status, 403);
+    await handle(endpoints.closeRoomCode, { roomCode: '333333' }, { gm });
+    const removed = await handle(endpoints.deleteRoom, { roomId }, { gm });
+    assert.equal(removed.status, 200);
+    assert.equal(record(removed.body).deleted, true);
   });
 });
 

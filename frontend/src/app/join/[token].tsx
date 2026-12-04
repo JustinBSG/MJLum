@@ -6,7 +6,8 @@ import { createRoomClient } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { currentAccount } from '@/entry/account';
 import { readPublicConfig } from '@/entry/public-config';
-import { errorCode } from '@/entry/rooms';
+import { rememberRoom } from '@/entry/current-room';
+import { errorCode, openedRoom } from '@/entry/rooms';
 import { LINK_UNAVAILABLE, linkUnavailable } from '@/entry/share';
 import { APP_LOCALE } from '@/locale';
 
@@ -24,10 +25,12 @@ export default function JoinByLinkScreen() {
     }
     const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: 'player' });
     void client.joinByShare(token).then((result) => {
-      if (linkUnavailable(result.status, errorCode(result.body)) || result.status !== 200) {
+      const opened = openedRoom(result.body, 'player');
+      if (linkUnavailable(result.status, errorCode(result.body)) || result.status !== 200 || !opened) {
         setNotice(LINK_UNAVAILABLE);
         return;
       }
+      rememberRoom(opened);
       router.replace('/table' as Href);
     });
   }, [token]);

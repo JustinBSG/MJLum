@@ -204,6 +204,7 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
 }
 
 async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (isRecord(body) && typeof body.roomId === 'string' && readCode(body) === null) return deleteById(body.roomId, ctx);
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
@@ -216,6 +217,17 @@ async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResul
   await server.store.deleteRoom(found.room.id);
   const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: found.room.id });
   return ok({ roomId: found.room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
+}
+
+async function deleteById(roomId: string, ctx: CallContext): Promise<HandlerResult> {
+  const room = await server.store.getById(roomId);
+  if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
+  const denied = await requireMember(room.id, ctx);
+  if (denied) return denied;
+  const to = room.gms.map((gm) => gm.email);
+  await server.store.deleteRoom(room.id);
+  const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: room.id });
+  return ok({ roomId: room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
 async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {

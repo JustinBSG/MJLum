@@ -18,6 +18,19 @@ export type ListedRoom = {
   role: 'gm' | 'player';
 };
 
+export function openedRoom(body: unknown, fallbackRole: 'gm' | 'player'): ListedRoom | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const row = body as Record<string, unknown>;
+  if (typeof row.roomId !== 'string') return null;
+  const role = row.role === 'gm' || row.role === 'player' ? row.role : fallbackRole;
+  return {
+    roomId: row.roomId,
+    roomName: typeof row.roomName === 'string' ? row.roomName : '',
+    roomCode: typeof row.roomCode === 'string' ? row.roomCode : null,
+    role,
+  };
+}
+
 export function listedRooms(body: unknown): ListedRoom[] {
   if (typeof body !== 'object' || body === null || !('rooms' in body) || !Array.isArray(body.rooms)) return [];
   return body.rooms.flatMap((room) => {
