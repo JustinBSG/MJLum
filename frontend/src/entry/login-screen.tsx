@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import * as Linking from 'expo-linking';
 
@@ -7,6 +7,7 @@ import { Action, palette } from '@/components/table-ui';
 import { ThemedText } from '@/components/themed-text';
 import { APP_LOCALE } from '@/locale';
 import { signIn } from './account';
+import { canResend } from './code-cooldown';
 import { readPublicConfig } from './public-config';
 
 export function LoginScreen() {
@@ -14,6 +15,15 @@ export function LoginScreen() {
   const [code, setCode] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const waiting = !canResend(sentAt, now);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
 
   async function google() {
     const config = readPublicConfig();
@@ -35,10 +45,12 @@ export function LoginScreen() {
       setNotice('請輸入電郵。');
       return;
     }
+    if (!canResend(sentAt, Date.now())) return;
     setBusy(true);
     try {
       await requestEmailCode(config, address);
-      setNotice('驗證碼已送出。');
+      setSentAt(Date.now());
+      setNotice('驗證碼已送出。60 秒後可以再傳送。');
     } catch {
       setNotice('驗證碼未能送出。');
     } finally {
@@ -89,7 +101,7 @@ export function LoginScreen() {
           placeholder="電郵"
           style={styles.input}
         />
-        <Action label="傳送驗證碼" disabled={busy} onPress={() => void sendCode()} />
+        <Action label="傳送驗證碼" disabled={busy || waiting} onPress={() => void sendCode()} />
         <TextInput
           accessibilityLabel="驗證碼"
           autoComplete="one-time-code"
