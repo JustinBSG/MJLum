@@ -24,9 +24,11 @@ import { ThemedText } from "./themed-text";
 export function SettlementSummary({
   session,
   onPool,
+  poolLocked = false,
 }: {
   session: Session;
   onPool: () => void;
+  poolLocked?: boolean;
 }) {
   const rows = settlementRows(session);
   return (
@@ -91,7 +93,7 @@ export function SettlementSummary({
             <ThemedText themeColor="textSecondary">
               尚未分配，請先處理彩池再完成牌局。
             </ThemedText>
-            <Action label="分配彩池" onPress={onPool} />
+            <Action label="分配彩池" onPress={onPool} disabled={poolLocked} />
           </>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">

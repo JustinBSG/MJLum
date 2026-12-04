@@ -54,7 +54,7 @@ const PIPS = [
   ],
 ];
 
-export function DiceRoller({ onClose }: { onClose: () => void }) {
+export function DiceRoller({ onClose, readOnly = false }: { onClose: () => void; readOnly?: boolean }) {
   const [count, setCount] = useState(MIN_DICE);
   const [faces, setFaces] = useState<number[]>([1]);
   const [result, setResult] = useState<DiceRoll | null>(null);
@@ -91,7 +91,7 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
   );
 
   function changeCount(next: number) {
-    if (locked.current) return;
+    if (readOnly || locked.current) return;
     const n = clampDiceCount(next);
     setCount(n);
     setFaces(Array(n).fill(1));
@@ -99,7 +99,7 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
   }
 
   function roll() {
-    if (locked.current) return;
+    if (readOnly || locked.current) return;
     // Only this call determines the result; intermediate faces are decorative.
     const final = rollDice(count);
     if (reduceMotion) {
@@ -145,14 +145,14 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
           label="減少"
           icon={Minus}
           onPress={() => changeCount(count - 1)}
-          disabled={rolling || count === MIN_DICE}
+          disabled={readOnly || rolling || count === MIN_DICE}
         />
         <ThemedText style={styles.count}>{`${count} 粒`}</ThemedText>
         <Action
           label="增加"
           icon={Plus}
           onPress={() => changeCount(count + 1)}
-          disabled={rolling || count === MAX_DICE}
+          disabled={readOnly || rolling || count === MAX_DICE}
         />
       </View>
       <View
@@ -237,7 +237,7 @@ export function DiceRoller({ onClose }: { onClose: () => void }) {
         label={rolling ? "擲骰中…" : "擲骰"}
         primary
         onPress={roll}
-        disabled={rolling}
+        disabled={readOnly || rolling}
       />
       <Action label="返回牌桌" onPress={onClose} />
     </View>
