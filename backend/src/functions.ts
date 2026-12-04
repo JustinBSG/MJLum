@@ -351,7 +351,8 @@ async function requireMember(roomId: string, ctx: CallContext): Promise<HandlerR
 }
 
 function account(gm: GmIdentity, body: unknown): { userId: string; email: string; name: string } {
-  const name = isRecord(body) && typeof body.name === 'string' ? body.name : '';
+  const supplied = gm.name ?? (isRecord(body) && typeof body.name === 'string' ? body.name : '');
+  const name = roomName(supplied) ?? '';
   return { userId: gm.userId, email: gm.email, name };
 }
 

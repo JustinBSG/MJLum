@@ -1,4 +1,5 @@
 import type { PublicConfig } from './config.ts';
+import { accountNameError, defaultLogo } from './entry/profile.ts';
 
 export type GmSession = {
   userId: string;
@@ -97,6 +98,18 @@ export async function oauthSession(config: PublicConfig, hash: string, fetchImpl
     refreshToken: params.get('refresh_token') ?? undefined,
     expiresAt: Number(params.get('expires_at')) || Math.floor(Date.now() / 1000) + Number(params.get('expires_in') ?? 3600),
   }, fetchImpl);
+}
+
+export async function saveProfile(config: PublicConfig, session: GmSession, name: string, logo = defaultLogo(name), fetchImpl: FetchLike = defaultFetch): Promise<GmSession> {
+  if (accountNameError(name)) throw new Error('The name must contain 1–19 characters.');
+  const response = await fetchImpl(`${config.url}/auth/v1/user`, {
+    method: 'PUT', headers: { ...authHeaders(config), authorization: `Bearer ${session.accessToken}` },
+    body: JSON.stringify({ data: { mjlum_name: name.trim(), mjlum_logo: logo } }),
+  });
+  if (response.status >= 400) throw new Error('The profile did not save.');
+  const saved = readSession({ access_token: session.accessToken, refresh_token: session.refreshToken, expires_at: session.expiresAt, user: await response.json() });
+  if (!saved) throw new Error('The profile response is unreadable.');
+  return saved;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -4,19 +4,29 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Action, palette } from '@/components/table-ui';
 import { ThemedText } from '@/components/themed-text';
 import { APP_LOCALE } from '@/locale';
-import { currentAccount, saveAccountName } from './account';
-import { defaultLogo } from './profile';
+import { currentAccount, signIn } from './account';
+import { defaultLogo, accountNameError } from './profile';
+import { saveProfile } from '../auth';
+import { readPublicConfig } from './public-config';
 
 export function ProfileScreen() {
   const [name, setName] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const logo = defaultLogo(name);
 
-  function save() {
-    const error = saveAccountName(name);
+  async function save() {
+    const error = accountNameError(name);
     if (error === 'empty') setNotice('請輸入名稱。');
     else if (error === 'too-long') setNotice('名稱要少於 20 個字。');
-    else setNotice(null);
+    else {
+      const account = currentAccount(); const config = readPublicConfig();
+      if (!account || !config) return;
+      setBusy(true);
+      try { signIn(await saveProfile(config, account, name)); }
+      catch { setNotice('未能儲存名稱，請再試。'); }
+      finally { setBusy(false); }
+    }
   }
 
   return (
@@ -38,7 +48,7 @@ export function ProfileScreen() {
           placeholder="名稱"
           style={styles.input}
         />
-        <Action label="儲存名稱" primary onPress={save} />
+        <Action label="儲存名稱" primary disabled={busy} onPress={() => void save()} />
         {currentAccount()?.email ? (
           <ThemedText accessibilityLanguage={APP_LOCALE} type="small" themeColor="textSecondary">
             {currentAccount()?.email}

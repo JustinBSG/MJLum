@@ -1,6 +1,7 @@
 export type GmIdentity = {
   userId: string;
   email: string;
+  name?: string;
 };
 
 export type FetchLike = (
@@ -23,7 +24,8 @@ export async function verifyAccessToken(options: {
   if (!response.ok) return null;
   const body: unknown = await response.json();
   if (!isRecord(body) || typeof body.id !== 'string' || typeof body.email !== 'string' || body.email.trim() === '') return null;
-  return { userId: body.id, email: body.email };
+  const metadata = isRecord(body.user_metadata) ? body.user_metadata : {};
+  return { userId: body.id, email: body.email, ...(typeof metadata.mjlum_name === 'string' ? { name: metadata.mjlum_name } : {}) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

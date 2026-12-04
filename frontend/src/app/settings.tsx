@@ -5,7 +5,8 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { createRoomClient } from '@/api';
 import { Action, palette } from '@/components/table-ui';
 import { ThemedText } from '@/components/themed-text';
-import { currentAccount, saveAccountName, signOut } from '@/entry/account';
+import { currentAccount, signIn, signOut } from '@/entry/account';
+import { saveProfile } from '@/auth';
 import { accountNameError, defaultLogo } from '@/entry/profile';
 import { readPublicConfig } from '@/entry/public-config';
 import { DELETE_ACCOUNT, SAVE_NAME, SETTINGS_TITLE } from '@/entry/settings';
@@ -37,7 +38,10 @@ export default function AccountSettingsScreen() {
       setNotice('未能更新名稱。');
       return;
     }
-    saveAccountName(name);
+    const config = readPublicConfig();
+    if (!config || !account) return;
+    try { signIn(await saveProfile(config, account, name)); }
+    catch { setNotice('未能更新帳戶資料，請再試。'); return; }
     setNotice(null);
   }
 

@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { googleSignInUrl, requestEmailCode, verifyEmailCode, oauthSession, validateSession } from './auth.ts';
+import { googleSignInUrl, requestEmailCode, verifyEmailCode, oauthSession, validateSession, saveProfile } from './auth.ts';
 import { publicConfig } from './config.ts';
 
 const config = publicConfig({ url: 'https://example.supabase.co', anonKey: 'anon' });
 
 describe('GM login client', () => {
+  it('persists the first profile in Auth metadata and restores it on later login', async () => {
+    const session = { userId: 'user', email: 'name@example.invalid', accessToken: 'token' };
+    const saved = await saveProfile(config, session, '👨‍👩‍👧‍👦 Name', undefined, async (_url, init) => {
+      assert.equal(init.method, 'PUT');
+      const metadata = JSON.parse(init.body!).data;
+      assert.equal(metadata.mjlum_logo, '👨‍👩‍👧‍👦');
+      return { status: 200, json: async () => ({ id: session.userId, email: session.email, user_metadata: metadata }) };
+    });
+    assert.equal(saved.name, '👨‍👩‍👧‍👦 Name');
+  });
   it('validates OAuth callbacks and renews expired sessions', async () => {
     const user = { id: 'verified', email: 'verified@example.invalid', user_metadata: { mjlum_name: 'Name' } };
     const session = await oauthSession(config, '#access_token=token&refresh_token=refresh&expires_in=3600', async (url) => {
