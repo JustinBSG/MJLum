@@ -36,7 +36,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { boundRoom, subscribeBinding, bindingRevision } from "@/cloud-binding";
 import { roomMembers, subscribeMembers, roomDice } from "@/entry/room-data";
 import { currentRoom } from "@/entry/current-room";
-import { stayLabel } from "@/entry/stay";
+import { stayLabel, leftMemberIds } from "@/entry/stay";
 import {  SAVED_RECORD,  cloudSaveFailure } from "@/entry/save-status";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
@@ -116,7 +116,7 @@ function SessionScreen() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
-  const leftNames = new Set(members.filter((m) => m.leftAt !== null).map((m) => m.userId));
+  const leftNames = leftMemberIds({ members });
   const dice = roomDice();
   const shownDice = isShownDice(dice) ? dice : null;
   const repo = useSessionRepository();
