@@ -39,7 +39,6 @@ import { currentRoom } from "@/entry/current-room";
 import { stayLabel, leftMemberIds } from "@/entry/stay";
 import {    cloudSaveFailure } from "@/entry/save-status";
 import { APP_LOCALE } from "@/locale";
-import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
 import { Score } from "@/score/score";
 import type { DiceRoll } from "@/session/dice";
@@ -119,7 +118,6 @@ function SessionScreen() {
   const dice = roomDice();
   const shownDice = isShownDice(dice) ? dice : null;
   const repo = useSessionRepository();
-  const rulesRepo = useRuleRepository();
   const [session, setSession] = useState<Session | null>(null);
   const [panel, setPanelState] = useState<Panel>(null);
   function setPanel(next: Panel) {
@@ -192,32 +190,26 @@ function SessionScreen() {
 
   const playerLocked = currentRoom()?.role === "player";
 
-  async function storeRecord(write: () => Promise<void>, next: Session | null): Promise<boolean> {
+  async function storeRecord(write: () => Promise<void>): Promise<boolean> {
     if (playerLocked) return false;
-    if (!boundRoom()) {
-      await write();
-      setSession(next);
-      return true;
-    }
-
+    const roomId = boundRoom()?.roomId;
+    let saved = false;
     try {
       await write();
-      setSession(next);
-
-      return true;
+      saved = true;
     } catch (error) {
-      if (cloudSaveFailure(error) === "conflict") {
-        setSession(await repo.getOpen());
-
-        return false;
-      }
-
-      return false;
+      if (cloudSaveFailure(error) !== "conflict") return false;
     }
+    const active = boundRoom();
+    if (!active || active.roomId !== roomId) return false;
+    const kept = await active.sessions.getOpen();
+    if (boundRoom() !== active) return false;
+    setSession(kept);
+    return saved;
   }
 
   async function persist(next: Session) {
-    await storeRecord(() => repo.saveOpen(next), next);
+    await storeRecord(() => repo.saveOpen(next));
   }
 
   function openPool() {
@@ -320,16 +312,20 @@ function SessionScreen() {
     if (reusePlayers && reuseRules) {
       const next = reopenSession(source, new Date().toISOString(), carried);
       const { outboundPool: _pool, ...archived } = source;
-      await repo.transition(next, [...(await repo.listArchived()).filter((s) => s.id !== archived.id), archived]);
-      setSession(next);
-      setPanel(null);
+      const saved = await storeRecord(async () => {
+        const history = await repo.listArchived();
+        await repo.transition(next, [...history.filter((s) => s.id !== archived.id), archived]);
+      });
+      if (saved) setPanel(null);
       return;
     }
+    const saved = await storeRecord(async () => {
+      const history = await repo.listArchived();
+      await repo.transition(null, [...history.filter((s) => s.id !== source.id), source], reuseRules ? session.rules : undefined);
+    });
+    if (!saved) return;
     if (reusePlayers) stageRoster(session);
     else clearRoster();
-    if (!reusePlayers && reuseRules) await rulesRepo.setActive(session.rules);
-    await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== source.id), source], reuseRules ? session.rules : undefined);
-    setSession(null);
     setPanel(null);
     router.replace(
       (reusePlayers
@@ -1622,7 +1618,7 @@ function SessionScreen() {
                   }
                   const saved = await storeRecord(async () => {
                     await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== next.id), next]);
-                  }, null);
+                  });
                   if (saved) router.replace("/history" as Href);
                 }}
                 selected={false}
@@ -1635,7 +1631,7 @@ function SessionScreen() {
                   const saved = await storeRecord(async () => {
                     const next = voidSession(session);
                     await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== next.id), next]);
-                  }, null);
+                  });
                   if (saved) router.replace("/history" as Href);
                 }}
                 selected={false}

@@ -46,6 +46,23 @@ describe('cloud repositories', () => {
     assert.equal((await repos.rules.getActive())?.id, rules.id);
   });
 
+  it('exposes the server-normalized session after a successful save', async () => {
+    const updatedAt = '2026-12-02T01:00:00.000Z';
+    const session = startSession({ rules: createCustomDraft(), names: ['A', 'B', 'C', 'D'], dealerIndex: 0, startedAt: updatedAt });
+    const normalized = { ...session, players: session.players.map((p, i) => i === 0 ? { ...p, name: 'Canonical name' } : p) };
+    const repos = createCloudRepositories({
+      client: fakeClient(async () => ({
+        status: 200,
+        body: { updatedAt: '2026-12-02T01:00:00.001Z', document: { ...emptyCloud(), open: normalized } },
+      })),
+      roomCode: '222222',
+      role: 'gm',
+      initial: { updatedAt, document: emptyCloud() },
+    });
+    await repos.sessions.saveOpen(session);
+    assert.equal((await repos.sessions.getOpen())?.players[0]?.name, 'Canonical name');
+  });
+
   it('refuses a player write before the request', async () => {
     let called = false;
     const repos = createCloudRepositories({

@@ -83,7 +83,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     only for the fallback.
     Retest: Save and archive a named game, then try a game with its title cleared.
 
-Source review follow-ups (require targeted reproduction)
+Source review follow-ups
 
 [x] S01 Refresh the saved-rule editor when a newer copy of the rule arrives.
     Previously the editor could retain a draft after a live update changed the
@@ -92,12 +92,12 @@ Source review follow-ups (require targeted reproduction)
     Retest: Edit the same saved rule as two GMs. Save one editor's change and
     verify the other editor loads the kept rule and discards the outdated draft.
 
-[ ] S02 Check whether the table shows the submitted session after the server
-    returns a different accepted session. The save handler renders its local
-    value after success. Code: frontend/src/app/session/index.tsx (storeRecord).
+[x] S02 Render the current accepted session after saving.
+    Previously the table rendered the submitted local session after success.
+    The table now reads the accepted repository state after the write.
+    Code: frontend/src/app/session/index.tsx (storeRecord).
     Retest: Return a server-normalized account name, then repeat with a newer
-    live update during the save. If reproduced, render the accepted repository
-    state as part of R03.
+    live update during the save.
 
 STAGING DEPLOYMENT AND HOSTED ACCEPTANCE
 ---------------------------------------
