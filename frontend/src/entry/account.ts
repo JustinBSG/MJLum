@@ -4,6 +4,8 @@ export type SignedInAccount = {
   userId: string;
   email: string;
   accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;
   name: string;
   logo: string;
 };
@@ -12,6 +14,8 @@ type IncomingAccount = {
   userId: string;
   email: string;
   accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;
   name?: string;
   logo?: string;
 };
@@ -34,6 +38,8 @@ export function signIn(account: IncomingAccount): void {
     userId: account.userId,
     email: account.email,
     accessToken: account.accessToken,
+    refreshToken: account.refreshToken,
+    expiresAt: account.expiresAt,
     name,
     logo,
   };

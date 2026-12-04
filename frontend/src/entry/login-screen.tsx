@@ -121,8 +121,8 @@ export function LoginScreen() {
 }
 
 function windowLocation(): string {
-  const location = (globalThis as { location?: { origin?: string } }).location;
-  return location?.origin ?? 'http://localhost:8081';
+  const location = (globalThis as { location?: { href?: string } }).location;
+  return location?.href?.split('#')[0] ?? 'http://localhost:8081';
 }
 
 const styles = StyleSheet.create({

@@ -4,6 +4,10 @@ export type GmSession = {
   userId: string;
   email: string;
   accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;
+  name?: string;
+  logo?: string;
 };
 
 export type FetchLike = (
@@ -53,10 +57,46 @@ function authHeaders(config: PublicConfig): Record<string, string> {
   };
 }
 
-function readSession(body: unknown): GmSession | null {
+export function readSession(body: unknown): GmSession | null {
   if (!isRecord(body) || typeof body.access_token !== 'string' || !isRecord(body.user)) return null;
   if (typeof body.user.id !== 'string' || typeof body.user.email !== 'string') return null;
-  return { userId: body.user.id, email: body.user.email, accessToken: body.access_token };
+  const metadata = isRecord(body.user.user_metadata) ? body.user.user_metadata : {};
+  return { userId: body.user.id, email: body.user.email, accessToken: body.access_token,
+    ...(typeof body.refresh_token === 'string' ? { refreshToken: body.refresh_token } : {}),
+    ...(typeof body.expires_at === 'number' ? { expiresAt: body.expires_at } : typeof body.expires_in === 'number' ? { expiresAt: Math.floor(Date.now() / 1000) + body.expires_in } : {}),
+    name: typeof metadata.mjlum_name === 'string' ? metadata.mjlum_name : '',
+    logo: typeof metadata.mjlum_logo === 'string' ? metadata.mjlum_logo : '',
+  };
+}
+
+/** Validate the user with Auth; never trust a decoded JWT or browser cache alone. */
+export async function validateSession(config: PublicConfig, session: GmSession, fetchImpl: FetchLike = defaultFetch): Promise<GmSession | null> {
+  if (session.refreshToken && (!session.expiresAt || session.expiresAt <= Date.now() / 1000 + 60)) {
+    const refreshed = await fetchImpl(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST', headers: authHeaders(config), body: JSON.stringify({ refresh_token: session.refreshToken }),
+    });
+    if (refreshed.status >= 400) return null;
+    const result = readSession(await refreshed.json());
+    if (!result) return null;
+    return result;
+  }
+  const response = await fetchImpl(`${config.url}/auth/v1/user`, {
+    method: 'GET', headers: { ...authHeaders(config), authorization: `Bearer ${session.accessToken}` },
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (response.status >= 400) throw new Error('Login service unavailable');
+  return readSession({ access_token: session.accessToken, refresh_token: session.refreshToken, expires_at: session.expiresAt, user: await response.json() });
+}
+
+export async function oauthSession(config: PublicConfig, hash: string, fetchImpl: FetchLike = defaultFetch): Promise<GmSession | null> {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  if (!accessToken) return null;
+  return validateSession(config, {
+    userId: '', email: '', accessToken,
+    refreshToken: params.get('refresh_token') ?? undefined,
+    expiresAt: Number(params.get('expires_at')) || Math.floor(Date.now() / 1000) + Number(params.get('expires_in') ?? 3600),
+  }, fetchImpl);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

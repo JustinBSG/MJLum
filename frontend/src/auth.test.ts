@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { googleSignInUrl, requestEmailCode, verifyEmailCode } from './auth.ts';
+import { googleSignInUrl, requestEmailCode, verifyEmailCode, oauthSession, validateSession } from './auth.ts';
 import { publicConfig } from './config.ts';
 
 const config = publicConfig({ url: 'https://example.supabase.co', anonKey: 'anon' });
 
 describe('GM login client', () => {
+  it('validates OAuth callbacks and renews expired sessions', async () => {
+    const user = { id: 'verified', email: 'verified@example.invalid', user_metadata: { mjlum_name: 'Name' } };
+    const session = await oauthSession(config, '#access_token=token&refresh_token=refresh&expires_in=3600', async (url) => {
+      assert.ok(url.endsWith('/auth/v1/user'));
+      return { status: 200, json: async () => user };
+    });
+    assert.equal(session?.userId, 'verified');
+    assert.equal(session?.name, 'Name');
+    const refreshed = await validateSession(config, { ...session!, expiresAt: 1 }, async (url, init) => {
+      assert.ok(url.endsWith('grant_type=refresh_token'));
+      assert.equal(JSON.parse(init.body!).refresh_token, 'refresh');
+      return { status: 200, json: async () => ({ access_token: 'new', refresh_token: 'rotated', expires_in: 3600, user }) };
+    });
+    assert.equal(refreshed?.refreshToken, 'rotated');
+  });
   it('keeps Google sign-in separate from the email code', async () => {
     const google = new URL(googleSignInUrl(config, 'http://localhost:8081'));
     assert.equal(google.pathname, '/auth/v1/authorize');
