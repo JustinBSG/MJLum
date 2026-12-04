@@ -54,7 +54,8 @@ describe('live updates', () => {
     assert.equal(seen[0]?.url, 'https://example.supabase.co/realtime/v1/api/broadcast');
     assert.equal(seen[0]?.authorization, 'Bearer service-role');
     assert.match(seen[0]?.body ?? '', /"topic":"room:222222"/);
-    assert.match(seen[0]?.body ?? '', /"faces":\[1\]/);
+    assert.match(seen[0]?.body ?? '', /"private":true/);
+    assert.doesNotMatch(seen[0]?.body ?? '', /"faces"|"document"/);
   });
 });
 

@@ -47,7 +47,10 @@ export function serveEndpoint(name: string): void {
     const cronSecret = Deno.env.get('CRON_SECRET')?.trim();
     const cronAuthorized = Boolean(cronSecret) && request.headers.get('x-cron-secret') === cronSecret;
     const result = await handle(name, body, { gm, cronAuthorized });
-    if (url && serviceRoleKey) await publishLive(url, serviceRoleKey, result.body);
+    const mutations = ['save-game', 'generate-room-code', 'close-room-code', 'clear-history', 'delete-room', 'leave-room', 'kick-member', 'set-member-role'];
+    if (result.status === 200 && mutations.includes(name)) {
+      await publishLive(url, serviceRoleKey, { ...(isRecord(body) ? body : {}), ...(isRecord(result.body) ? result.body : {}) });
+    }
     return json(request, result.status, result.body);
   });
 }
@@ -80,11 +83,11 @@ async function openGmail() {
 }
 
 async function publishLive(url: string, serviceRoleKey: string, body: unknown): Promise<void> {
-  if (!isRecord(body) || typeof body.roomCode !== 'string' || typeof body.updatedAt !== 'string' || !isRecord(body.document)) return;
+  if (!isRecord(body) || typeof body.roomId !== 'string') return;
   await broadcastRoom({
     url,
     serviceRoleKey,
-    event: { roomCode: body.roomCode, updatedAt: body.updatedAt, document: body.document as never, dice: body.dice ?? null },
+    event: { roomId: body.roomId, roomCode: '', updatedAt: typeof body.updatedAt === 'string' ? body.updatedAt : new Date().toISOString(), document: {} as never, dice: null },
     fetchImpl: async (broadcastUrl, init) => {
       const response = await fetch(broadcastUrl, init);
       return { ok: response.ok, status: response.status };

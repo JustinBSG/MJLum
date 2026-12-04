@@ -1,6 +1,7 @@
 import type { RoomDocument } from './room.ts';
 
 export type LiveEvent = {
+  roomId?: string;
   roomCode: string;
   updatedAt: string;
   document: RoomDocument;
@@ -47,7 +48,9 @@ export async function broadcastRoom(options: {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      messages: [{ topic: `room:${options.event.roomCode}`, event: 'room', payload: options.event }],
+      // Only invalidation hints travel over Realtime. Read protected state through
+      // read-room again, so an already-connected removed member receives no data.
+      messages: [{ topic: `room:${options.event.roomId ?? options.event.roomCode}`, private: true, event: 'room', payload: { roomId: options.event.roomId, updatedAt: options.event.updatedAt } }],
     }),
   });
   if (!response.ok) throw new Error(`Live update returned ${response.status}.`);
