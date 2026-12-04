@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { cloudflarePublicEnv } from './hosting.ts';
+import { cloudflarePublicEnv, requirePublicBuildConfig } from './hosting.ts';
 
 describe('cloudflare static host', () => {
+  it('rejects disconnected release exports and server-role tokens even without a matching secret env', () => {
+    assert.throws(() => requirePublicBuildConfig({}), /public URL/);
+    const token = `header.${btoa(JSON.stringify({ role: 'service_role' }))}.signature`;
+    assert.throws(() => cloudflarePublicEnv({ PROD_EXPO_PUBLIC_SUPABASE_ANON_KEY: token }, { branch: 'v2/uat', productionBranch: 'v2/uat' }), /service-role/);
+  });
   it('serves the Expo web export as a single-page app', () => {
     const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')) as {
       expo: { web: { output: string } };

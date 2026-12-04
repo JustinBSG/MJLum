@@ -21,11 +21,25 @@ export function cloudflarePublicEnv(
   }
   const secrets = serviceRoleValues(source);
   for (const value of Object.values(selected)) {
-    if (secrets.has(value)) {
+    if (secrets.has(value) || isServerKey(value)) {
       throw new Error('The browser must not receive the service-role key.');
     }
   }
   return selected;
+}
+
+function isServerKey(value: string): boolean {
+  if (value.startsWith('sb_secret_')) return true;
+  const payload = value.split('.')[1];
+  if (!payload) return false;
+  try { return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; }
+  catch { return false; }
+}
+
+export function requirePublicBuildConfig(env: Record<string, string>): void {
+  if (!env.EXPO_PUBLIC_SUPABASE_URL?.trim() || !env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim()) {
+    throw new Error('Set the selected PROD_ or STAGING_ Supabase public URL and anon key before exporting the website.');
+  }
 }
 
 function serviceRoleValues(source: BuildEnv): Set<string> {
