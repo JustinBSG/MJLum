@@ -1,28 +1,14 @@
-/** First-time path. The name screen is still unwritten, so this flow does not add one. */
+/** The first screen is login. Google or an email code. The earlier create-or-join path is not the decision. */
 
-export type Screen = 'start' | 'login' | 'room-code' | 'role' | 'app';
+export type Screen = 'login' | 'app';
 
-export type FirstTimeAction =
-  | 'create-room'
-  | 'join-room'
-  | 'open-link'
-  | 'submit-code'
-  | 'gm'
-  | 'player'
-  | 'signed-in';
+export type EntryAction = 'signed-in';
 
-const next: Record<Screen, Partial<Record<FirstTimeAction, Screen>>> = {
-  start: { 'create-room': 'login', 'join-room': 'room-code', 'open-link': 'role' },
-  login: { 'signed-in': 'app' },
-  'room-code': { 'submit-code': 'role' },
-  role: { gm: 'login', player: 'app' },
-  app: {},
-};
+export function openingScreen(signedIn: boolean): Screen {
+  return signedIn ? 'app' : 'login';
+}
 
-export function nextScreen(screen: Screen, action: FirstTimeAction): Screen {
-  const target = next[screen][action];
-  if (target === undefined) {
-    throw new Error(`No path from ${screen} via ${action}.`);
-  }
-  return target;
+export function nextScreen(screen: Screen, action: EntryAction): Screen {
+  if (screen === 'login' && action === 'signed-in') return 'app';
+  throw new Error(`No path from ${screen} via ${action}.`);
 }

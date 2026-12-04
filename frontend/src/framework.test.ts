@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { createRoomClient, liveChannel, publicConfig } from './api.ts';
 import { canWrite, isRoomCode } from './contract.ts';
-import { nextScreen } from './flow.ts';
+import { nextScreen, openingScreen } from './flow.ts';
 
 describe('frontend framework', () => {
   it('accepts a room code from the travel-app alphabet', () => {
@@ -18,13 +18,11 @@ describe('frontend framework', () => {
     assert.throws(() => publicConfig({ url: 'https://example.supabase.co', anonKey: 'anon', serviceRoleKey: 'secret' }));
   });
 
-  it('follows the first-time screens', () => {
-    assert.equal(nextScreen('start', 'create-room'), 'login');
-    assert.equal(nextScreen('start', 'join-room'), 'room-code');
-    assert.equal(nextScreen('room-code', 'submit-code'), 'role');
-    assert.equal(nextScreen('start', 'open-link'), 'role');
-    assert.equal(nextScreen('role', 'player'), 'app');
-    assert.equal(nextScreen('role', 'gm'), 'login');
+  it('opens on login until the account is signed in', () => {
+    assert.equal(openingScreen(false), 'login');
+    assert.equal(openingScreen(true), 'app');
+    assert.equal(nextScreen('login', 'signed-in'), 'app');
+    assert.throws(() => nextScreen('app', 'signed-in'));
     assert.equal(canWrite('gm'), true);
     assert.equal(canWrite('player'), false);
   });

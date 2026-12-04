@@ -109,7 +109,7 @@ export default function HomeScreen() {
         <View style={styles.footer}>
           <ShieldCheck aria-hidden size={18} color={palette.muted} />
           <ThemedText type="small" themeColor="textSecondary">
-            毋須登入・紀錄只留在此裝置
+            登入之後先可進入牌局室
           </ThemedText>
         </View>
       </ScrollView>
