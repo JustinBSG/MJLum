@@ -45,13 +45,17 @@ export function adoptRoomSnapshot(body: Record<string, unknown>): void {
     if (bound.adoptLive?.(updatedAt, document)) notifyBinding();
     return;
   }
-  bindCloudRoom({ ...createCloudRepositories({
+  const repositories = createCloudRepositories({
     client,
     roomId: room.roomId,
     roomCode: roomCode ?? '',
     role,
     initial: { updatedAt, document },
-  }), roomId: room.roomId, role });
+    onConflictUpdate: () => {
+      if (boundRoom()?.sessions === repositories.sessions) notifyBinding();
+    },
+  });
+  bindCloudRoom({ ...repositories, roomId: room.roomId, role });
 }
 
 /** Reauthorize reads after notifications and periodically after missed events. */

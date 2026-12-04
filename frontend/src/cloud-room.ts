@@ -41,6 +41,7 @@ export function createCloudRepositories(options: {
   roomCode: string;
   role: Role;
   initial: { updatedAt: string; document: CloudDocument };
+  onConflictUpdate?: () => void;
 }): CloudRepositories {
   let updatedAt = options.initial.updatedAt;
   let document = options.initial.document;
@@ -59,8 +60,11 @@ export function createCloudRepositories(options: {
       || !isCloudDocument(body.document)) {
       throw new Error('The room did not save.');
     }
-    adoptLive(body.updatedAt, body.document);
-    if (result.status === 409) throw new SaveConflict(document);
+    const advanced = adoptLive(body.updatedAt, body.document);
+    if (result.status === 409) {
+      if (advanced) options.onConflictUpdate?.();
+      throw new SaveConflict(document);
+    }
   }
 
   const sessions: SessionRepository = {

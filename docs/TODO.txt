@@ -85,13 +85,12 @@ docs/releases/v2.0.0.md and docs/features.md.
 
 Source review follow-ups (require targeted reproduction)
 
-[ ] S01 Check whether the saved-rule editor keeps a stale draft after a live
-    update. The editor reloads when its route or repository identity changes,
-    but a live update can change the data inside the existing repository.
+[x] S01 Refresh the saved-rule editor when a newer copy of the rule arrives.
+    Previously the editor could retain a draft after a live update changed the
+    data inside the existing repository. The editor now reloads a changed rule.
     Code: frontend/src/app/rules/edit.tsx and frontend/src/entry/bind-room.ts.
     Retest: Edit the same saved rule as two GMs. Save one editor's change and
     verify the other editor loads the kept rule and discards the outdated draft.
-    If reproduced, invalidate and reload the affected draft on the newer version.
 
 [ ] S02 Check whether the table shows the submitted session after the server
     returns a different accepted session. The save handler renders its local

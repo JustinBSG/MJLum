@@ -5,7 +5,7 @@ import { FanRange } from "@/components/fan-range";
 import { NumberField as TextInput } from "@/components/number-field";
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -13,6 +13,8 @@ import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { useRuleRepository } from "@/rules/repository";
+import { serializeRuleSetup } from "@/rules/document";
+import { bindingRevision, subscribeBinding } from "@/cloud-binding";
 import { useSessionRepository } from "@/session/repository";
 import { seatCount, stageRules } from "@/session/session";
 import { Score } from "@/score/score";
@@ -51,6 +53,7 @@ function EditRuleSetupScreen() {
   const id = first(params.id);
   const repo = useRuleRepository();
   const sessions = useSessionRepository();
+  const revision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const draftKey = `${kind ?? ""}:${id ?? ""}`;
   const [storedKey, setStoredKey] = useState("");
   const [setup, setSetup] = useState<RuleSetup | null>(null);
@@ -59,6 +62,8 @@ function EditRuleSetupScreen() {
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const drafts = useRef<Record<string, string>>({});
+  const [editorEpoch, setEditorEpoch] = useState(0);
+  const savedSource = useRef<{ repo: typeof repo; id: string; snapshot: string | null } | null>(null);
 
   if (storedKey !== draftKey) {
     setStoredKey(draftKey);
@@ -84,19 +89,36 @@ function EditRuleSetupScreen() {
     }
   }
 
+  const syncSavedSetup = useCallback((saved: RuleSetup[]) => {
+    if (kind !== "saved" || !id) return true;
+    const found = saved.find((item) => item.id === id) ?? null;
+    const snapshot = found ? serializeRuleSetup(found) : null;
+    const source = savedSource.current;
+    if (source?.repo === repo && source.id === id && source.snapshot === snapshot) return true;
+    savedSource.current = { repo, id, snapshot };
+    drafts.current = {};
+    setEditorEpoch((epoch) => epoch + 1);
+    setSetup(found);
+    setMissing(found === null);
+    setPrompt(null);
+    setDuplicateId(null);
+    setError(null);
+    return false;
+  }, [id, kind, repo, setDuplicateId, setEditorEpoch, setError, setMissing, setPrompt, setSetup]);
+
   useEffect(() => {
-    if (kind !== "saved" || !id) return;
+    if (kind !== "saved" || !id) {
+      savedSource.current = null;
+      return;
+    }
     let live = true;
     repo.listSaved().then((saved) => {
-      if (!live) return;
-      const found = saved.find((item) => item.id === id) ?? null;
-      setSetup(found);
-      setMissing(found === null);
+      if (live) syncSavedSetup(saved);
     });
     return () => {
       live = false;
     };
-  }, [draftKey, id, kind, repo]);
+  }, [id, kind, repo, revision, syncSavedSetup]);
 
   function highFanError(setup: RuleSetup): boolean {
     const missing = missingHighFans(setup);
@@ -126,6 +148,7 @@ function EditRuleSetupScreen() {
   }
 
   async function useOnce() {
+    if (kind === "saved" && !syncSavedSetup(await repo.listSaved())) return;
     if (!setup || highFanError(setup)) return;
     const named = namedSetup(setup);
     if (!named) return;
@@ -134,10 +157,11 @@ function EditRuleSetupScreen() {
   }
 
   async function save(overwriteId?: string) {
+    const saved = await repo.listSaved();
+    if (!syncSavedSetup(saved)) return;
     if (!setup || highFanError(setup)) return;
     const named = namedSetup(setup);
     if (!named) return;
-    const saved = await repo.listSaved();
     const clash = saved.find(
       (item) =>
         item.name === named.name &&
@@ -156,6 +180,7 @@ function EditRuleSetupScreen() {
 
   async function remove() {
     if (!setup || kind !== "saved") return;
+    if (!syncSavedSetup(await repo.listSaved())) return;
     await repo.deleteSaved(setup.id);
     router.back();
   }
@@ -225,7 +250,7 @@ function EditRuleSetupScreen() {
       {missing || !setup ? (
         <ThemedText style={styles.missing}>未有自訂玩法</ThemedText>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView key={editorEpoch} contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">揀好玩法，準備開枱</ThemedText>
           <ThemedText themeColor="textSecondary">
             按分數格可直接輸入；確認後再安排玩家入座。
