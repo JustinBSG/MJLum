@@ -5,6 +5,7 @@ export type BoundRoom = {
   sessions: SessionRepository;
   rules: RuleRepository;
   recordDice?: (roll: unknown) => Promise<void>;
+  adoptLive?: (updatedAt: string, document: unknown) => boolean;
 };
 
 let bound: BoundRoom | null = null;

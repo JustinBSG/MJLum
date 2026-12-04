@@ -121,7 +121,14 @@ export function createCloudRepositories(options: {
     await commit({ ...document, dice: roll });
   }
 
-  return { sessions, rules, recordDice };
+  function adoptLive(nextUpdatedAt: string, next: unknown): boolean {
+    if (!isCloudDocument(next) || nextUpdatedAt <= updatedAt) return false;
+    updatedAt = nextUpdatedAt;
+    document = next;
+    return true;
+  }
+
+  return { sessions, rules, recordDice, adoptLive };
 }
 
 function isCloudDocument(value: unknown): value is CloudDocument {

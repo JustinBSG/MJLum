@@ -82,6 +82,18 @@ describe('cloud repositories', () => {
     });
     assert.equal(await repos.sessions.getOpen(), null);
   });
+
+  it('applies a newer live document and leaves an older one', () => {
+    const repos = createCloudRepositories({
+      client: fakeClient(async () => ({ status: 500, body: {} })),
+      roomCode: '222222',
+      role: 'gm',
+      initial: { updatedAt: '2026-12-02T02:00:00.000Z', document: emptyCloud() },
+    });
+    assert.equal(repos.adoptLive('2026-12-02T01:00:00.000Z', emptyCloud()), false);
+    assert.equal(repos.adoptLive('2026-12-02T03:00:00.000Z', emptyCloud()), true);
+    assert.equal(repos.adoptLive('2026-12-02T02:00:00.000Z', emptyCloud()), false);
+  });
 });
 
 function emptyCloud(): CloudDocument {
