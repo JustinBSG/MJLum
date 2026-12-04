@@ -189,22 +189,27 @@ export function addReserve(session: Session, name: string): Session {
   });
 }
 
+export type SubstituteMode = 'inherit' | 'split';
+
 /**
  * Puts an unseated player into a seat.
- * The person who leaves keeps their balance. The incoming player does not take that result.
+ * inherit gives that player the leaving player's record and points.
+ * split keeps those with the person who leaves, and the incoming player starts at 0.
  */
-export function substitute(session: Session, playerId: string, seatIndex: number, billToOriginal = false): Session {
+export function substitute(session: Session, playerId: string, seatIndex: number, mode: SubstituteMode = 'split'): Session {
   const incoming = session.players.find((player) => player.id === playerId);
   const seat = session.seats.find((item) => item.index === seatIndex);
   if (!incoming || !seat?.playerId) return session;
   if (session.seats.some((item) => item.playerId === playerId)) return session;
   const leaving = session.players.find((player) => player.id === seat.playerId);
   const players = session.players.map((player) => {
+    if (mode === 'inherit' && leaving && player.id === playerId) return { ...player, ...recordOf(leaving) };
+    if (mode === 'inherit' && leaving && player.id === leaving.id) return { ...cleared(player) };
     if (player.id !== playerId) return player;
-    if (billToOriginal && seat.playerId) return { ...player, billToId: seat.playerId };
     const { billToId: _billToId, ...rest } = player;
     return rest;
   });
+  const dealerId = mode === 'inherit' && leaving && session.dealerId === leaving.id ? playerId : session.dealerId;
   return commitBoard(
     session,
     `${incoming.name} 換入 ${leaving?.name ?? ''}`.trim(),
@@ -212,8 +217,9 @@ export function substitute(session: Session, playerId: string, seatIndex: number
       ...boardOf(session),
       players,
       seats: session.seats.map((item) => (item.index === seatIndex ? { ...item, playerId } : item)),
+      dealerId,
     },
-    { type: 'substitute', playerId, seatIndex, billToOriginal },
+    { type: 'substitute', playerId, seatIndex, mode },
   );
 }
 
@@ -573,6 +579,25 @@ function pointRows(before: BoardState, after: BoardState): { playerId: string; n
     name: player.name,
     delta: formatAmount(Score.fromString(player.balance).subtract(Score.fromString(previous.get(player.id) ?? '0')).toExact()),
   }));
+}
+
+function recordOf(player: Player): Pick<Player, 'balance' | 'wins' | 'selfDraws' | 'discards' | 'hands' | 'fanSum' | 'discardFanSum' | 'dealerStreak' | 'bestDealerStreak'> {
+  return {
+    balance: player.balance,
+    wins: player.wins,
+    selfDraws: player.selfDraws,
+    discards: player.discards,
+    hands: player.hands,
+    fanSum: player.fanSum,
+    discardFanSum: player.discardFanSum,
+    dealerStreak: player.dealerStreak,
+    bestDealerStreak: player.bestDealerStreak,
+  };
+}
+
+function cleared(player: Player): Player {
+  const { billToId: _billToId, ...rest } = player;
+  return { ...rest, balance: '0', wins: 0, selfDraws: 0, discards: 0, hands: 0, fanSum: 0, discardFanSum: 0, dealerStreak: 0, bestDealerStreak: 0 };
 }
 
 function createPlayer(name: string, index: number): Player {

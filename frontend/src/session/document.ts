@@ -98,7 +98,7 @@ function parseAction(value: unknown): SessionAction | undefined {
       type: 'substitute',
       playerId: text(value.playerId, 'action.playerId'),
       seatIndex: whole(value.seatIndex, 'action.seatIndex'),
-      billToOriginal: value.billToOriginal === true,
+      mode: value.mode === 'inherit' ? 'inherit' : 'split',
     };
   }
   if (value.type === 'swap') {

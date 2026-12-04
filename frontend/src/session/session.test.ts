@@ -76,6 +76,10 @@ describe('roster and dealer', () => {
     assert.equal(seated?.balance, '0');
     assert.equal(seatedPlayerIds(next).includes(departed?.id ?? ''), false);
     assert.equal(next.seats[1]?.playerId, incoming.id);
+    const inherited = substitute(reserve, incoming.id, 1, 'inherit');
+    assert.equal(inherited.players.find((player) => player.id === incoming.id)?.balance, leaving?.balance);
+    assert.equal(inherited.players.find((player) => player.id === leaving?.id)?.balance, '0');
+    assert.equal(inherited.seats[1]?.playerId, incoming.id);
   });
 
   it('resets 連N without turning it into 冧N, and does not move 圈風', () => {

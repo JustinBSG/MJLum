@@ -73,7 +73,7 @@ export type SessionAction =
   | { type: 'draw' }
   | { type: 'rules'; name: string; setup?: RuleSetup }
   | { type: 'adjust'; playerId: string; delta: string; note: string }
-  | { type: 'substitute'; playerId: string; seatIndex: number; billToOriginal: boolean }
+  | { type: 'substitute'; playerId: string; seatIndex: number; mode: 'inherit' | 'split' }
   | { type: 'swap'; indexA: number; indexB: number }
   | { type: 'dealer'; playerId: string; resetConsecutive: boolean; restartWind: boolean }
   | { type: 'jackpot'; playerIds: string[] };

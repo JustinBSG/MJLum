@@ -75,7 +75,7 @@ function replayAction(session: Session, action: SessionAction): { session: Sessi
   if (action.type === 'draw') return { session: recordDraw(session) };
   if (action.type === 'adjust') return { session: adjustScore(session, action.playerId, action.delta, action.note) };
   if (action.type === 'substitute') {
-    return { session: substitute(session, action.playerId, action.seatIndex, action.billToOriginal) };
+    return { session: substitute(session, action.playerId, action.seatIndex, action.mode) };
   }
   if (action.type === 'swap') return { session: swapSeats(session, action.indexA, action.indexB) };
   if (action.type === 'dealer') {
