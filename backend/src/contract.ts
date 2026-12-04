@@ -11,6 +11,8 @@ export const endpoints = {
   saveGame: 'save-game',
   deleteRoom: 'delete-room',
   expireRooms: 'expire-rooms',
+  renameAccount: 'rename-account',
+  deleteAccount: 'delete-account',
 } as const;
 
 export type EndpointName = (typeof endpoints)[keyof typeof endpoints];
