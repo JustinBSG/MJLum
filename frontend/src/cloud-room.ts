@@ -57,6 +57,13 @@ export function createCloudRepositories(options: {
   }
 
   const sessions: SessionRepository = {
+    async transition(open, archived, activeRules, savedRules) {
+      await commit({ ...document, open: open ? JSON.parse(serializeSession(open)) : null,
+        archived: archived.map((s) => JSON.parse(serializeSession(s))),
+        rules: { active: activeRules ? JSON.parse(serializeRuleSetup(activeRules)) : document.rules.active,
+          saved: savedRules ? savedRules.map((r) => JSON.parse(serializeRuleSetup(r))) : document.rules.saved },
+      });
+    },
     async getOpen() {
       return document.open === null ? null : parseSession(JSON.stringify(document.open));
     },

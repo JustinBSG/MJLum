@@ -42,9 +42,9 @@ function SeatScreen() {
         return player.id;
       });
       const session = sessionFromRoster({ rules, players, seatPlayerIds, dealerIndex: rules.trackDealer ? dealer : null, startedAt: new Date().toISOString() });
-      const claimed = claimOutbound(session, await sessions.listArchived());
-      await sessions.saveOpen(claimed.session);
-      if (claimed.archive) await sessions.saveArchived(claimed.archive);
+      const archived = await sessions.listArchived();
+      const claimed = claimOutbound(session, archived);
+      await sessions.transition(claimed.session, archived.map((s) => s.id === claimed.archive?.id ? claimed.archive : s));
       clearRoster(); router.replace('/session');
     } catch (reason) { setError(reason instanceof Error ? reason.message : '未能開始牌局。'); }
     finally { setBusy(false); }

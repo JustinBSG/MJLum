@@ -6,6 +6,10 @@ export function createMemorySessionRepository(open: Session | null = null): Sess
   let current = open ? clone(open) : null;
   const archived: Session[] = [];
   return {
+    async transition(open, nextArchived) {
+      current = open ? clone(open) : null;
+      archived.splice(0, archived.length, ...nextArchived.map(clone));
+    },
     async getOpen() {
       return current ? clone(current) : null;
     },

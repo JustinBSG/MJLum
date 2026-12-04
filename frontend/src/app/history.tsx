@@ -54,8 +54,7 @@ function HistoryScreen() {
       setNotice("請先完成現時牌局");
       return;
     }
-    await repo.saveOpen(resumeSession(session));
-    if (!current) await repo.deleteArchived(session.id);
+    await repo.transition(resumeSession(session), (await repo.listArchived()).filter((s) => s.id !== session.id));
     router.replace("/session" as Href);
   }
 

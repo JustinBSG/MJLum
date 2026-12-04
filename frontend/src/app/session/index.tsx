@@ -321,9 +321,7 @@ function SessionScreen() {
     if (reusePlayers && reuseRules) {
       const next = reopenSession(source, new Date().toISOString(), carried);
       const { outboundPool: _pool, ...archived } = source;
-      await repo.saveOpen(archived);
-      await repo.archiveOpen();
-      await repo.saveOpen(next);
+      await repo.transition(next, [...(await repo.listArchived()).filter((s) => s.id !== archived.id), archived]);
       setSession(next);
       setPanel(null);
       return;
@@ -331,8 +329,7 @@ function SessionScreen() {
     if (reusePlayers) stageRoster(session);
     else clearRoster();
     if (!reusePlayers && reuseRules) await rulesRepo.setActive(session.rules);
-    await repo.saveOpen(source);
-    await repo.archiveOpen();
+    await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== source.id), source], reuseRules ? session.rules : undefined);
     setSession(null);
     setPanel(null);
     router.replace(
@@ -1625,8 +1622,7 @@ function SessionScreen() {
                     return;
                   }
                   const saved = await storeRecord(async () => {
-                    await repo.saveOpen(next);
-                    await repo.archiveOpen();
+                    await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== next.id), next]);
                   }, null);
                   if (saved) router.replace("/history" as Href);
                 }}
@@ -1638,8 +1634,8 @@ function SessionScreen() {
                 onPress={async () => {
                   if (playerLocked) return;
                   const saved = await storeRecord(async () => {
-                    await repo.saveOpen(voidSession(session));
-                    await repo.archiveOpen();
+                    const next = voidSession(session);
+                    await repo.transition(null, [...(await repo.listArchived()).filter((s) => s.id !== next.id), next]);
                   }, null);
                   if (saved) router.replace("/history" as Href);
                 }}

@@ -113,14 +113,13 @@ function EditRuleSetupScreen() {
     return { ...setup, name: prepared.name };
   }
 
-  async function stageOpen(named: RuleSetup): Promise<boolean> {
+  async function stageOpen(named: RuleSetup, saved?: RuleSetup[]): Promise<boolean> {
     const open = await sessions.getOpen();
-    if (!open) return true;
-    if (seatCount(named) !== seatCount(open.rules)) {
+    if (open && seatCount(named) !== seatCount(open.rules)) {
       setError("進行中的牌局不能改人數");
       return false;
     }
-    await sessions.saveOpen(stageRules(open, named));
+    await sessions.transition(open ? stageRules(open, named) : null, await sessions.listArchived(), named, saved);
     return true;
   }
 
@@ -129,7 +128,6 @@ function EditRuleSetupScreen() {
     const named = namedSetup(setup);
     if (!named) return;
     if (!(await stageOpen(named))) return;
-    await repo.setActive(named);
     router.replace("/session/seat");
   }
 
@@ -150,9 +148,7 @@ function EditRuleSetupScreen() {
       return;
     }
     const stored = overwriteId ? { ...named, id: overwriteId } : named;
-    if (!(await stageOpen(stored))) return;
-    await repo.save(stored);
-    await repo.setActive(stored);
+    if (!(await stageOpen(stored, [...saved.filter((s) => s.id !== stored.id), stored]))) return;
     router.replace("/session/seat");
   }
 

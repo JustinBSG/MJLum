@@ -7,6 +7,17 @@ import { createCustomDraft } from './rules/setup.ts';
 import { startSession } from './session/session.ts';
 
 describe('cloud repositories', () => {
+  it('moves a past game to open in one version-checked document write', async () => {
+    let calls = 0;
+    const session = startSession({ rules: createCustomDraft(), names: ['A','B','C','D'], dealerIndex: 0, startedAt: '2026-12-04T00:00:00.000Z' });
+    const repos = createCloudRepositories({ client: fakeClient(async (body) => {
+      calls++; const doc = JSON.parse(body.document);
+      assert.equal(doc.open.id, session.id); assert.deepEqual(doc.archived, []);
+      return { status: 200, body: { updatedAt: '2026-12-04T01:00:00.000Z', document: doc } };
+    }), roomCode: '222222', role: 'gm', initial: { updatedAt: '2026-12-04T00:00:00.000Z', document: { ...emptyCloud(), archived: [session] } } });
+    await repos.sessions.transition(session, []); assert.equal(calls, 1);
+    assert.equal((await repos.sessions.getOpen())?.id, session.id);
+  });
   it('round-trips a game and a rule setup for a GM', async () => {
     let updatedAt = '2026-12-02T01:00:00.000Z';
     let stored = emptyCloud();
