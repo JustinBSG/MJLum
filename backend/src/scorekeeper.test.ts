@@ -3,11 +3,21 @@ import { describe, it } from 'node:test';
 
 import { endpoints } from './contract.ts';
 import { configureServer, handle, resetServer } from './functions.ts';
+import { emptyDocument } from './room.ts';
 
 const gm = { userId: 'user-1', email: 'gm@example.com' };
 const player = { userId: 'user-2', email: 'player@example.com' };
 
 describe('scorekeeper room', () => {
+  it('saves by stable membership after invitations close', async () => {
+    resetServer(); configureServer({ random: () => 0 });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: 'Room' }, { gm });
+    const roomId = record(created.body).roomId;
+    await handle(endpoints.closeRoomCode, { roomCode: '222222' }, { gm });
+    const read = await handle(endpoints.readRoom, { roomId }, { gm });
+    const saved = await handle(endpoints.saveGame, { roomId, roomCode: '', role: 'gm', updatedAt: record(read.body).updatedAt, document: JSON.stringify(emptyDocument()) }, { gm });
+    assert.equal(saved.status, 200);
+  });
   it('lets a member read the room after the code is closed', async () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-04T05:00:00.000Z') });

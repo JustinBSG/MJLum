@@ -27,6 +27,7 @@ export class SaveConflict extends Error {
 
 export function createCloudRepositories(options: {
   client: RoomClient;
+  roomId?: string;
   roomCode: string;
   role: Role;
   initial: { updatedAt: string; document: CloudDocument };
@@ -37,6 +38,7 @@ export function createCloudRepositories(options: {
   async function commit(next: CloudDocument): Promise<void> {
     if (options.role !== 'gm') throw new Error('A player cannot write.');
     const result = await options.client.saveGame({
+      roomId: options.roomId,
       roomCode: options.roomCode,
       updatedAt,
       document: JSON.stringify(next),
@@ -117,12 +119,12 @@ export function createCloudRepositories(options: {
   };
 
   async function recordDice(roll: unknown): Promise<void> {
-    if (options.role !== 'gm' || options.roomCode === '') return;
+    if (options.role !== 'gm') return;
     await commit({ ...document, dice: roll });
   }
 
   function adoptLive(nextUpdatedAt: string, next: unknown): boolean {
-    if (!isCloudDocument(next) || nextUpdatedAt <= updatedAt) return false;
+    if (!isCloudDocument(next) || Date.parse(nextUpdatedAt) <= Date.parse(updatedAt)) return false;
     updatedAt = nextUpdatedAt;
     document = next;
     return true;

@@ -12,6 +12,7 @@ import { MemoryRoomStore, type RoomStore } from './store.ts';
 export type CallContext = { gm?: GmIdentity | null; cronAuthorized?: boolean };
 
 export type SaveGameBody = {
+  roomId?: string;
   roomCode: string;
   updatedAt: string;
   document: string;
@@ -160,7 +161,10 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
   const save = readSave(body);
   if (save === null) return invalid('A save needs the room code, updated_at, the game document, and the GM role.');
   if (!canWrite(save.role)) return invalid('A player cannot write.');
-  const found = await server.store.lookupCode(save.roomCode);
+  const byId = save.roomId ? await server.store.getById(save.roomId) : null;
+  const found = save.roomId
+    ? byId ? { state: 'active' as const, room: byId } : { state: 'unknown' as const }
+    : await server.store.lookupCode(save.roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
@@ -240,7 +244,8 @@ async function readRoom(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (denied) return denied;
   const room = await server.store.getById(roomId);
   if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
-  return ok(roomBody(room, room.code ?? ''));
+  const joined = await server.store.listFor(ctx.gm!.userId);
+  return ok({ ...roomBody(room, room.code ?? ''), role: joined.find((item) => item.room.id === roomId)?.role });
 }
 
 async function listMembers(body: unknown, ctx: CallContext): Promise<HandlerResult> {
@@ -385,11 +390,12 @@ function readCode(body: unknown): string | null {
 
 function readSave(body: unknown): SaveGameBody | null {
   if (!isRecord(body)) return null;
-  if (typeof body.roomCode !== 'string' || !isRoomCode(body.roomCode)) return null;
+  const roomId = readRoomId(body);
+  if (!roomId && (typeof body.roomCode !== 'string' || !isRoomCode(body.roomCode))) return null;
   if (typeof body.updatedAt !== 'string' || body.updatedAt.trim() === '') return null;
   if (typeof body.document !== 'string') return null;
   if (body.role !== 'gm' && body.role !== 'player') return null;
-  return { roomCode: body.roomCode, updatedAt: body.updatedAt, document: body.document, role: body.role };
+  return { ...(roomId ? { roomId } : {}), roomCode: typeof body.roomCode === 'string' ? body.roomCode : '', updatedAt: body.updatedAt, document: body.document, role: body.role };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

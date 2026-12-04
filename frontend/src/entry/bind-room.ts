@@ -19,6 +19,7 @@ export async function bindScorekeeper(): Promise<void> {
   if (typeof updatedAt !== 'string' || !isCloudDocument(document)) return;
   bindCloudRoom(createCloudRepositories({
     client,
+    roomId: room.roomId,
     roomCode: room.roomCode ?? '',
     role: room.role,
     initial: { updatedAt, document },

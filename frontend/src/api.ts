@@ -27,7 +27,7 @@ export type RoomClient = {
   deleteRoomById(roomId: string): Promise<RoomCall>;
   generateRoomCode(roomCode: string): Promise<RoomCall>;
   closeRoomCode(roomCode: string): Promise<RoomCall>;
-  saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
+  saveGame(body: { roomId?: string; roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
   deleteRoom(roomCode: string): Promise<RoomCall>;
 };
 
@@ -103,7 +103,7 @@ export function createRoomClient(
       return post(endpoints.closeRoomCode, { roomCode });
     },
     saveGame(body) {
-      assertCode(body.roomCode);
+      if (!body.roomId) assertCode(body.roomCode);
       return post(endpoints.saveGame, { ...body, role: auth.role ?? 'gm' });
     },
     deleteRoom(roomCode) {
