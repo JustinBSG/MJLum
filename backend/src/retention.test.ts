@@ -12,6 +12,15 @@ const other = { userId: 'user-2', email: 'other@example.com' };
 const player = { userId: 'user-3', email: 'player@example.com' };
 
 describe('retention', () => {
+  it('does not send a deleted-game notice when an archived game is resumed', async () => {
+    resetServer(); const notices: RoomDeletedNotice[] = [];
+    configureServer({ random: () => 0, mailer: { sendRoomDeleted: async (notice) => { notices.push(notice); return { sent: true }; } } });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: 'Room' }, { gm });
+    const archived = { ...emptyDocument(), archived: [{ id: 'past' }] };
+    const first = await handle(endpoints.saveGame, { roomCode: '222222', role: 'gm', updatedAt: record(created.body).updatedAt, document: JSON.stringify(archived) }, { gm });
+    const resumed = await handle(endpoints.saveGame, { roomCode: '222222', role: 'gm', updatedAt: record(first.body).updatedAt, document: JSON.stringify({ ...emptyDocument(), open: { id: 'past' } }) }, { gm });
+    assert.equal(resumed.status, 200); assert.equal(notices.length, 0);
+  });
   it('deletes the room on a GM click and emails every GM', async () => {
     const sent: { from: string; notice: RoomDeletedNotice }[] = [];
     resetServer();

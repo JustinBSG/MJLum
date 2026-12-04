@@ -189,7 +189,9 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
       },
     };
   }
-  if (found.room.document.archived.length > saved.room.document.archived.length) {
+  const keptIds = new Set(saved.room.document.archived.filter(isRecord).map((game) => game.id));
+  const resumedId = isRecord(saved.room.document.open) ? saved.room.document.open.id : null;
+  if (found.room.document.archived.some((game) => isRecord(game) && !keptIds.has(game.id) && game.id !== resumedId)) {
     await tell(saved.room, 'past-game');
   }
   const event = {
