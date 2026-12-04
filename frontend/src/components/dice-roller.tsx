@@ -63,9 +63,12 @@ export function DiceRoller({
   readOnly?: boolean;
   shown?: DiceRoll | null;
 }) {
-  const [count, setCount] = useState(MIN_DICE);
-  const [faces, setFaces] = useState<number[]>([1]);
-  const [result, setResult] = useState<DiceRoll | null>(null);
+  const [localCount, setCount] = useState(MIN_DICE);
+  const [localFaces, setFaces] = useState<number[]>([1]);
+  const [localResult, setResult] = useState<DiceRoll | null>(null);
+  const count = readOnly && shown ? shown.count : localCount;
+  const faces = readOnly && shown ? shown.faces : localFaces;
+  const result = readOnly && shown ? shown : localResult;
   const [rolling, setRolling] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [motion] = useState(() => new Animated.Value(0));
@@ -97,13 +100,6 @@ export function DiceRoller({
     },
     [],
   );
-
-  useEffect(() => {
-    if (!shown) return;
-    setCount(shown.count);
-    setFaces(shown.faces);
-    setResult(shown);
-  }, [shown]);
 
   function changeCount(next: number) {
     if (readOnly || locked.current) return;

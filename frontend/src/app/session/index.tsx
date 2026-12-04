@@ -195,6 +195,7 @@ export default function SessionScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!roomReady) return;
       let live = true;
       repo.getOpen().then((open) => {
         if (!live) return;
@@ -1922,10 +1923,9 @@ export default function SessionScreen() {
               <Action label="取消" onPress={() => setPanel(null)} />
               <Action
                 label="確定還原"
-                disabled={playerLocked}
                 primary
                 onPress={confirmUndo}
-                disabled={!session?.ledger.length}
+                disabled={playerLocked || !session?.ledger.length}
               />
             </View>
           </View>

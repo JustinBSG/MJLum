@@ -14,13 +14,12 @@ import { APP_LOCALE } from '@/locale';
 export default function JoinByLinkScreen() {
   const params = useLocalSearchParams<{ token?: string }>();
   const token = typeof params.token === 'string' ? params.token : '';
-  const [notice, setNotice] = useState('正在進入牌局室…');
+  const [notice, setNotice] = useState(() => readPublicConfig() ? '正在進入牌局室…' : LINK_UNAVAILABLE);
 
   useEffect(() => {
     const account = currentAccount();
     const config = readPublicConfig();
     if (!account || !config || token === '') {
-      setNotice(LINK_UNAVAILABLE);
       return;
     }
     const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: 'player' });

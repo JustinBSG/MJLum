@@ -30,7 +30,7 @@ export function createCloudRepositories(options: {
   roomCode: string;
   role: Role;
   initial: { updatedAt: string; document: CloudDocument };
-}): { sessions: SessionRepository; rules: RuleRepository } {
+}): { sessions: SessionRepository; rules: RuleRepository; recordDice(roll: unknown): Promise<void>; adoptLive(updatedAt: string, document: unknown): boolean } {
   let updatedAt = options.initial.updatedAt;
   let document = options.initial.document;
 

@@ -40,6 +40,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!roomReady) return;
       let live = true;
       Promise.all([sessions.getOpen(), rules.getActive()]).then(
         ([open, active]) => {

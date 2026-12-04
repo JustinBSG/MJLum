@@ -1,7 +1,7 @@
 import { publicConfig, type PublicConfig } from './config.ts';
 
-export type { PublicConfig };
 import { endpoints, isRoomCode, type EndpointName } from './contract.ts';
+export type { PublicConfig };
 
 export type FetchLike = (
   url: string,
