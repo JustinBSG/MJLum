@@ -29,5 +29,6 @@ npm test
 
 Room screens require a successfully authorized cloud binding. Memory adapters are
 for tests only. Configure the public development environment and deploy the backend
-before exercising rooms. The owner will provision staging later; see [TODO](TODO.txt)
-and [the current fix log](v2-uat-fix-log.txt). The release remains unaccepted.
+before exercising hosted rooms. The owner will provision staging later. The
+[deployment and acceptance TODO](TODO.md) tracks local verification and pending
+hosted checks.

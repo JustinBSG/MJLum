@@ -73,4 +73,4 @@ Pushing `v2/uat` deploys only after the Worker is connected to this repository. 
 
 ## Remaining hosted work
 
-No staging project/site is configured yet. The owner will handle it later. Follow [the deployment TODO](../docs/TODO.txt) to apply every migration, configure Auth callbacks/SMTP, deploy functions, schedule expiry/notice retries, and record live acceptance. Local placeholder exports are build checks only.
+No staging project/site is configured yet. The owner will handle it later. Follow [the deployment TODO](../docs/TODO.md) to apply every migration, configure Auth callbacks/SMTP, deploy functions, schedule expiry/notice retries, and record live acceptance. Local placeholder exports are build checks only.

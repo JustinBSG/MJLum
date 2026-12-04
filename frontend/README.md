@@ -29,4 +29,4 @@ changes. Save feedback is shared across mutating screens. History/rules/new-game
 transitions use one document commit. A player can browse read-only screens and
 leave, while GM-only controls remain disabled.
 
-See [fixes](../docs/v2-uat-fix-log.txt) and [remaining hosted acceptance](../docs/TODO.txt).
+See the [UAT fixes and hosted acceptance checklist](../docs/TODO.md).

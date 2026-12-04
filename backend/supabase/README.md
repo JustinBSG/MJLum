@@ -1,7 +1,7 @@
 # Supabase setup
 
 The owner will provision the separate MJLum project later. No hosted migration,
-deployment or live delivery is claimed by the local fixes. Follow [TODO](../../docs/TODO.txt).
+deployment or live delivery is claimed by the local fixes. Follow [TODO](../../docs/TODO.md).
 
 After creating the staging project, from backend:
 

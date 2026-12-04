@@ -26,4 +26,4 @@ npm exec --yes --package=deno@2 -- deno check supabase/functions/_shared/serve.t
 
 Tests include PostgreSQL-compatible migration/RPC execution with PGlite and a
 service-role fixture. They do not replace hosted GoTrue, SMTP or Realtime tests.
-The admin key remains server-side. See [remaining deployment work](../docs/TODO.txt).
+The admin key remains server-side. See [remaining deployment work](../docs/TODO.md).

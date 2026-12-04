@@ -13,6 +13,7 @@ MJLum (麻雀諗) records an in-person Hong Kong Mahjong game. The third charact
 | [product.md](product.md) | Entry point to product rules |
 | [features.md](features.md) | Implemented scorekeeper screens and interactions |
 | [development.md](development.md) | Where to run the web client and the server |
+| [TODO.md](TODO.md) | Staging setup, hosted acceptance, and completed UAT fixes |
 | [../frontend/README.md](../frontend/README.md) | Web client, checks, and asset-generation commands |
 | [../design-system/mjlum/MASTER.md](../design-system/mjlum/MASTER.md) | Adopted design system |
 | [../design-system/mjlum/IMPLEMENTATION.md](../design-system/mjlum/IMPLEMENTATION.md) | Screen mapping and shared components |
@@ -31,7 +32,3 @@ The guide distinguishes **MJLum product decisions**, **reference-demonstrated be
 ## Keeping the release record
 
 Cut `v2.0.0` only after the release is accepted. Documentation updates on `v2/uat` do not create that tag and do not change the app version by themselves. The accepted app version is `2.0.0`, recorded in [releases/v2.0.0.md](releases/v2.0.0.md).
-
-## Current remediation
-
-[Per-issue fixes and local verification](v2-uat-fix-log.txt) supersede historical implementation-status notes. [Deployment and acceptance TODO](TODO.txt) records the owner’s decision to provision staging later. The original [audit and proposed remedies](v2-uat-outstanding-requirements-and-solutions.txt) remains historical evidence.

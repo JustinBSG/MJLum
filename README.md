@@ -89,4 +89,4 @@ Version 2 · Release 1 is the web game room in [docs/releases/v2.0.0.md](docs/re
 
 ## UAT remediation
 
-See [the fix log](docs/v2-uat-fix-log.txt) for per-issue commits and local evidence, and [the deployment TODO](docs/TODO.txt) for hosted acceptance still to do. The owner confirmed that staging setup will happen later. The release remains unaccepted.
+The [deployment and acceptance TODO](docs/TODO.md) tracks the completed UAT fixes, local verification, and the staging work needed before release acceptance.
