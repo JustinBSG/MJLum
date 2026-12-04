@@ -28,7 +28,7 @@ describe('GM and player access', () => {
   it('refuses a write from someone who is not a GM of the room', async () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z') });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const stranger = await handle(
       endpoints.saveGame,
       { roomCode: '222222', updatedAt: '2026-12-02T01:00:00.000Z', document: '{}', role: 'gm' },
@@ -43,7 +43,7 @@ describe('GM and player access', () => {
   it('adds a joining GM when that logged-in account checks the code', async () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z') });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const joined = await handle(endpoints.checkRoomCode, { roomCode: '222222', name: '阿強' }, { gm: other });
     assert.equal(joined.status, 200);
     const save = await handle(

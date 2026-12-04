@@ -15,7 +15,7 @@ describe('live updates', () => {
     const seen: unknown[] = [];
     live.subscribe('222222', (event) => seen.push(event));
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z'), live });
-    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const updatedAt = text(record(created.body).updatedAt);
     const dice = { count: 2, faces: [3, 4], total: 7, seat: '對家' };
     const saved = await handle(

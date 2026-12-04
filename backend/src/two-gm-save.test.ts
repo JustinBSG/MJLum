@@ -18,7 +18,7 @@ describe('two GM saves', () => {
       random: () => 0,
       now: () => new Date(times[Math.min(tick++, times.length - 1)] ?? times[0]!),
     });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: other });
     const read = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
     const updatedAt = text(record(read.body).updatedAt);

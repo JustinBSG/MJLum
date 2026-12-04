@@ -20,7 +20,7 @@ describe('retention', () => {
         sent.push({ from, notice });
       }),
     });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: other });
     const deleted = await handle(endpoints.deleteRoom, { roomCode: '222222' }, { gm });
     assert.equal(deleted.status, 200);
@@ -42,7 +42,7 @@ describe('retention', () => {
         sent.push(notice);
       }),
     });
-    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const expiresAt = text(record(created.body).expiresAt);
     const early = await handle(endpoints.expireRooms, {}, { cronAuthorized: true });
     assert.deepEqual(record(early.body).expired, []);
@@ -59,7 +59,7 @@ describe('retention', () => {
   it('still deletes when the Google sender address is not recorded', async () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z'), mailer: createMailer({}) });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const deleted = await handle(endpoints.deleteRoom, { roomCode: '222222' }, { gm });
     assert.equal(record(deleted.body).deleted, true);
     assert.equal(record(deleted.body).mail, 'sender_unprovisioned');

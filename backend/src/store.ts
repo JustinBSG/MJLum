@@ -6,7 +6,7 @@ export type CodeLookup =
   | { state: 'unknown' };
 
 export type RoomStore = {
-  create(now: Date): Promise<RoomRow>;
+  create(now: Date, name?: string): Promise<RoomRow>;
   getById(id: string): Promise<RoomRow | null>;
   list(): Promise<RoomRow[]>;
   issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
@@ -41,10 +41,11 @@ export class MemoryRoomStore implements RoomStore {
     this.ids = ids ?? randomId;
   }
 
-  async create(now: Date): Promise<RoomRow> {
+  async create(now: Date, name = ''): Promise<RoomRow> {
     const createdAt = now.toISOString();
     const row: RoomRow = {
       id: this.ids(),
+      name,
       code: null,
       createdAt,
       updatedAt: createdAt,
@@ -172,12 +173,13 @@ export function createPostgrestRoomStore(options: {
   };
 
   return {
-    async create(now) {
+    async create(now, name = '') {
       const createdAt = now.toISOString();
       const rows = await request(fetchImpl, `${base}/rest/v1/rooms`, {
         method: 'POST',
         headers: { ...headers, prefer: 'return=representation' },
         body: JSON.stringify({
+          name,
           code: null,
           created_at: createdAt,
           updated_at: createdAt,
@@ -347,6 +349,7 @@ export function roomStoreFromEnv(env: Record<string, string | undefined>, fetchI
 
 type DbRoom = {
   id: string;
+  name?: string;
   code: string | null;
   created_at: string;
   updated_at: string;
@@ -390,6 +393,7 @@ function readDb(value: unknown): DbRoom {
   if (!isRoomDocument(value.document)) throw new Error('The room database returned an unreadable document.');
   return {
     id: value.id,
+    name: typeof value.name === 'string' ? value.name : '',
     code: value.code,
     created_at: value.created_at,
     updated_at: value.updated_at,
@@ -401,6 +405,7 @@ function readDb(value: unknown): DbRoom {
 function fromDb(row: DbRoom): RoomRow {
   return {
     id: row.id,
+    name: row.name ?? '',
     code: row.code,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -413,6 +418,7 @@ function fromDb(row: DbRoom): RoomRow {
 function clone(row: RoomRow): RoomRow {
   return {
     id: row.id,
+    name: row.name,
     code: row.code,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

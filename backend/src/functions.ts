@@ -1,5 +1,6 @@
 import type { GmIdentity } from './auth.ts';
 import { generateRoomCode } from './code.ts';
+import { roomName } from './name.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
@@ -68,7 +69,9 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (!isRecord(body)) return invalid('A new room code needs create or the current room code.');
   if (!ctx.gm) return fail(403, 'gm_required', 'A GM must be logged in.');
   if (body.create === true) {
-    const room = await server.store.create(server.now());
+    const name = typeof body.name === 'string' ? roomName(body.name) : null;
+    if (name === null) return invalid('The room name is required and is under 20 characters.');
+    const room = await server.store.create(server.now(), name);
     await server.store.addGm(room.id, account(ctx.gm, body));
     const issued = await issueFresh(room.id);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
@@ -193,6 +196,7 @@ async function issueFresh(roomId: string): Promise<RoomRow | null> {
 function roomBody(room: RoomRow, roomCode: string): Record<string, unknown> {
   return {
     roomId: room.id,
+    roomName: room.name,
     roomCode,
     updatedAt: room.updatedAt,
     createdAt: room.createdAt,
