@@ -8,6 +8,11 @@ const room = { roomId: 'room-1', roomName: '星期五', roomCode: '222222', role
 const start = Date.parse('2026-12-04T00:00:00.000Z');
 
 describe('last entered reopen', () => {
+  it('does not reopen a room after leaving or access is revoked', () => {
+    resetReopen(); enterRoom('user-1', room, start); forgetRoom();
+    assert.equal(roomToReopen('user-1', start + 1), null);
+    assert.equal(currentRoom(), null);
+  });
   it('reopens at 24 hours and lands on the list after that', () => {
     assert.equal(shouldReopen('2026-12-04T00:00:00.000Z', start + REOPEN_WINDOW_MS), true);
     assert.equal(shouldReopen('2026-12-04T00:00:00.000Z', start + REOPEN_WINDOW_MS + 1), false);
