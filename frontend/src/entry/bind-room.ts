@@ -26,12 +26,12 @@ export async function bindScorekeeper(): Promise<void> {
 export function adoptRoomSnapshot(body: Record<string, unknown>): void {
   const room = currentRoom(); const account = currentAccount(); const config = readPublicConfig();
   if (!room || !account || !config || (typeof body.roomId === 'string' && body.roomId !== room.roomId)) return;
-  const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
   const updatedAt = body.updatedAt;
   const document = body.document;
   if (typeof updatedAt !== 'string' || !isCloudDocument(document)) throw new Error('牌局室資料無法讀取。');
   if (currentRoom()?.roomId !== room.roomId || currentAccount()?.accessToken !== account.accessToken) return;
   const role = body.role === 'gm' || body.role === 'player' ? body.role : room.role;
+  const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role });
   rememberRoom({ ...room, role, roomCode: typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null });
   const bound = boundRoom();
   adoptDice(document.dice);

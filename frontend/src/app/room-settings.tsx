@@ -2,7 +2,7 @@ import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { roomMembers, subscribeMembers, adoptMembers } from '@/entry/room-data';
-import { bindScorekeeper } from '@/entry/bind-room';
+import { bindScorekeeper, adoptRoomSnapshot } from '@/entry/bind-room';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { createRoomClient, type RoomClient } from '@/api';
@@ -121,6 +121,7 @@ function GameRoomSettingsScreen() {
     const open = currentRoom();
     if (!client || !open || locked) return;
     const result = await client.clearHistory(open.roomId);
+    if (result.status === 200) adoptRoomSnapshot(record(result.body));
     setNotice(result.status === 200 ? '牌局紀錄已清除。' : '未能清除牌局紀錄。');
   }
 
