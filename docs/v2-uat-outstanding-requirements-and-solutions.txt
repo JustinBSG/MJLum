@@ -1,0 +1,583 @@
+MJLum v2/uat - Outstanding Requirements, Answers and Remediation Plan
+============================================================================
+Prepared: 4 December 2026 (Asia/Hong_Kong)
+Audited source commit: 670219b8b64bee31003accec28bc6d76d04772ac
+Branch: v2/uat
+Status: NOT READY FOR UAT ACCEPTANCE
+This document proposes solutions. It does not claim any product fix, deployment,
+database migration, account operation or hosted acceptance test was completed.
+The findings describe the audited snapshot, not an assertion about later commits.
+
+1. SCOPE, EVIDENCE AND ANSWER TO THE RELEASE QUESTION
+----------------------------------------------------------------------------
+Answer: the complete V2 account/room workflow does not yet meet its documented
+requirements. The scoring modules passed the executed checks, but cloud, login,
+membership, access control and live integration prevent release acceptance.
+There are 20 grouped audit findings (F01-F20), 5 additional implementation gaps
+(A01-A05), and 12 remaining acceptance-test workstreams (V01-V12).
+An item can have both an implementation gap and missing live verification.
+
+Baseline: docs/releases/v2.0.0.md; docs/features.md; docs/guide.md; relevant
+development/deployment instructions. Accepted behavior takes precedence over
+stale historical implementation-status paragraphs. The release is still planned;
+the pre-acceptance package version was not treated as a defect. Deferred regional
+variants and television support are not missing V2 requirements.
+
+Executed evidence: 46 backend + 136 configured frontend + 4 separately executed
+history + 36 independent scoring/dice + 14 requirement-regression cases = 236.
+222 passed; 14 requirement-regression cases failed. The independent runs checked
+nine documented tables and 1,800 mixed hands with balance conservation/undo/redo.
+Frontend lint: 3 errors, 3 warnings. Frontend typecheck: 2 diagnostics. Backend
+typecheck passed with the frontend-installed compiler; tests/Edge files excluded.
+Direct web export passed. Documented Windows build wrapper failed (npx ENOENT).
+A placeholder-config export passed but failed public-variable substitution.
+
+Evidence labels: reproduced = test/build/fixture demonstrated the problem;
+code review = implementation gap found without hosted reproduction; unverified
+= no live acceptance result. Adapter/protocol fixtures are not a deployed test.
+Local browser reached login and showed the unconfigured-service notice. No real
+email/account/hosted room was used. Docker daemon was unavailable; hosted Auth,
+Postgres/Edge, SMTP, Realtime, scheduling and full browser flows remain unverified.
+
+2. GROUPED FINDINGS, ANSWERS, SOLUTIONS AND ACCEPTANCE CRITERIA
+----------------------------------------------------------------------------
+F01 [Critical] A joining account can grant itself GM access
+Problem / evidence: R01/R02 fail. A signed-in non-GM sends check-room-code with role gm, or omits role. The server calls addGm. A subsequent valid save succeeds (200), where the requirement requires 403. This also enables room deletion and role changes. Always derive role from membership; only an existing GM may promote.
+Answer / required behavior: A code or link is an invitation, never authority to become GM. The creator is GM; a current member retains their stored role; a new or departed member joins as player.
+Proposed solution: Remove role selection from the join authorization decision. Read the authenticated user identity on the server. Look up active membership, preserving its role and joined_at if it exists. Otherwise create/reactivate a player membership. Only the set-member-role operation, authorized against the acting GM and a joined target, may promote. Apply the same logic to code and link joins. Make creator/first membership creation atomic.
+Acceptance: Run R01/R02 until they pass. Try omitted, player, gm and invalid role values as a new user and an existing player. All remain player. Test that a former GM rejoins as player; a current GM retains GM; a player cannot promote, save, clear history or delete a room through direct calls.
+Source: backend/src/functions.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/functions.ts
+
+F02 [High] Successful database writes throw while parsing an empty body
+Problem / evidence: R08 fails with Unexpected end of JSON input. addGm requests merge-duplicates without return=representation, yet send always calls response.json(). PostgREST defaults to no response body for writes. Room creation can insert a room and GM, then fail before returning a usable room. Code issuance and replacement have similar empty-response writes. Handle empty success responses or request representation explicitly.
+Answer / required behavior: A successful write with no response body is valid and must not be treated as failure.
+Proposed solution: Separate requests that require returned rows from commands that do not. For row-returning writes, explicitly request return=representation, combining it correctly with merge-duplicates where needed. For commands, accept successful empty responses without calling JSON.parse/response.json. Preserve non-success status/body diagnostics without logging credentials. Test all adapter write methods, including code issuance, membership, roles, leave and deletion. Avoid partial room creation by moving related database operations into a transaction.
+Acceptance: Run R08 with 201 and 204 empty responses and with represented responses. Exercise room create, code replace/close and membership changes against real PostgREST. Each must finish successfully without an unexpected JSON error or orphaned partial records.
+Source: backend/src/store.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/store.ts
+
+F03 [High] Database room creator is absent from joined memberships
+Problem / evidence: R09 fails. The database adapter writes room_gms only, whereas MemoryRoomStore also writes room_members. list-rooms, read-room and list-members depend on room_members. Even after F02 is fixed, a creator can be denied its own room and see an empty room list. Register both records atomically.
+Answer / required behavior: Every active GM must also be an active joined member of the same room.
+Proposed solution: Use one canonical room-membership record for role checks where practical. If room_gms remains, update both tables in the same database transaction on creation, promotion, demotion, leave and kick. Backfill existing GM-only memberships through a reviewed migration. Repeated creation/join requests must not create duplicate memberships or change the original join order.
+Acceptance: R09 passes. A new creator immediately sees the room as GM, can read it and list members, and can save after a refresh. Database consistency checks find no GM without a corresponding active GM membership.
+Source: backend/src/store.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/store.ts
+
+F04 [High] Production bundle does not inline public Supabase configuration
+Problem / evidence: A second production export with harmless EXPO_PUBLIC_SUPABASE_URL and ANON_KEY placeholders succeeded, but neither placeholder appears anywhere in the emitted files. The emitted readPublicConfig still accesses a parameter defaulting to process.env. Expo requires direct static process.env.EXPO_PUBLIC_* expressions. Thus provisioning build variables alone does not repair the client. Evidence: public-env-evidence.txt; confirmed against Expo documentation.
+Answer / required behavior: The exported site must contain the intended public Supabase URL and public key, without any server secret.
+Proposed solution: Construct the production public-config input from direct static process.env.EXPO_PUBLIC_SUPABASE_URL and process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY property references. Keep a separate injectable configuration parser for tests. Validate missing values in the build rather than silently producing a disconnected release. Keep production and staging selection explicit. Check the final compiled assets, since a unit test of the config parser cannot prove bundler substitution.
+Acceptance: Export with harmless known placeholders and verify both appear in emitted assets. Load the export and confirm configuration is available. Repeat with actual staging public configuration. Verify a service-role secret is rejected and absent from all assets. A deliberately unconfigured development preview may show the existing explanatory message.
+Source: frontend/src/entry/public-config.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/entry/public-config.ts
+
+F05 [High] Closing an invitation code blocks saves by existing members
+Problem / evidence: R03 fails: an existing GM gets 404 after closing the code. The client saves by the captured code; closed-room binding substitutes an empty code and client validation rejects it. Replacement also leaves already-bound repositories and subscriptions using the old code. Save/read/live identity should use room membership and a stable room ID independently of invitations.
+Answer / required behavior: Closing or replacing an invitation prevents new joins; it must not disable an existing member's room or records.
+Proposed solution: Use stable roomId for authenticated reads, saves and subscriptions. Resolve membership on the server for every operation. Reserve roomCode/shareToken for joining. Replace or close both invitation mechanisms together as documented. Return the current room version after invitation changes and adopt it. Existing members must not need the current code to reconnect or save.
+Acceptance: R03 passes using the revised stable-room save contract. Existing GM/player clients can read after close and replacement; GMs can still save. Old code/link cannot admit a new user. New invitations work; room games and rules remain intact.
+Source: backend/src/functions.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/functions.ts
+
+F06 [High] Realtime wire messages do not follow Supabase protocol
+Problem / evidence: R13/R14 fail against documented protocol fixtures. The join topic is room:222222 instead of realtime:room:222222. Incoming messages are filtered for outer event room; Supabase sends outer broadcast with the custom event nested in payload. Current tests use the client invented envelope. Use the supported protocol or client library and verify against a real project.
+Answer / required behavior: Live state and dice must use the actual Supabase Realtime protocol.
+Proposed solution: Prefer the maintained Supabase client if compatible with the project, or implement and test the documented wire protocol completely. Use the realtime-prefixed wire topic and decode the broadcast envelope before extracting the custom room event. Handle join acknowledgement, errors, socket close, heartbeat and reconnect. On reconnect, fetch the authoritative snapshot before enabling writes. Treat versioned notifications as invalidation signals when fetching through the authorized API is simpler than broadcasting the full document.
+Acceptance: R13/R14 pass. Two browser clients on staging receive real score and dice updates. An editing GM adopts the accepted document immediately. Repeated disconnect/reconnect recovers without duplicate listeners, stale state or lost accepted updates.
+Source: frontend/src/live.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/live.ts
+
+F07 [High] Realtime access is only checked in browser code
+Problem / evidence: Source review: the socket uses the anon key, sends no user access token and does not request a private channel. No realtime.messages membership policy exists in migrations; server broadcasts have no private flag. A client-side code check cannot enforce the documented server read rule or revoke kicked users. Exploitability on a particular hosted project was not tested; authenticated private-channel authorization and revocation need deployment tests.
+Answer / required behavior: Knowing a topic or invitation code must not grant ongoing live access without active membership.
+Proposed solution: Use authenticated private channels with server-side membership authorization. If full documents are broadcast, restrict publishing as well as subscribing so a viewer cannot inject forged game state. Keep the service-role key on the server. Define a reliable revocation path: remove affected subscriptions on leave/kick/delete, reauthorize on reconnect, and ensure revoked users cannot keep receiving protected state. Test actual connected-session revocation; an initial join policy alone is insufficient evidence.
+Acceptance: Anonymous users and unrelated accounts cannot subscribe or publish. Active players can receive but cannot forge authoritative updates. Kicked/departed users stop receiving subsequent room data, including on an already-open connection, and cannot reconnect. Test this directly on staging.
+Source: frontend/src/live.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/live.ts
+
+F08 [High] Google sign-in callback and session refresh are missing
+Problem / evidence: Source review: Google opens authorize and redirects to origin; no callback parses an OAuth token/code and calls signIn. The only production signIn call is email-code submission. GmSession drops refresh_token and expires_at; account restore trusts its cached access token indefinitely. Google sign-in and a returning session after token expiry cannot meet the requirements. Share-link state is also lost by the origin-only OAuth redirect. Hosted authentication was not exercised.
+Answer / required behavior: Both login methods must establish the same account session, renew it correctly, and continue the intended navigation.
+Proposed solution: Implement the chosen supported OAuth callback/session flow. Validate callback state and preserve only a safe same-origin intended route. Store/manage expiry and refresh state using the authentication client's supported session mechanism. Validate or refresh restored sessions before bypassing login. Handle revoked/expired sessions by returning to login. Configure trusted Google and verified-email identity linking so the same verified email resolves to one account; do not merge identities merely on an unverified client-supplied email. Preserve a pending share token through OAuth and first-login profile entry.
+Acceptance: Google and email login both work. Same verified email returns one userId/profile/membership set. Test expiry, refresh failure, revoked session, page reload, later login and OAuth errors. A new user opening /join/<token> completes login/profile and reaches that room.
+Source: frontend/src/entry/login-screen.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/entry/login-screen.tsx
+
+F09 [High] First-login profile is browser-local and membership names are empty
+Problem / evidence: R06/R07 fail. First profile save only writes localStorage; signOut deletes it, so a later login asks for the name again. No server account profile is retrieved. Room client create/join calls do not send the cached account name; account() on the server therefore stores an empty name. Another browser also cannot recover the profile. Persist a real account profile and derive membership/seat names from it.
+Answer / required behavior: First-login name and logo belong to the account, rather than one browser's cache.
+Proposed solution: Persist a server account profile keyed by authenticated userId. Load it after either login method; prompt only when no completed profile exists. Validate a trimmed, nonempty name under 20 extended grapheme clusters on the trusted side. Derive the first logo from the first grapheme. Read the trusted profile during room create/join instead of accepting an arbitrary membership name. Keep historical records when names change, while current seats display the account name according to the documented policy.
+Acceptance: R06/R07 pass through the new profile persistence boundary. First login prompts once; later login and a second browser restore the profile. Test 19 versus 20 graphemes, whitespace, family emoji and combining characters. No active membership created by a completed account has an empty name.
+Source: frontend/src/entry/account.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/entry/account.ts
+
+F10 [High] Seats are free-form names rather than account identities
+Problem / evidence: Source review: setup accepts arbitrary TextInput player names and session Player has no defined account ID. Existing membership name checks use a Set of names, so duplicate names cannot be distinguished. The documented seats-use-account-name rule is not implemented. Bind roster entries to stable account identities and preserve their historical display records.
+Answer / required behavior: Seated people must be tied to account identities; names are display values, not identity keys.
+Proposed solution: Add a stable accountId/member identity reference to session players. Select seated accounts from eligible joined members, displaying their account names. Remove arbitrary free-text identity substitution from V2 seating. Keep historical game-person records so balances/statistics survive leave or account deletion. Migrate existing unbound records explicitly; never merge two people only because their names match. Use distinct internal IDs for account, room membership and game participant as needed.
+Acceptance: Two accounts with the same display name remain distinct. Rename changes the correct current person only. Seats cannot impersonate an unrelated account. Substitution, leave, kick, history and statistics remain attributed to the correct person.
+Source: frontend/src/app/session/seat.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/app/session/seat.tsx
+
+F11 [High] Leave and kick do not remove a member from the seat
+Problem / evidence: R05 fails: leaving marks membership left_at but the saved open session retains the seat. The test supplies a userId as extra JSON metadata to identify the seat; current production Player has no such declared binding, reinforcing F10. Balance preservation passes. The same leave path is used by kick. Move the member to idle while preserving balances and statistics; broadcast the membership and document change.
+Answer / required behavior: Leaving or being kicked removes the person from the seat and preserves their recorded data in the idle zone.
+Proposed solution: In one authorized transaction, mark membership departed, clear any seat belonging to that account and preserve the game-person record, balances and statistics. Reassign GM to the earliest remaining active player if necessary; delete the room if no active members remain. Broadcast/invalidate the new room state and membership state. Use identity references from F10 rather than name matching. Existing dealer behavior after a departing dealer must follow the documented session rules; do not invent a payout or erase historical results.
+Acceptance: R05 passes once the test uses the supported accountId binding. Test GM/player leave, kick of each role, seated/unseated departure, duplicate names and rejoin. Departed cards show 已離開 with the original accumulated balance; a departed account has no occupied seat.
+Source: backend/src/store.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/store.ts
+
+F12 [High] Delete account does not delete the authentication account or clean empty rooms
+Problem / evidence: R04 fails: deleting the sole account returns deleted true while the room survives with no active members. Memory leaveAll ignores markLeft empty; the database leaveAll likewise does not delete an empty room. Endpoint only leaves memberships; it never deletes a Supabase Auth identity or global profile. Account deletion must perform the documented account lifecycle and last-member room cleanup.
+Answer / required behavior: Confirmed requirement: delete-account leaves every joined room and retains historical records, with GM succession or empty-room deletion. The audit also identified that the current endpoint does not remove the Auth identity; full identity deletion is a proposed interpretation of the Delete account action, not an extra explicit database step stated in the product text.
+Proposed solution: Implement an idempotent server-side account-deletion workflow. Process all active memberships through the same atomic leave/succession/room-cleanup rules. Keep game-person history without requiring a live Auth foreign key. Under full-account deletion semantics, remove/disable the account profile and Auth identity through the trusted server and revoke its sessions; signing out one browser is insufficient. Record and retry incomplete cleanup internally, without retaining a user draft or exposing credentials. Distinguish operation progress from a false deleted:true success.
+Acceptance: R04 passes. Delete an account in several rooms: sole-member rooms disappear, sole-GM rooms promote the earliest remaining player, other rooms keep their GMs, and retained history/balances remain readable. Repeating the request is safe. If full identity deletion is adopted, old sessions cannot be reused and a later signup follows the explicitly chosen new-account behavior.
+Source: backend/src/functions.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/functions.ts
+
+F13 [High] Membership changes leave connected clients with stale privileges
+Problem / evidence: Source review: promote/demote reloads member rows but does not update currentRoom.role, rebuild the bound repository, or notify other clients. Leave/kick/role handlers do not broadcast membership changes. A promoted player remains locked; a demoted GM still sees enabled controls; kicked clients can retain their old live subscription. Server authorization still blocks ordinary direct saves after demotion, except for F01.
+Answer / required behavior: Role and membership changes must affect every open client promptly.
+Proposed solution: Return canonical role/membership and room revision after settings mutations. Refresh currentRoom, rebuild/invalidate bound repositories and rerender controls. Notify the acting and other clients, and re-check membership on focus/reconnect. Self-demotion changes controls immediately. On kick/leave, stop subscriptions, clear room bindings and navigate out. The server must continue checking authorization even if a client has stale UI.
+Acceptance: With multiple live clients, promote, demote, self-demote, kick and leave. Promoted users gain only permitted actions; demoted users lose them; kicked users leave the room view and lose reads/live access. A reloaded client uses current server role rather than cached role.
+Source: frontend/src/app/room-settings.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/app/room-settings.tsx
+
+F14 [High] Clear-history success does not update the bound document
+Problem / evidence: Source review: client receives the cleared document but only sets notice. Existing repository still contains archives and an older updatedAt. Going back to history can show deleted games; the next save conflicts. The backend memory handler does not publish a clear event; Edge wrapper publishes document-shaped responses, but the session subscriber is unmounted on settings and uses the broken wire protocol. Adopt the returned snapshot and invalidate history views.
+Answer / required behavior: After clear-history succeeds, all affected views must show the returned authoritative state.
+Proposed solution: Adopt the response document and its version in the room store, invalidate history queries and notify active clients. Keep the open session and rules intact. Do not clear the local view optimistically without a successful server response. Use room-scoped state and an explicit operation result so navigating back cannot restore deleted archives from an older repository instance.
+Acceptance: Clear archives, immediately open history, navigate away/back, refresh, and save a new hand. Deleted archives stay absent; the open game remains; the next save uses the new version. Connected players see the cleared list. A failed clear leaves the previous visible history.
+Source: frontend/src/app/room-settings.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/app/room-settings.tsx
+
+F15 [Medium] Share token is deterministic and discarded by database reads
+Problem / evidence: R10/R11 fail. A 32-character token is generated from a 32-bit rolling hash, with no fresh random source. It is not a long random token as specified. Separately, readDb/fromDb omit share_token so normal database reads return null even when persisted. No share-link generation/copy control is present in room settings or table UI; sharePath is only a helper. Use cryptographic randomness, preserve the column and expose the link.
+Answer / required behavior: Share links need unpredictable tokens, durable retrieval and a usable sharing control.
+Proposed solution: Generate a cryptographically random token on the trusted server, for example 32 random bytes encoded for URLs, rather than stretching a 32-bit hash. Store and retrieve it consistently; optionally store a hash and use a deliberate retrieval/issuance strategy. Add a game-room control for obtaining/copying the HTTPS /join/<token> link. Generate/replace/close permissions remain GM-only; read/share visibility must follow the product's existing role scope. Invalidate the old token when code/link is replaced or closed. Token length/encoding may change together with validators and tests.
+Acceptance: R10 passes; replace the same-seed R11 check with fresh-generator/rotation/entropy-source tests. A room can obtain a usable link after refresh. Two issuances do not deterministically repeat. Old links fail after replacement/close; the current link completes the documented login/profile/join path.
+Source: backend/src/share.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/share.ts
+
+F16 [Medium] Conflict version may not advance within the same millisecond
+Problem / evidence: R12 fails. Both adapters set updated_at to now.toISOString(). Two accepted operations in one millisecond can leave the same version token, permitting another stale save. Use a database-generated strictly advancing revision or equivalent atomic version. The usual distinct-timestamp stale-save test passes.
+Answer / required behavior: Every successful mutation must advance the concurrency token and be accepted atomically only against the expected version.
+Proposed solution: Keep the documented updated_at precondition and generate a strictly increasing value in the database transaction, or introduce an additional monotonically increasing revision while preserving API compatibility. Never rely only on JavaScript millisecond wall time. Cover saves, invitation changes, history clearing and membership changes that affect the document. Return the accepted snapshot/version on conflict and discard the refused document as required.
+Acceptance: R12 passes. Two requests with the same expected version and frozen/equal wall clock cannot both overwrite each other; exactly one succeeds and the other conflicts. A later valid save with the new token succeeds. Refused content is not exposed for review.
+Source: backend/src/store.ts
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/backend/src/store.ts
+
+F17 [High] Required frontend quality gates fail
+Problem / evidence: Lint: 3 errors and 3 warnings. Typecheck: duplicate disabled prop at session/index.tsx:1928 and undeclared returned recordDice at cloud-room.ts:131. Duplicate prop also overrides playerLocked on the undo confirmation button. Full raw diagnostics are supplied. Backend TypeScript passes using frontend-installed compiler; it excludes tests and Supabase Edge files.
+Answer / required behavior: The required lint and typecheck commands must succeed, and disabled controls must retain all permission conditions.
+Proposed solution: Replace duplicate disabled props with one combined condition including playerLocked and ledger state. Declare the actual cloud-repository return shape including recordDice/adoptLive, preferably using a shared interface. Resolve the effect-state lint findings by deriving state or subscribing appropriately rather than suppressing rules without reasoning. Correct import order and unnecessary dependencies. Ensure these checks run in CI.
+Acceptance: Frontend npm run lint and npm run typecheck pass without errors. The undo confirmation stays disabled for a player even when a ledger exists. Dice/live return members typecheck without unsafe casts. Review any remaining warnings explicitly.
+Source: frontend/src/app/session/index.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/app/session/index.tsx
+
+F18 [Medium] Documented Cloudflare build command fails on Windows
+Problem / evidence: npm run build:cloudflare exits 1. spawnSync npx returns ENOENT on this Windows host because npx is a command shim. The wrapper hides result.error. Direct expo.cmd export --platform web passes. This is a Windows build-script portability issue, not evidence that the Linux Cloudflare build fails.
+Answer / required behavior: The documented build must run on its supported local platform and report failures clearly.
+Proposed solution: Invoke the installed Expo CLI through Node or another cross-platform process-launch approach rather than assuming an executable named npx exists on Windows. Forward child errors/signals/nonzero exits and print a useful diagnostic. Keep the production/staging variable checks and server-secret exclusion. Do not interpret the Windows failure as proof of a Cloudflare Linux failure.
+Acceptance: npm run build:cloudflare succeeds on Windows and the Linux CI runner with valid public configuration. Missing CLI and export failures produce useful errors and nonzero status. Production/staging exports contain the correct public values and no service-role secret.
+Source: frontend/scripts/build-cloudflare.mjs
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/scripts/build-cloudflare.mjs
+
+F19 [Medium] Some save flows bypass required loading and error feedback
+Problem / evidence: Source review: history resume/delete, rules and seat saves await repository calls without the shared saving/offline/success modal. Conflict in SessionScreen silently reloads state without the required conflict error. Table clear-open controls are not player-disabled and rejection can become unhandled. Apply consistent role, progress and error handling to every mutating path.
+Answer / required behavior: Every mutation needs the same role enforcement, blocking save progress and clear outcome feedback.
+Proposed solution: Create a shared mutation coordinator used by hands, rules, seating, history, clear-open, finish/void/new game and room settings. Disable GM-only controls for players, including deep-linked routes; keep permitted leave/read actions available. Show 正在儲存紀錄… while awaiting a save, 紀錄已成功更新。 after success, and 網絡環境欠佳，請留意。連線恢復前，未能推送紀錄更新。 when disconnected. Distinguish conflict, forbidden, validation and network errors. On conflict, replace state with the kept document and show an explanatory error; do not silently discard edits without feedback or retain a reviewable refused draft.
+Acceptance: Exercise each mutating screen as GM/player with success, delayed response, validation failure, forbidden, conflict and disconnect. No duplicate submission or unhandled rejection occurs. The loading layer blocks other operations until completion. Offline edits are not represented as saved or retained as a local draft.
+Source: frontend/src/app/history.tsx
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/frontend/src/app/history.tsx
+
+F20 [Medium] Documentation and configured test coverage are stale
+Problem / evidence: Release record/READMEs still say names, members, share columns, auth timings and clear history are missing, although the branch contains implementations/migrations. Accepted behavior sections were used as requirements, not those old implementation notes. frontend npm test omits src/session/history.test.ts (4 passing tests when run separately). Backend has no lint script and typecheck has no own pinned TypeScript dependency. Update traceability and test discovery.
+Answer / required behavior: Documentation, test discovery and independent backend checks must describe and validate the actual branch.
+Proposed solution: Update historical implementation-status paragraphs while preserving the accepted requirements and release-not-accepted status. Include history.test.ts in normal test discovery. Give backend checks their own reproducible pinned toolchain and explicitly cover Edge/Deno entrypoints separately. Add regression tests from this audit to the appropriate suites after making fixtures match the intended contracts. Keep hosted acceptance evidence separate from local helper tests.
+Acceptance: A clean install can run documented frontend/backend checks independently. Normal CI executes the four history tests and all migrated regressions. Docs match migrations/endpoints/config. No release tag/version acceptance is claimed before the hosted acceptance pass.
+Source: docs/releases/v2.0.0.md
+Snapshot: https://github.com/JustinBSG/MJLum/blob/670219b8b64bee31003accec28bc6d76d04772ac/docs/releases/v2.0.0.md
+
+3. ADDITIONAL IMPLEMENTATION GAPS
+----------------------------------------------------------------------------
+A01 [High] Cloud binding failures fall back to editable in-memory state
+Evidence: Code review; full browser flow unverified.
+Answer / required behavior: A cloud room must remain bound to its own authoritative document. Failure to bind must not present an editable local replacement as that room.
+Proposed solution: Model room loading/error/ready explicitly. Gate all repositories and mutations until authorized cloud binding succeeds. Keep any last accepted snapshot read-only while offline, with a clear notice. Clear the previous binding when switching/leaving/signing out, and isolate state by stable roomId. Never reuse the previous room's repository after a failed switch.
+Acceptance: Fail read-room during entry, enter a second room after the first, deep-link directly and reload. No write occurs against memory or the wrong room. Retry restores only the intended room; access denial returns to the appropriate screen.
+
+A02 [High] History resume/archive/new-game transitions use multiple writes
+Evidence: Code review; interruption and concurrent transaction tests remain.
+Answer / required behavior: One user action must either complete its entire room transition or leave the previous accepted room state.
+Proposed solution: Expose a single version-checked room transition for resume, archive/new game and other multi-record operations. Compute the new document and submit one atomic mutation instead of separate saveOpen/deleteArchived/saveArchived requests. Serialize the local command with other saves and return the complete accepted document.
+Acceptance: Interrupt at each former write boundary and submit a concurrent GM change. There is never a duplicate open/archive copy, missing archive, silently dropped game or unintended pool carry. The operation conflicts cleanly or succeeds once.
+
+A03 [Medium] Archive count reduction is mistaken for past-game deletion
+Evidence: Code review; real-mail reproduction not executed.
+Answer / required behavior: Resuming a game must not send a false notification saying that a past game was deleted.
+Proposed solution: Represent delete-past-game and clear-history as explicit authorized server commands, or compute deletions with operation intent rather than only comparing array lengths. Resume is a distinct command and sends no deletion notice. Use an idempotent notification/outbox event recorded with the successful database transaction so retries do not send duplicate or false mail.
+Acceptance: Resume an archived game: no deleted-record email. Delete a past game: exactly the required notice goes to current joined members. A rejected/conflicting delete sends no notice; a retried accepted command does not duplicate it.
+
+A04 [Medium] Later logo-change control is absent
+Evidence: Code review. The product requires Change logo but does not define its input/editor.
+Answer / required behavior: The initial default is defined: first extended grapheme of the name. A later Change logo action is required. Upload, crop and a second default are not authorized additions.
+Proposed solution: Persist logo separately from name in the account profile and expose an own-account Change logo action. Keep the first-login default. Do not treat rename as the only logo-change mechanism or silently overwrite an explicitly chosen logo. The exact permitted later-logo input is a remaining product decision: propose a simple text/emoji input for review, but do not present that proposal as an already accepted requirement. No upload/crop workflow should be added on assumption.
+Acceptance: After the allowed input is decided, change logo independently of name, refresh and sign in elsewhere. Only the owner can change it. First-login default still handles multi-code-point emoji. Rename and logo behavior match the recorded decision.
+
+A05 [High] Idle leave/stay presentation is matched by name and becomes stale
+Evidence: Code review; leave-to-seat failure is reproduced in R05.
+Answer / required behavior: 未入座 / 未入座玩家 must retain balances and show the correct 已離開 / 未離開 membership state for each actual account.
+Proposed solution: Join idle cards to membership by stable account identity from F10. Derive the label from current membership, invalidate/refetch it after membership events and preserve balance signs/colors. Rejoining changes current membership status without erasing the historical person record. Do not merge identical display names.
+Acceptance: Use two accounts with the same name; leave one and keep one. Only the departed account shows 已離開. Test kick, rejoin, rename and remote updates, and verify accumulated balances/history remain attributed correctly.
+
+4. ACCEPTANCE TESTS STILL TO BE COMPLETED
+----------------------------------------------------------------------------
+These are unverified workstreams, not assertions that every feature is broken.
+Provisioning is to be done in a separate staging environment. Never substitute
+production user data or send notices to real users as an incidental test.
+
+V01 [UNVERIFIED] Hosted database and Edge runtime
+Procedure / solution: Provision a separate staging Supabase project, apply every migration, configure the Edge environment, and run actual PostgREST/Edge calls. Test clean install and upgrade/backfill. Verify all browser roles are denied direct protected table access and privileged functions authorize membership. Keep secrets out of client assets and documentation.
+Pass criteria: Room creation/list/read/save, code/link operations, roles, account leave and history commands work against the real database, not only MemoryRoomStore. Verify transaction rollback, RLS/grants and error responses.
+
+V02 [UNVERIFIED] Google login, email identity and returning sessions
+Procedure / solution: Configure the staging provider and allowed callbacks; execute new and returning logins by both methods. Test the same verified email, callback errors, expired/revoked access, session refresh and a second browser. Start with a share link and finish with the intended room.
+Pass criteria: One verified account has one profile/membership set, first profile entry is not repeated, authenticated navigation resumes correctly, and invalid sessions cannot bypass login.
+
+V03 [UNVERIFIED] Real email verification timing and delivery
+Procedure / solution: Configure the authorized Google SMTP sender using server secrets. Test 6-digit delivery, accepted code, wrong code, expired code at/after 600 seconds, resend before/after 60 seconds and the 30-emails-per-hour cap in an isolated test account. Verify actual provider behavior as well as checked-in config.
+Pass criteria: Record delivery and boundary outcomes without publishing codes or credentials. Room codes are not emailed. UI rate-limit and expiry feedback is accurate.
+
+V04 [UNVERIFIED] Two-GM/two-player live acceptance
+Procedure / solution: Open at least four independent authenticated browser contexts. Record wins/draws, roll dice, edit rules and save concurrently. Leave one GM editing while the other saves. Disconnect/reconnect and rotate invitations while clients remain open.
+Pass criteria: All permitted viewers receive the kept snapshot, edits are replaced immediately as documented, dice match, first accepted save wins, and no listener duplication or stale updates occur.
+
+V05 [UNVERIFIED] Access enforcement and connected-client revocation
+Procedure / solution: Attempt every mutating endpoint as anonymous user, unrelated account, player, current GM, demoted GM and kicked account. Exercise private subscriptions and forged broadcasts directly, not only by disabled UI. Verify last-GM guard and earliest-player succession under concurrent requests.
+Pass criteria: Unauthorized reads/writes/publishes are refused; old connected sessions stop receiving protected data after removal; promotions/demotions update controls correctly; the room never unintentionally has zero active GMs while members remain.
+
+V06 [UNVERIFIED] Network and save-feedback behavior
+Procedure / solution: Delay responses, sever the connection before send, interrupt after server acceptance but before response, then restore it. Repeat for each mutation category. Fetch authoritative state after an ambiguous outcome rather than blindly replaying a possibly accepted action. Use idempotency for commands where retries could duplicate records/notices.
+Pass criteria: Required progress and success/error text is displayed. No offline draft is kept, no accepted update is duplicated, and the UI recovers to the server's actual document.
+
+V07 [UNVERIFIED] Room codes and share links
+Procedure / solution: Test active/unknown/closed/replaced codes and links, logged-out and first-profile entry, member-list reopening, new-user joins and account rejoin. Test code alphabet and collision retry. Refresh directly on the link route.
+Pass criteria: Old invitations reject new joins, existing members retain room access and role, rejoining departed GMs returns player, and direct routes survive deployment refresh.
+
+V08 [UNVERIFIED] History, session lifecycle and Jackpot integration
+Procedure / solution: Through the browser/cloud path, test title save/clear, pause/resume, finish/void/new game, list/detail order and ledger modes. Test resume while another game is open and deletion of an open game. Clear room history separately from clear-current-open. Carry Jackpot only with explicit 轉入新局.
+Pass criteria: Required labels/refusals are correct, history stays room-scoped, detail browsing does not switch the live table, transitions are atomic, player controls remain disabled and pool carry is never implicit.
+
+V09 [UNVERIFIED] Four notices and retention scheduling
+Procedure / solution: Use disposable staging rooms and approved test recipients to verify deleted-past-game, deleted-room, cleared-history and expired-room notices. Verify exact documented Chinese subject/body, room name and joined GM/player recipients. Configure the authenticated expiry schedule. Use controlled timestamps to test a calendar year, leap-day handling and job retries. Prefer an outbox so SMTP failure does not corrupt the deletion result or lose a notice.
+Pass criteria: Only due rooms are deleted; closed invitations do not delete rooms. Correct notices are delivered once for accepted actions. Cron refuses unauthorized calls, retries are safe, and no extra notice is sent on resume.
+
+V10 [UNVERIFIED] Cloudflare deployment and build reproducibility
+Procedure / solution: Connect the authorized staging Worker, use the correct build root/branch variables, export and deploy. Verify HTTPS, assets, SPA fallback and refresh on /join/<token>, room, history and settings routes. Run the documented build on Windows and Linux. Inspect exported assets for public config and accidental secrets.
+Pass criteria: A fresh browser loads and logs in on the deployed site; deep links resolve; production/staging projects are not mixed; server keys are absent; failures give usable build diagnostics.
+
+V11 [UNVERIFIED] Complete scorekeeper browser acceptance
+Procedure / solution: Exercise every retained feature listed in the appendix: all preset/custom-rule controls, fan limits, keypad Done/Cancel/Delete/decimals/fractions, seating/dealer/reserves/swaps/substitution, ordinary/self-draw/multiple/false/liability/half-discard scoring and preview, blocked combinations, draw cancellation, undo/redo/edit/adjustment, ledger layouts, settlement, statistics and fan-help.
+Pass criteria: UI actions produce the already-tested engine values and persist correctly. Cancel leaves state unchanged. No calculated-total override or unspecified formula is introduced. Both substitute modes preserve the correct person's money/statistics. Players can browse all read-only screens.
+
+V12 [UNVERIFIED] Accessibility, responsive layout and animation
+Procedure / solution: Test narrow mobile and desktop layouts, touch targets, keyboard focus, screen-reader names/states, score signs/colors and chart labels. Test dice 1-9 animation, disabled repeated rolls/count changes, leaving the panel and reduced motion. Verify Chinese text, mascot/startup cover and loading state on real devices/browsers.
+Pass criteria: Controls remain usable and correctly labelled; selected/disabled states are exposed; reduced motion shows results immediately; timers/listeners stop on panel exit; no stale startup mask or inaccessible blocking modal remains.
+
+5. REMAINING PRODUCT DECISIONS AND PRECISE ANSWERS
+----------------------------------------------------------------------------
+Q: Does sharing/joining make a user GM?
+A: No. New/rejoining departed accounts are players; current members keep their
+stored role. Promotion is a separate existing-GM operation. No product decision needed.
+Q: Does closing the code close/delete the room?
+A: No. It closes new invitations; existing members and their games remain usable.
+Q: What happens when the last GM leaves?
+A: The earliest remaining joined player becomes GM; if nobody remains, delete
+the room. Preserve historical person records in surviving rooms.
+Q: What happens to a losing GM's conflicting edits?
+A: Keep the first accepted entire document, discard the refused edits, show an
+error, and require re-entry from the kept game. Do not offer field merging or a
+reviewable rejected draft. Update an editing GM immediately from accepted state.
+Q: Do the email timings still need a product answer?
+A: No. Six digits, 600 seconds, 60-second resend cooldown and 30 emails/hour are
+already decided. Configure and prove them with real service tests.
+Q: Is the same email one account?
+A: Yes. Implement verified-provider/email identity handling and test it. Never
+link solely from an unverified client claim.
+Q: Does 24 hours exactly reopen the room?
+A: Yes. Only elapsed time greater than 24 hours returns to the list. Start from
+last entered, including auto-reopen; write a new timestamp on qualifying reopen.
+Validate session and current membership before restoring the room.
+Q: How should later Change logo work?
+A: Initial first-grapheme default is decided. Later input/editor is not defined
+in the reviewed product text. Recommend proposing a simple text/emoji editor;
+record that decision before calling it accepted. Do not assume upload or crop.
+Q: Must Delete account remove the Supabase Auth identity?
+A: The text explicitly requires leaving every room and preserving room records.
+Full Auth/profile deletion is the recommended interpretation of the control,
+but should be recorded as an account-lifecycle decision. The empty-room cleanup
+and leave/succession defects are confirmed regardless of that interpretation.
+Q: Should the app invent formulas for unsupported scoring combinations?
+A: No. Preserve the documented refusals, including multiple-winner liability
+combinations and limit-hand with false/multiple wins. Do not add total overrides.
+Q: Are settlement transfer pairings or extra fan-help required?
+A: No. Settlement shows net balances/unallocated pool. Keep only the documented
+short fan-help popup; additional content is outside this release requirement.
+Q: May offline edits be kept as a draft or retried silently?
+A: No retained offline draft is required. Show failure, retain last accepted
+state and reconcile ambiguous results by refetching. Do not silently duplicate
+an action that the server may already have accepted.
+
+6. IMPLEMENTATION ORDER AND DEPENDENCIES
+----------------------------------------------------------------------------
+Phase 1 - Restore trustworthy infrastructure: F01, F02, F03, F04, F17, F18.
+Phase 2 - Account and member identity: F08, F09, F10; record A04 and F12 decisions.
+Phase 3 - Stable room commands/versioning: F05, F16, A01, A02; canonical membership.
+Phase 4 - Member lifecycle: F11, F12, F13, A05; transactional succession/cleanup.
+Phase 5 - Authorized live state and UX: F06, F07, F14, F15, F19, A03, A04.
+Phase 6 - Documentation/CI and acceptance: F20; execute V01-V12 and retain evidence.
+Do not mark a feature done because its helper unit test passes. Record source
+commit, environment, steps, expected/actual outcome and evidence for acceptance.
+No new release tag should be cut until the release is actually accepted.
+
+7. COMPLETE FEATURE TRACEABILITY FROM THE AUDIT (42 AREAS)
+----------------------------------------------------------------------------
+Logic pass = executed module tests passed; it is not browser/cloud sign-off.
+01. V2 website / routing
+Assessment: Partial
+Evidence: hosting.test.ts; direct web export and browser login smoke
+Result / remaining scope: Worker routing/config is checked; actual deployment and deep-link refresh are unverified. F04/F18.
+
+02. Room database / JSON / one-year expiry
+Assessment: Partial
+Evidence: backend room.test.ts; R08-R10
+Result / remaining scope: Memory behavior and adapter request tests pass; database writes and creator memberships fail. Live migrations not applied. F02/F03.
+
+03. Room-code alphabet / create / replace / close / invalid codes
+Assessment: Partial
+Evidence: backend room-code.test.ts; frontend framework/rooms tests; R03
+Result / remaining scope: Existing code tests pass; close/replace breaks ongoing saves. F05.
+
+04. Login first, both roles authenticate
+Assessment: Partial
+Evidence: entry/login.test.ts; backend access/auth tests; browser smoke
+Result / remaining scope: Login UI visible; unconfigured login displays 網站尚未連接登入服務。 No hosted login completed.
+
+05. Google sign-in and same-email identity
+Assessment: Gap / blocked
+Evidence: auth.test.ts and source inspection
+Result / remaining scope: URL construction tested only; callback missing and provider identity linking unverified. F08.
+
+06. Email verification code and resend / rate limits
+Assessment: Partial
+Evidence: auth.test.ts; entry/code-cooldown.test.ts; backend auth-timings.test.ts
+Result / remaining scope: 6 digits / 600 seconds / 60 seconds / 30 per hour config assertions pass. No real code delivery, expiry or rate-limit test.
+
+07. First-login name / emoji logo / under 20 graphemes
+Assessment: Partial
+Evidence: entry/profile.test.ts; backend name.test.ts; R06/R07
+Result / remaining scope: Validation and first grapheme pass; persistence and membership propagation fail. F09.
+
+08. Joined rooms / role / empty state / create by name
+Assessment: Partial
+Evidence: entry/rooms.test.ts; backend joined-rooms.test.ts; R09
+Result / remaining scope: Memory tests pass; database creator absent from memberships. F03.
+
+09. Share token / join after login / close and replace
+Assessment: Partial
+Evidence: entry/share.test.ts; backend share.test.ts; R10/R11
+Result / remaining scope: Helper/memory tests pass; randomness, persistence and visible sharing control have gaps. F08/F15.
+
+10. Account rename / logo / delete
+Assessment: Partial
+Evidence: entry/settings.test.ts; backend account.test.ts; R04/R06/R07
+Result / remaining scope: Room member rename tested; no global profile or independent logo-change control; real Auth deletion missing. F09/F12.
+
+11. Room settings / promote / demote / multiple GMs
+Assessment: Partial
+Evidence: entry/room-settings.test.ts; backend room-settings.test.ts; R01/R02
+Result / remaining scope: Last-GM protection passes in normal tests; unauthorized join escalation and client role refresh fail. F01/F13.
+
+12. Leave / earliest-player succession / kick confirmation
+Assessment: Partial
+Evidence: backend room-settings.test.ts and account.test.ts; R04/R05
+Result / remaining scope: Memory succession/confirmation pass; seat cleanup and empty-room account deletion fail. Database atomicity untested.
+
+13. Player read-only screens / GM-only disabled controls
+Assessment: Fail
+Evidence: backend access tests; source review; R01/R02
+Result / remaining scope: Normal player-save refusal passes, but forged join grants GM. Home/rule/seat controls and duplicate undo prop also need correction. F01/F17/F19.
+
+14. Still-signed-in 24-hour reopen
+Assessment: Partial
+Evidence: entry/reopen.test.ts
+Result / remaining scope: Exactly 24 hours and >24-hour boundary helpers pass; restored token validity, kicked membership and stale role not validated. F08/F13.
+
+15. Cloud session / rules persistence / refresh
+Assessment: Partial
+Evidence: cloud-room.test.ts; backend cloud-save.test.ts
+Result / remaining scope: Repository tests pass with fake client. Full refresh against cloud blocked; failed binding can fall back to editable in-memory repositories. F02-F05.
+
+16. Multiple-GM first-accepted-wins conflict
+Assessment: Partial
+Evidence: two-gm-save.test.ts; cloud-room.test.ts; R12
+Result / remaining scope: Distinct-version conflict and discarded refused document pass; same-millisecond version fails. Immediate cross-client replacement depends on F06.
+
+17. Live scores / live dice / editing GM updates
+Assessment: Fail
+Evidence: frontend/backend live.test.ts; R13/R14
+Result / remaining scope: Existing synthetic events pass; actual protocol fixture is rejected. Connection recovery and access revocation not tested live. F06/F07/F13.
+
+18. Save loading / offline / success / no local draft
+Assessment: Partial
+Evidence: entry/save-status.test.ts; cloud-room.test.ts; source review
+Result / remaining scope: Strings/classification tested. Modal exists in SessionScreen; other mutating screens bypass it. No real network fault exercise. F19.
+
+19. Retention / delete room / four notification types
+Assessment: Partial
+Evidence: backend retention.test.ts
+Result / remaining scope: Leap-year/expiry selection and mock mail passed, including member recipient collection and four templates in code. Cron schedule, Google delivery, failure recovery and database deletion not verified live.
+
+20. Room history / past detail / open-first order / titles
+Assessment: Partial
+Evidence: session/room-history.test.ts; app/history.tsx inspection
+Result / remaining scope: Ordering helpers and basic placement pass. Read-only detail exists; browser interactions blocked by login. Clear-history cache fails. F14.
+
+21. Past-game resume / refuse if another open / no delete open
+Assessment: Partial
+Evidence: room-history tests; source review
+Result / remaining scope: UI guards present; resume performs two separate writes and notifications infer deletions solely from archive count (can falsely notify on resume). Needs integration verification.
+
+22. Clear room history versus clear current open game
+Assessment: Partial
+Evidence: room-settings.test.ts; repository.test.ts
+Result / remaining scope: Backend clear retains open game in memory test; frontend stale cache and role/feedback gaps. F14/F19.
+
+23. Nine HK preset tables / fan extensions
+Assessment: Logic pass
+Evidence: rules/setup.test.ts; scoring-audit.test.mjs
+Result / remaining scope: All nine documented golden tables passed; independent conservation runs cover full/half-discard modes.
+
+24. Custom tables / saved rules / fan limits / missing high rows
+Assessment: Logic pass
+Evidence: rules/setup.test.ts; rules/repository.test.ts
+Result / remaining scope: Data validation, unsupported empty amounts and repository behavior passed; slider/keypad UI interaction remains unverified.
+
+25. Exact decimal / fraction amounts / no total override
+Assessment: Logic pass
+Evidence: score/score.test.ts; rules/setup.test.ts; source review
+Result / remaining scope: Exact arithmetic tests pass; amount override absent from win entry. Numeric Done/Cancel/Delete interactions were not browser-tested.
+
+26. 3/4 players / seats / initial dealer
+Assessment: Partial
+Evidence: session/session.test.ts; independent scoring tests
+Result / remaining scope: Engine tests pass; V2 account-bound seating requirement fails. F10.
+
+27. Reserve / seat swap / dealer / progress
+Assessment: Partial
+Evidence: session/session.test.ts
+Result / remaining scope: Engine balances, seats, winds and dealer tests pass. UI checks not executed after login; membership seat status is incomplete. F10/F11.
+
+28. Substitute inherit or split, deselection
+Assessment: Logic pass / UI unverified
+Evidence: session/session.test.ts; source review
+Result / remaining scope: Both engine modes tested; exactly two choices present. Identity integration and UI deselection not exercised live.
+
+29. Ordinary discard win / self draw / preview
+Assessment: Logic pass
+Evidence: session/hand.test.ts; scoring-audit.test.mjs
+Result / remaining scope: Documented payouts, fractions and preview assertions pass; 1,800 independent mixed hands conserve balances.
+
+30. Half-discard in 3/4 player modes
+Assessment: Logic pass
+Evidence: session/hand.test.ts; independent scoring runs
+Result / remaining scope: Fractional payouts and reserve exclusion pass.
+
+31. Multiple winners / false win / liability
+Assessment: Logic pass
+Evidence: session/hand.test.ts
+Result / remaining scope: Supported cases pass existing tests; unsupported combined liability or limit-hand cases are refused.
+
+32. Jackpot contributions / win / split / explicit carry
+Assessment: Logic pass
+Evidence: session/hand.test.ts; session/session.test.ts; settlement tests
+Result / remaining scope: Engine tests pass; full cloud multi-step transition not exercised.
+
+33. Draw / wind advancement / cancel
+Assessment: Logic pass / UI unverified
+Evidence: session/hand.test.ts; session/session.test.ts
+Result / remaining scope: Draw engine tested; confirmation cancel is source reviewed only.
+
+34. Undo / redo / supported historical edits / manual adjustment
+Assessment: Logic pass
+Evidence: session/history.test.ts separately; session/session.test.ts
+Result / remaining scope: All 4 omitted history tests pass; independent undo/redo validates 1,800 hands. Duplicate player-lock prop remains F17.
+
+35. Pause / resume / complete / void / new game
+Assessment: Logic pass / integration pending
+Evidence: session/repository.test.ts; session/session.test.ts; history source
+Result / remaining scope: Engine/state serialization tested; multi-request cloud archive/new-session atomicity not established.
+
+36. Ledger event / score / combined / order / winner labels
+Assessment: Partial
+Evidence: session/session.test.ts; LedgerTable source
+Result / remaining scope: Label helpers pass; screen defaults and switching inspected, not exercised in browser.
+
+37. Settlement balances / reserve balances / unallocated pool
+Assessment: Logic pass
+Evidence: session/settlement.test.ts
+Result / remaining scope: Nonzero net rows and explicit pool behavior pass; no transfer pairing added.
+
+38. Statistics / rates / titles / radar
+Assessment: Logic pass
+Evidence: session/statistics.test.ts
+Result / remaining scope: Counts, denominators, dealer title thresholds and radar transformations pass; rendered chart QA pending.
+
+39. Dice 1–9 / faces / totals / direction
+Assessment: Logic pass
+Evidence: session/dice.test.ts; 9 independent boundary tests
+Result / remaining scope: All counts at all-one/all-six boundaries pass. Animation/reduced-motion cleanup tests are helper/source checks, not browser animation runs.
+
+40. Fan-help exact short popup
+Assessment: Logic pass / UI unverified
+Evidence: session/fan-help.test.ts
+Result / remaining scope: Short required text test passes; no extra content required.
+
+41. HK Chinese / loading mascot / touch targets / accessibility
+Assessment: Partial
+Evidence: local browser and source inspection
+Result / remaining scope: Login rendered Chinese; startup cover disappeared. Full responsive, keyboard, screen-reader, chart and reduced-motion audit blocked after login; not signed off.
+
+42. Idle 已離開 / 未離開 with retained balances
+Assessment: Fail
+Evidence: entry/stay.test.ts; R05; source review
+Result / remaining scope: String helper passes; membership is matched by name, leave does not unseat, and connected clients do not refresh it. F10/F11/F13.
+
+8. EVIDENCE AND REPRODUCTION
+----------------------------------------------------------------------------
+Audit HTML: outputs/MJLum-v2-uat-audit.html (audit workspace)
+Bundle: outputs/MJLum-v2-uat-evidence.zip (audit workspace)
+Logs: backend-tests.txt; frontend-tests.txt; history-tests.txt; scoring-audit.txt;
+requirements-regressions.txt; frontend-lint.txt; frontend-typecheck.txt;
+backend-typecheck.txt; build.txt; export-web.txt; export-with-public-env.txt;
+public-env-evidence.txt. Empty backend-typecheck.txt indicates no diagnostics.
+Test inventory: outputs/test-inventory.json.
+Reproduction scripts: outputs/uat-regressions.test.mjs and scoring-audit.test.mjs.
+Their imports refer to the audit workspace ../work/MJLum checkout. For permanent
+repository tests, move each case into the appropriate suite and fix import paths.
+Run original checks from frontend/ or backend/ as specified by package scripts.
+The requirement regressions intentionally assert desired behavior and fail on
+the audited commit; they are not passing characterization tests of the bugs.
+
+The source-review findings and proposed fixes must be rechecked after code changes.
+This documentation-only task did not rerun the full original suite or apply fixes.
+
+Primary references for platform-specific integration points:
+https://docs.postgrest.org/en/stable/references/api/preferences.html#return-representation
+https://supabase.com/docs/guides/realtime/protocol
+https://docs.expo.dev/guides/environment-variables/
+
+END OF DOCUMENT
