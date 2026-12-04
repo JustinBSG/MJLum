@@ -3,7 +3,7 @@ import { bindCloudRoom, boundRoom, notifyBinding } from '../cloud-binding.ts';
 import { createCloudRepositories, type CloudDocument } from '../cloud-room.ts';
 import { currentAccount } from './account.ts';
 import { currentRoom, rememberRoom, forgetRoom } from './current-room.ts';
-import { adoptMembers, adoptDice } from './room-data.ts';
+import { adoptMembers } from './room-data.ts';
 import { createRealtimeTransport } from '../live.ts';
 import { readPublicConfig } from './public-config.ts';
 
@@ -41,7 +41,6 @@ export function adoptRoomSnapshot(body: Record<string, unknown>): void {
   const shareToken = typeof body.shareToken === 'string' ? body.shareToken : null;
   const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role });
   rememberRoom({ ...room, role, roomCode, shareToken });
-  adoptDice(document.dice);
   if (bound?.role === role) {
     if (bound.adoptLive?.(updatedAt, document)) notifyBinding();
     return;

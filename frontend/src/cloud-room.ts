@@ -30,6 +30,7 @@ export type CloudRepositories = {
   sessions: SessionRepository;
   rules: RuleRepository;
   recordDice(roll: unknown): Promise<void>;
+  latestDice(): unknown;
   adoptLive(updatedAt: string, document: unknown): boolean;
   roomVersion(): string;
 };
@@ -144,7 +145,11 @@ export function createCloudRepositories(options: {
     return true;
   }
 
-  return { sessions, rules, recordDice, adoptLive, roomVersion: () => updatedAt };
+  return {
+    sessions, rules, recordDice, adoptLive,
+    latestDice: () => document.dice,
+    roomVersion: () => updatedAt,
+  };
 }
 
 function isCloudDocument(value: unknown): value is CloudDocument {

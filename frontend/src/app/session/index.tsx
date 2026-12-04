@@ -181,7 +181,8 @@ function SessionScreen() {
           return;
         }
         setSession(open);
-        setPanel(null);
+        setMore(false);
+        setPanelState((current) => current === "dice" ? current : null);
       });
       return () => {
         live = false;

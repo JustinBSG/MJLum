@@ -1,8 +1,8 @@
+import { boundRoom } from '../cloud-binding.ts';
+
 export type RoomMember = { userId: string; name: string; role: 'gm' | 'player'; leftAt: string | null };
 let members: RoomMember[] = [];
-let dice: unknown = null;
-export function roomDice(): unknown { return dice; }
-export function adoptDice(next: unknown): void { dice = next; }
+export function roomDice(): unknown { return boundRoom()?.latestDice?.() ?? null; }
 const listeners = new Set<() => void>();
 export function roomMembers(): RoomMember[] { return members; }
 export function subscribeMembers(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }

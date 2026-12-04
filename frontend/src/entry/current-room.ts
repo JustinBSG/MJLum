@@ -1,7 +1,7 @@
 import type { ListedRoom } from './rooms.ts';
 import { bindCloudRoom } from '../cloud-binding.ts';
 import { resetReopen } from './reopen.ts';
-import { adoptMembers, adoptDice } from './room-data.ts';
+import { adoptMembers } from './room-data.ts';
 
 let open: ListedRoom | null = null;
 const listeners = new Set<() => void>();
@@ -23,7 +23,7 @@ export function currentRoom(): ListedRoom | null {
 export function forgetRoom(): void {
   open = null;
   resetReopen();
-  adoptMembers({ members: [] }); adoptDice(null);
+  adoptMembers({ members: [] });
   bindCloudRoom(null);
   listeners.forEach((listener) => listener());
 }

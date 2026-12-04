@@ -55,7 +55,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Deliver responses in both orders after promotion, demotion, invite
     replacement, and invite closure. Verify the current role and invite persist.
 
-[ ] R05 (Medium) Keep the latest dice roll when a stale room read arrives.
+[x] R05 (Medium) Keep the latest dice roll when a stale room read arrives.
     Expected: Viewers see the latest stored roll.
     Observed: An older same-role snapshot changed the client's dice total from six
     back to one even though the room document version check refused the snapshot.

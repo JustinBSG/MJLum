@@ -7,6 +7,7 @@ export type BoundRoom = {
   sessions: SessionRepository;
   rules: RuleRepository;
   recordDice?: (roll: unknown) => Promise<void>;
+  latestDice?: () => unknown;
   adoptLive?: (updatedAt: string, document: unknown) => boolean;
   roomVersion?: () => string;
 };
