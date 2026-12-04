@@ -73,14 +73,9 @@ async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
   const person = account(ctx.gm, body);
-  if (isRecord(body) && body.role === 'player') {
-    const role = await server.store.joinPlayer(found.room.id, person, server.now());
-    const room = (await server.store.getById(found.room.id)) ?? found.room;
-    return ok({ ...roomBody(room, roomCode), role });
-  }
-  await server.store.addGm(found.room.id, person);
+  const role = await server.store.joinPlayer(found.room.id, person, server.now());
   const room = (await server.store.getById(found.room.id)) ?? found.room;
-  return ok({ ...roomBody(room, roomCode), role: 'gm' });
+  return ok({ ...roomBody(room, roomCode), role });
 }
 
 async function joinByShare(token: string, body: unknown, ctx: CallContext): Promise<HandlerResult> {

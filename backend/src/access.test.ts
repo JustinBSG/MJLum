@@ -44,18 +44,21 @@ describe('GM and player access', () => {
     assert.equal(errorCode(anon.body), 'gm_required');
   });
 
-  it('adds a joining GM when that logged-in account checks the code', async () => {
+  it('never grants GM access from a requested or omitted join role', async () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z') });
     await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const joined = await handle(endpoints.checkRoomCode, { roomCode: '222222', name: '阿強' }, { gm: other });
     assert.equal(joined.status, 200);
+    assert.equal((joined.body as { role: string }).role, 'player');
+    const forged = await handle(endpoints.checkRoomCode, { roomCode: '222222', role: 'gm' }, { gm: other });
+    assert.equal((forged.body as { role: string }).role, 'player');
     const save = await handle(
       endpoints.saveGame,
       { roomCode: '222222', updatedAt: '2026-12-02T01:00:00.000Z', document: '{}', role: 'gm' },
       { gm: other },
     );
-    assert.equal(save.status, 422);
+    assert.equal(save.status, 403);
   });
 
   it('locks the GM table away from the browser roles', () => {

@@ -21,6 +21,7 @@ describe('two GM saves', () => {
     await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: other });
     const read = await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: other });
+    await handle(endpoints.setMemberRole, { roomId: record(read.body).roomId, userId: other.userId, role: 'gm' }, { gm });
     const updatedAt = text(record(read.body).updatedAt);
     const first = { ...emptyDocument(), open: { id: 'kept' } };
     const saved = await handle(

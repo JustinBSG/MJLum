@@ -74,6 +74,7 @@ describe('account settings', () => {
     configureServer({ store, random: () => 0, now: () => new Date('2026-12-04T03:00:00.000Z') });
     await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222', name: '另一位' }, { gm: otherGm });
+    await handle(endpoints.setMemberRole, { roomId: 'room-1', userId: otherGm.userId, role: 'gm' }, { gm });
     await handle(endpoints.checkRoomCode, { roomCode: '222222', role: 'player', name: '玩家' }, { gm: early });
     await handle(endpoints.deleteAccount, {}, { gm });
     const room = await store.getById('room-1');
