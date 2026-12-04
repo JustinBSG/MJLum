@@ -26,6 +26,7 @@ export type RoomRow = {
   id: string;
   name: string;
   code: string | null;
+  shareToken: string | null;
   createdAt: string;
   updatedAt: string;
   expiresAt: string;
