@@ -19,7 +19,10 @@ describe('room code', () => {
     const body = record(created.body);
     assert.equal(body.roomCode, '222222');
     assert.equal(body.previousCode, null);
-    const checked = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    const unsigned = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    assert.equal(unsigned.status, 401);
+    assert.equal(errorCode(unsigned.body), 'login_required');
+    const checked = await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(checked.status, 200);
     assert.equal(record(checked.body).roomId, body.roomId);
     assert.equal(generateRoomCode(() => 0), '222222');
@@ -39,7 +42,8 @@ describe('room code', () => {
     assert.equal(closed.status, 404);
     assert.equal(errorCode(closed.body), 'room_code_closed');
     const open = await handle(endpoints.checkRoomCode, { roomCode: '333333' });
-    assert.equal(open.status, 200);
+    assert.equal(open.status, 401);
+    assert.equal(errorCode(open.body), 'login_required');
   });
 
   it('closes the current code and leaves the room in place', async () => {

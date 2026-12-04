@@ -13,7 +13,11 @@ describe('GM and player access', () => {
     resetServer();
     configureServer({ random: () => 0, now: () => new Date('2026-12-02T01:00:00.000Z') });
     await handle(endpoints.generateRoomCode, { create: true, name: '阿明' }, { gm });
-    const read = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    const unsigned = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    assert.equal(unsigned.status, 401);
+    assert.equal(errorCode(unsigned.body), 'login_required');
+    const playerAccount = { userId: 'user-2', email: 'player@example.com' };
+    const read = await handle(endpoints.checkRoomCode, { roomCode: '222222', role: 'player', name: '阿明' }, { gm: playerAccount });
     assert.equal(read.status, 200);
     const player = await handle(endpoints.saveGame, {
       roomCode: '222222',
