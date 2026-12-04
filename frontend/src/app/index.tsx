@@ -81,6 +81,7 @@ export default function JoinedRoomsScreen() {
       <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
         牌局室
       </ThemedText>
+      <Action label="帳戶設定" onPress={() => router.push('/settings' as Href)} />
       {rooms.length === 0 ? (
         <ThemedText accessibilityLanguage={APP_LOCALE} themeColor="textSecondary">
           未有加入的牌局室。
