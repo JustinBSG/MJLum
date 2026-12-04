@@ -3,7 +3,8 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { roomMembers, subscribeMembers, adoptMembers } from '@/entry/room-data';
 import { bindScorekeeper, adoptRoomSnapshot } from '@/entry/bind-room';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, TextInput } from 'react-native';
+import { sharePath } from '@/entry/share';
 
 import { createRoomClient, type RoomClient } from '@/api';
 import { Action, palette } from '@/components/table-ui';
@@ -99,7 +100,8 @@ function GameRoomSettingsScreen() {
       setNotice('未能產生房間碼。');
       return;
     }
-    rememberRoom({ ...open, roomCode: next.roomCode });
+    rememberRoom({ ...open, roomCode: next.roomCode, shareToken: next.shareToken });
+    await bindScorekeeper();
     setNotice(next.roomCode ? `新房間碼 ${next.roomCode}` : null);
   }
 
@@ -112,7 +114,8 @@ function GameRoomSettingsScreen() {
       setNotice('未能關閉房間碼。');
       return;
     }
-    rememberRoom({ ...open, roomCode: null });
+    rememberRoom({ ...open, roomCode: null, shareToken: null });
+    await bindScorekeeper();
     setNotice('房間碼已關閉。');
   }
 
@@ -157,6 +160,10 @@ function GameRoomSettingsScreen() {
         </View>
       ))}
       <Action label="離開牌局室" onPress={() => leave()} />
+      {room?.shareToken ? <>
+        <ThemedText>分享連結</ThemedText>
+        <TextInput accessibilityLabel="分享連結" value={sharePath(typeof location === 'undefined' ? '' : location.origin, room.shareToken)} editable={false} selectTextOnFocus />
+      </> : null}
       <Action label="產生新房間碼" disabled={locked} onPress={() => issueCode()} />
       <Action label="關閉房間碼" disabled={locked || !room?.roomCode} onPress={() => closeCode()} />
       <Action label="清除牌局紀錄" disabled={locked} onPress={() => clearHistory()} />

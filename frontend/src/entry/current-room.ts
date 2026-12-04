@@ -8,7 +8,7 @@ export function subscribeRoom(listener: () => void): () => void {
 }
 
 export function rememberRoom(room: ListedRoom): void {
-  if (open && open.roomId === room.roomId && open.role === room.role && open.roomCode === room.roomCode && open.roomName === room.roomName) return;
+  if (open && open.roomId === room.roomId && open.role === room.role && open.roomCode === room.roomCode && open.roomName === room.roomName && open.shareToken === room.shareToken) return;
   if (open?.roomId !== room.roomId) bindCloudRoom(null);
   open = room;
   listeners.forEach((listener) => listener());

@@ -32,7 +32,7 @@ export function adoptRoomSnapshot(body: Record<string, unknown>): void {
   if (currentRoom()?.roomId !== room.roomId || currentAccount()?.accessToken !== account.accessToken) return;
   const role = body.role === 'gm' || body.role === 'player' ? body.role : room.role;
   const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role });
-  rememberRoom({ ...room, role, roomCode: typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null });
+  rememberRoom({ ...room, role, roomCode: typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null, shareToken: typeof body.shareToken === 'string' ? body.shareToken : null });
   const bound = boundRoom();
   adoptDice(document.dice);
   if (bound?.roomId === room.roomId && bound.role === role) {

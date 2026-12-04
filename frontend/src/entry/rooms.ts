@@ -16,6 +16,7 @@ export type ListedRoom = {
   roomName: string;
   roomCode: string | null;
   role: 'gm' | 'player';
+  shareToken?: string | null;
 };
 
 export function openedRoom(body: unknown, fallbackRole: 'gm' | 'player'): ListedRoom | null {
@@ -28,6 +29,7 @@ export function openedRoom(body: unknown, fallbackRole: 'gm' | 'player'): Listed
     roomName: typeof row.roomName === 'string' ? row.roomName : '',
     roomCode: typeof row.roomCode === 'string' ? row.roomCode : null,
     role,
+    ...(typeof row.shareToken === 'string' ? { shareToken: row.shareToken } : {}),
   };
 }
 
