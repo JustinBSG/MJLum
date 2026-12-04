@@ -23,7 +23,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Leave and kick a seated account, including the dealer. Refill the
     seat, record the next hand, and verify balances, history, and undo/redo.
 
-[ ] R02 (High) Keep the save cover active until its request completes.
+[x] R02 (High) Keep the save cover active until its request completes.
     Expected: The active request blocks other actions until it settles.
     Observed: While a save is pending, reporting a second attempt's rejection
     switches the cover from saving to error and releases the lock.

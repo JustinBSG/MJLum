@@ -6,6 +6,10 @@ export function subscribeMutations(listener: () => void): () => void { listeners
 function set(next: MutationState): void { state = next; listeners.forEach((listener) => listener()); }
 export function dismissMutation(): void { if (state.phase !== 'saving') set({ phase: 'idle', message: '' }); }
 export function reportMutationError(error: unknown): void {
+  if (state.phase !== 'saving') publishMutationError(error);
+}
+
+function publishMutationError(error: unknown): void {
   const message = error instanceof Error && error.name === 'SaveConflict'
     ? '牌局已由另一位 GM 更新。已保留先儲存的紀錄，請重新輸入。'
     : error instanceof Error && /player cannot write|permission|權限/.test(error.message)
@@ -24,5 +28,5 @@ export async function runMutation<T extends { status: number; body: unknown }>(a
         : result.status === 403 ? '你沒有此操作的權限。' : '未能更新紀錄，請重新讀取後再試。' });
     } else set({ phase: 'success', message: '紀錄已成功更新。' });
     return result;
-  } catch (error) { reportMutationError(error); throw error; }
+  } catch (error) { publishMutationError(error); throw error; }
 }
