@@ -16,7 +16,9 @@ type IncomingAccount = {
   logo?: string;
 };
 
-let current: SignedInAccount | null = null;
+const STORAGE_KEY = 'mjlum.account';
+
+let current: SignedInAccount | null = restoreAccount();
 const listeners = new Set<() => void>();
 
 export function currentAccount(): SignedInAccount | null {
@@ -35,6 +37,7 @@ export function signIn(account: IncomingAccount): void {
     name,
     logo,
   };
+  persistAccount();
   publish();
 }
 
@@ -44,18 +47,21 @@ export function saveAccountName(name: string): 'empty' | 'too-long' | null {
   if (error) return error;
   const trimmed = name.trim();
   current = { ...current, name: trimmed, logo: defaultLogo(trimmed) };
+  persistAccount();
   publish();
   return null;
 }
 
 export function signOut(): void {
   current = null;
+  bucket()?.removeItem(STORAGE_KEY);
   publish();
 }
 
 export function resetAccount(): void {
   current = null;
   listeners.clear();
+  bucket()?.removeItem(STORAGE_KEY);
 }
 
 export function subscribeAccount(listener: () => void): () => void {
@@ -67,4 +73,26 @@ export function subscribeAccount(listener: () => void): () => void {
 
 function publish(): void {
   listeners.forEach((listener) => listener());
+}
+
+function persistAccount(): void {
+  if (!current) return;
+  bucket()?.setItem(STORAGE_KEY, JSON.stringify(current));
+}
+
+function restoreAccount(): SignedInAccount | null {
+  const raw = bucket()?.getItem(STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as SignedInAccount;
+    if (typeof parsed.userId !== 'string' || typeof parsed.email !== 'string' || typeof parsed.accessToken !== 'string') return null;
+    return { ...parsed, name: typeof parsed.name === 'string' ? parsed.name : '', logo: typeof parsed.logo === 'string' ? parsed.logo : '' };
+  } catch {
+    return null;
+  }
+}
+
+function bucket(): { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void } | null {
+  const storage = (globalThis as { localStorage?: { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void } }).localStorage;
+  return storage ?? null;
 }
