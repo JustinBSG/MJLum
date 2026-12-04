@@ -4,7 +4,7 @@ import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
-  useCallback,
+  useCallback, useSyncExternalStore,
   useRef,
   useEffect,
   useState,
@@ -33,15 +33,11 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { createRoomClient } from "@/api";
-import { boundRoom } from "@/cloud-binding";
-import { currentAccount } from "@/entry/account";
-import { bindScorekeeper } from "@/entry/bind-room";
+import { boundRoom, subscribeBinding, bindingRevision } from "@/cloud-binding";
+import { roomMembers, subscribeMembers, roomDice } from "@/entry/room-data";
 import { currentRoom } from "@/entry/current-room";
-import { readPublicConfig } from "@/entry/public-config";
-import { leftMemberNames, stayLabel } from "@/entry/stay";
+import { stayLabel } from "@/entry/stay";
 import { OFFLINE_RECORD, SAVED_RECORD, SAVING_RECORD, cloudSaveFailure } from "@/entry/save-status";
-import { realtimeTransport, subscribeLive } from "@/live";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
@@ -120,28 +116,12 @@ function SessionScreen() {
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [savePhase, setSavePhase] = useState<"idle" | "saving" | "offline">("idle");
-  const [roomReady, setRoomReady] = useState(false);
-  const [shownDice, setShownDice] = useState<DiceRoll | null>(null);
-  const [leftNames, setLeftNames] = useState<ReadonlySet<string>>(new Set());
+  const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
+  const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
+  const leftNames = new Set(members.filter((m) => m.leftAt !== null).map((m) => m.name));
+  const dice = roomDice();
+  const shownDice = isShownDice(dice) ? dice : null;
   const repo = useSessionRepository();
-  useEffect(() => {
-    let live = true;
-    void bindScorekeeper().finally(() => {
-      if (!live) return;
-      setRoomReady(true);
-      const room = currentRoom();
-      const account = currentAccount();
-      const config = readPublicConfig();
-      if (!room || !account || !config) return;
-      const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
-      void client.listMembers(room.roomId).then((result) => {
-        if (live && result.status === 200) setLeftNames(leftMemberNames(result.body));
-      });
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
   const rulesRepo = useRuleRepository();
   const [session, setSession] = useState<Session | null>(null);
   const [panel, setPanelState] = useState<Panel>(null);
@@ -196,7 +176,7 @@ function SessionScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!roomReady) return;
+      void roomRevision;
       let live = true;
       repo.getOpen().then((open) => {
         if (!live) return;
@@ -209,35 +189,8 @@ function SessionScreen() {
       return () => {
         live = false;
       };
-    }, [repo, roomReady]),
+    }, [repo, roomRevision]),
   );
-
-  useEffect(() => {
-    if (!roomReady) return;
-    const room = currentRoom();
-    const account = currentAccount();
-    const config = readPublicConfig();
-    if (!room?.roomCode || !account || !config) return;
-    let stop = () => {};
-    let live = true;
-    const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
-    void subscribeLive(client, room.roomCode, realtimeTransport(config), (event) => {
-      if (!live) return;
-      if (boundRoom()?.adoptLive?.(event.updatedAt, event.document)) {
-        void boundRoom()?.sessions.getOpen().then((open) => {
-          if (live) setSession(open);
-        }).catch(() => undefined);
-      }
-      if (isShownDice(event.dice)) setShownDice(event.dice);
-    }).then((unsub) => {
-      if (!live) unsub();
-      else stop = unsub;
-    }).catch(() => undefined);
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [roomReady]);
 
   const playerLocked = currentRoom()?.role === "player";
 

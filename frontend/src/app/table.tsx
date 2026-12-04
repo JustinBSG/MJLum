@@ -1,6 +1,6 @@
 import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { ScrollView, StyleSheet, View, Modal } from "react-native";
 import {
@@ -15,7 +15,7 @@ import { Action, MenuRow, palette } from "@/components/table-ui";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 
-import { bindScorekeeper } from "@/entry/bind-room";
+import { subscribeBinding, bindingRevision } from "@/cloud-binding";
 import { ui } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { useSessionRepository } from "@/session/repository";
@@ -27,21 +27,11 @@ function HomeScreen() {
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [hasRules, setHasRules] = useState(false);
-  const [roomReady, setRoomReady] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void bindScorekeeper().finally(() => {
-      if (live) setRoomReady(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
+  const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
 
   useFocusEffect(
     useCallback(() => {
-      if (!roomReady) return;
+      void roomRevision;
       let live = true;
       Promise.all([sessions.getOpen(), rules.getActive()]).then(
         ([open, active]) => {
@@ -54,7 +44,7 @@ function HomeScreen() {
       return () => {
         live = false;
       };
-    }, [rules, sessions, roomReady]),
+    }, [rules, sessions, roomRevision]),
   );
 
   return (

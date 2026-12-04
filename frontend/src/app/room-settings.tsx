@@ -1,6 +1,8 @@
 import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
+import { roomMembers, subscribeMembers, adoptMembers } from '@/entry/room-data';
+import { bindScorekeeper } from '@/entry/bind-room';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { createRoomClient, type RoomClient } from '@/api';
@@ -17,7 +19,7 @@ type Member = { userId: string; name: string; role: 'gm' | 'player'; leftAt: str
 function GameRoomSettingsScreen() {
   const room = currentRoom();
   const locked = room ? gmControlsDisabled(room.role) : true;
-  const [members, setMembers] = useState<Member[]>([]);
+  const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingKick, setPendingKick] = useState<string | null>(null);
 
@@ -26,7 +28,7 @@ function GameRoomSettingsScreen() {
     const open = currentRoom();
     if (!client || !open) return;
     void client.listMembers(open.roomId).then((result) => {
-      if (result.status === 200) setMembers(readMembers(result.body));
+      if (result.status === 200) adoptMembers(result.body);
     });
   }, []);
 
@@ -59,6 +61,7 @@ function GameRoomSettingsScreen() {
       return;
     }
     setNotice(null);
+    await bindScorekeeper();
     load();
   }
 

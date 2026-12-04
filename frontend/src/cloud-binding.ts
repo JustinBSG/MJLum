@@ -2,6 +2,8 @@ import type { RuleRepository } from './rules/repository-types.ts';
 import type { SessionRepository } from './session/repository-types.ts';
 
 export type BoundRoom = {
+  roomId?: string;
+  role?: 'gm' | 'player';
   sessions: SessionRepository;
   rules: RuleRepository;
   recordDice?: (roll: unknown) => Promise<void>;

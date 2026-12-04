@@ -3,15 +3,16 @@ import { router, usePathname } from 'expo-router';
 import { View } from 'react-native';
 import { Action } from '../components/table-ui';
 import { ThemedText } from '../components/themed-text';
-import { bindScorekeeper } from './bind-room';
+import { bindScorekeeper, startRoomSync } from './bind-room';
 import { currentRoom, subscribeRoom } from './current-room';
 import { boundRoom, subscribeBinding, bindingRevision } from '../cloud-binding';
-import { currentAccount } from './account';
+import { currentAccount, subscribeAccount } from './account';
 import { enterRoom, roomToReopen } from './reopen';
 
 export function RoomGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const room = useSyncExternalStore(subscribeRoom, currentRoom, currentRoom);
+  const account = useSyncExternalStore(subscribeAccount, currentAccount, currentAccount);
   useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -26,11 +27,12 @@ export function RoomGate({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
-    void bindScorekeeper().catch((reason: unknown) => {
+    let stop = () => {};
+    void bindScorekeeper().then(() => { if (live) stop = startRoomSync(); }).catch((reason: unknown) => {
       if (live) setError(reason instanceof Error ? reason.message : '未能連接牌局室。');
     });
-    return () => { live = false; };
-  }, [room, required, attempt]);
+    return () => { live = false; stop(); };
+  }, [room, required, attempt, account?.accessToken]);
   if (!required) return children;
   if (!room || !boundRoom()) return <View style={{ padding: 24, gap: 16 }}>
     <ThemedText>{error || '正在開啟牌局室…'}</ThemedText>

@@ -1,8 +1,10 @@
 import { createRoomClient } from '../api.ts';
-import { bindCloudRoom } from '../cloud-binding.ts';
+import { bindCloudRoom, boundRoom, notifyBinding } from '../cloud-binding.ts';
 import { createCloudRepositories, type CloudDocument } from '../cloud-room.ts';
 import { currentAccount } from './account.ts';
-import { currentRoom, rememberRoom } from './current-room.ts';
+import { currentRoom, rememberRoom, forgetRoom } from './current-room.ts';
+import { adoptMembers, adoptDice } from './room-data.ts';
+import { createRealtimeTransport } from '../live.ts';
 import { readPublicConfig } from './public-config.ts';
 
 /** Load the open room's document into the scorekeeper. A missing room keeps the in-memory stand-in. */
@@ -13,20 +15,54 @@ export async function bindScorekeeper(): Promise<void> {
   if (!room || !account || !config) throw new Error('請先進入牌局室。');
   const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
   const result = await client.readRoom(room.roomId);
+  if (currentRoom()?.roomId !== room.roomId || currentAccount()?.accessToken !== account.accessToken) return;
+  if ([401, 403, 404].includes(result.status)) { forgetRoom(); throw new Error('你已不在此牌局室，請返回列表。'); }
   if (result.status !== 200 || !isRecord(result.body)) throw new Error('未能開啟牌局室，請返回列表或重試。');
-  const updatedAt = result.body.updatedAt;
-  const document = result.body.document;
+  adoptRoomSnapshot(result.body);
+  const members = await client.listMembers(room.roomId);
+  if (currentRoom()?.roomId === room.roomId && members.status === 200) adoptMembers(members.body);
+}
+
+export function adoptRoomSnapshot(body: Record<string, unknown>): void {
+  const room = currentRoom(); const account = currentAccount(); const config = readPublicConfig();
+  if (!room || !account || !config || (typeof body.roomId === 'string' && body.roomId !== room.roomId)) return;
+  const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
+  const updatedAt = body.updatedAt;
+  const document = body.document;
   if (typeof updatedAt !== 'string' || !isCloudDocument(document)) throw new Error('牌局室資料無法讀取。');
   if (currentRoom()?.roomId !== room.roomId || currentAccount()?.accessToken !== account.accessToken) return;
-  const role = result.body.role === 'gm' ? 'gm' : 'player';
-  rememberRoom({ ...room, role, roomCode: typeof result.body.roomCode === 'string' ? result.body.roomCode : null });
-  bindCloudRoom(createCloudRepositories({
+  const role = body.role === 'gm' || body.role === 'player' ? body.role : room.role;
+  rememberRoom({ ...room, role, roomCode: typeof body.roomCode === 'string' && body.roomCode !== '' ? body.roomCode : null });
+  const bound = boundRoom();
+  adoptDice(document.dice);
+  if (bound?.roomId === room.roomId && bound.role === role) {
+    if (bound.adoptLive?.(updatedAt, document)) notifyBinding();
+    return;
+  }
+  bindCloudRoom({ ...createCloudRepositories({
     client,
     roomId: room.roomId,
     roomCode: room.roomCode ?? '',
     role,
     initial: { updatedAt, document },
-  }));
+  }), roomId: room.roomId, role });
+}
+
+/** Reauthorize reads after notifications and periodically after missed events. */
+export function startRoomSync(): () => void {
+  const room = currentRoom(); const account = currentAccount(); const config = readPublicConfig();
+  if (!room || !account || !config) return () => {};
+  let active = true; let busy = false;
+  const refresh = () => {
+    if (!active || busy || currentRoom()?.roomId !== room.roomId) return;
+    busy = true;
+    void bindScorekeeper().catch(() => undefined).finally(() => { busy = false; });
+  };
+  const timer = setInterval(refresh, 2000);
+  let stop = () => {};
+  try { stop = createRealtimeTransport({ ...config, accessToken: account.accessToken }).subscribe(`room:${room.roomId}`, refresh); }
+  catch { /* The authorized periodic read also recovers missed/disconnected events. */ }
+  return () => { active = false; clearInterval(timer); stop(); };
 }
 
 function isCloudDocument(value: unknown): value is CloudDocument {
