@@ -1,5 +1,6 @@
 import { AppFrame } from "@/components/app-frame";
 import { EntryGate } from "@/entry/gate";
+import { RoomGate } from "@/entry/room-gate";
 import { StartupCover } from "@/components/loading-screen";
 import { View } from "react-native";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -17,7 +18,9 @@ export default function RootLayout() {
         <LocalStoreRoot>
           <AppFrame>
             <EntryGate>
+              <RoomGate>
               <Stack screenOptions={{ headerShown: false, title: ui.appName }} />
+              </RoomGate>
             </EntryGate>
           </AppFrame>
           <StartupCover />

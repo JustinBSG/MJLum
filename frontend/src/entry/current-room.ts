@@ -1,9 +1,16 @@
 import type { ListedRoom } from './rooms.ts';
+import { bindCloudRoom } from '../cloud-binding.ts';
 
 let open: ListedRoom | null = null;
+const listeners = new Set<() => void>();
+export function subscribeRoom(listener: () => void): () => void {
+  listeners.add(listener); return () => { listeners.delete(listener); };
+}
 
 export function rememberRoom(room: ListedRoom): void {
+  if (open?.roomId !== room.roomId) bindCloudRoom(null);
   open = room;
+  listeners.forEach((listener) => listener());
 }
 
 export function currentRoom(): ListedRoom | null {
@@ -12,6 +19,8 @@ export function currentRoom(): ListedRoom | null {
 
 export function forgetRoom(): void {
   open = null;
+  bindCloudRoom(null);
+  listeners.forEach((listener) => listener());
 }
 
 /** GM-only settings stay visible. A player cannot use them. */

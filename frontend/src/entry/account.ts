@@ -1,4 +1,5 @@
 import { accountNameError, defaultLogo } from './profile.ts';
+import { forgetRoom } from './current-room.ts';
 
 export type SignedInAccount = {
   userId: string;
@@ -59,6 +60,7 @@ export function saveAccountName(name: string): 'empty' | 'too-long' | null {
 }
 
 export function signOut(): void {
+  forgetRoom();
   current = null;
   bucket()?.removeItem(STORAGE_KEY);
   publish();
