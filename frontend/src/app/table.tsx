@@ -4,7 +4,6 @@ import { BrandMark } from "@/components/brand-mark";
 import { ScrollView, StyleSheet, View, Modal } from "react-native";
 import {
   CirclePlus,
-  History,
   Settings2,
   ArrowRight,
   ShieldCheck,
@@ -101,12 +100,6 @@ export default function HomeScreen() {
           description="番數、派彩方式及彩池"
           icon={Settings2}
           onPress={() => router.push("/rules/hong-kong" as Href)}
-        />
-        <MenuRow
-          title="牌局紀錄"
-          description="查看儲存在這部裝置嘅牌局"
-          icon={History}
-          onPress={() => router.push("/history" as Href)}
         />
         <View style={styles.footer}>
           <ShieldCheck aria-hidden size={18} color={palette.muted} />

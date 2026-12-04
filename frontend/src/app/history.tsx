@@ -9,7 +9,9 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { APP_LOCALE } from "@/locale";
+import { currentRoom } from "@/entry/current-room";
 import { useSessionRepository } from "@/session/repository";
+import { roomHistory } from "@/session/room-history";
 import {
   formatBalance,
   resumeSession,
@@ -40,10 +42,8 @@ export default function HistoryScreen() {
 
   useFocusEffect(load);
 
-  const rows = [
-    ...(open ? [open] : []),
-    ...archived.filter((session) => session.id !== open?.id),
-  ];
+  const rows = roomHistory(open, archived);
+  const player = currentRoom()?.role === "player";
   const selected = rows.find((session) => session.id === selectedId) ?? null;
 
   async function resume(session: Session) {
@@ -74,7 +74,7 @@ export default function HistoryScreen() {
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "牌局紀錄" }} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Action label="返回首頁" onPress={() => router.replace("/")} />
+        <Action label="返回牌局" onPress={() => router.replace("/session" as Href)} />
         <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
           牌局紀錄
         </ThemedText>
@@ -116,18 +116,14 @@ export default function HistoryScreen() {
               <Action
                 label="繼續牌局"
                 primary
+                disabled={player}
                 onPress={() => resume(selected)}
               />
             )}
-            <Action label="刪除" onPress={() => remove(selected)} />
+            <Action label="刪除" disabled={player} onPress={() => remove(selected)} />
           </ThemedView>
         ) : null}
-        <Action
-          label="返回"
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/")
-          }
-        />
+        <Action label="返回牌局" onPress={() => router.replace("/session" as Href)} />
       </ScrollView>
     </ThemedView>
   );
