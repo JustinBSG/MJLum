@@ -16,8 +16,8 @@ export type RoomStore = {
   create(now: Date, name?: string): Promise<RoomRow>;
   getById(id: string): Promise<RoomRow | null>;
   list(): Promise<RoomRow[]>;
-  issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
-  closeCode(roomId: string, now: Date): Promise<RoomRow>;
+  issueCode(roomId: string, code: string, now: Date, actorId?: string): Promise<RoomRow>;
+  closeCode(roomId: string, now: Date, actorId?: string): Promise<RoomRow>;
   lookupCode(code: string): Promise<CodeLookup>;
   setShareToken(roomId: string, token: string): Promise<RoomRow>;
   clearShareToken(roomId: string): Promise<RoomRow>;
@@ -41,7 +41,7 @@ export type RoomStore = {
     actorId?: string,
   ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
   recordRefused(roomId: string, entry: RefusedSave): Promise<void>;
-  deleteRoom(roomId: string): Promise<void>;
+  deleteRoom(roomId: string, actorId?: string): Promise<void>;
   listExpired(now: Date): Promise<RoomRow[]>;
 };
 
@@ -378,17 +378,17 @@ export function createPostgrestRoomStore(options: {
       );
       return rows.map(fromDb);
     },
-    async issueCode(roomId, code, now) {
+    async issueCode(roomId, code, now, actorId) {
       const rows = await request(fetchImpl, `${base}/rest/v1/rpc/change_room_invitation`, {
         method: 'POST', headers: { ...headers, prefer: 'return=representation' },
-        body: JSON.stringify({ p_room: roomId, p_code: code, p_token: shareToken(), p_now: now.toISOString() }),
+        body: JSON.stringify({ p_room: roomId, p_code: code, p_token: shareToken(), p_actor: actorId, p_now: now.toISOString() }),
       });
       return one(rows, 'issue');
     },
-    async closeCode(roomId, now) {
+    async closeCode(roomId, now, actorId) {
       const rows = await request(fetchImpl, `${base}/rest/v1/rpc/change_room_invitation`, {
         method: 'POST', headers: { ...headers, prefer: 'return=representation' },
-        body: JSON.stringify({ p_room: roomId, p_code: null, p_token: null, p_now: now.toISOString() }),
+        body: JSON.stringify({ p_room: roomId, p_code: null, p_token: null, p_actor: actorId, p_now: now.toISOString() }),
       });
       return one(rows, 'close');
     },
@@ -558,7 +558,11 @@ export function createPostgrestRoomStore(options: {
         }),
       });
     },
-    async deleteRoom(roomId) {
+    async deleteRoom(roomId, actorId) {
+      if (actorId) {
+        await send(fetchImpl, `${base}/rest/v1/rpc/delete_room_authorized`, { method: 'POST', headers, body: JSON.stringify({ p_room: roomId, p_actor: actorId }) });
+        return;
+      }
       const response = await fetchImpl(`${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`, {
         method: 'DELETE',
         headers,

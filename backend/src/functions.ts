@@ -131,7 +131,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
     if (name === null) return invalid('The room name is required and is under 20 characters.');
     const room = await server.store.create(server.now(), name);
     await server.store.addGm(room.id, account(ctx.gm, body));
-    const issued = await issueFresh(room.id);
+    const issued = await issueFresh(room.id, ctx.gm!.userId);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
     const shared = issued;
     return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: null });
@@ -144,7 +144,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
-  const issued = await issueFresh(found.room.id);
+  const issued = await issueFresh(found.room.id, ctx.gm!.userId);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
   const shared = issued;
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: roomCode });
@@ -158,7 +158,7 @@ async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
-  const room = await server.store.closeCode(found.room.id, server.now());
+  const room = await server.store.closeCode(found.room.id, server.now(), ctx.gm!.userId);
   return ok({ roomId: room.id, closed: true, updatedAt: room.updatedAt });
 }
 
@@ -218,7 +218,7 @@ async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResul
   if (denied) return denied;
   const current = (await server.store.getById(found.room.id)) ?? found.room;
   const mail = await tell(current, 'manual');
-  await server.store.deleteRoom(found.room.id);
+  await server.store.deleteRoom(found.room.id, ctx.gm!.userId);
   return ok({ roomId: found.room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
@@ -228,7 +228,7 @@ async function deleteById(roomId: string, ctx: CallContext): Promise<HandlerResu
   const denied = await requireMember(room.id, ctx);
   if (denied) return denied;
   const mail = await tell(room, 'manual');
-  await server.store.deleteRoom(room.id);
+  await server.store.deleteRoom(room.id, ctx.gm!.userId);
   return ok({ roomId: room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
@@ -322,7 +322,7 @@ async function issueForRoom(roomId: string, ctx: CallContext): Promise<HandlerRe
   if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
   const denied = await requireMember(room.id, ctx);
   if (denied) return denied;
-  const issued = await issueFresh(room.id);
+  const issued = await issueFresh(room.id, ctx.gm!.userId);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
   const shared = issued;
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: room.code });
@@ -363,12 +363,12 @@ function account(gm: GmIdentity, body: unknown): { userId: string; email: string
   return { userId: gm.userId, email: gm.email, name };
 }
 
-async function issueFresh(roomId: string): Promise<RoomRow | null> {
+async function issueFresh(roomId: string, actorId: string): Promise<RoomRow | null> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const code = generateRoomCode(server.random);
     const existing = await server.store.lookupCode(code);
     if (existing.state !== 'unknown') continue;
-    return server.store.issueCode(roomId, code, server.now());
+    return server.store.issueCode(roomId, code, server.now(), actorId);
   }
   return null;
 }

@@ -25,8 +25,8 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
     assert.equal(saved.rows.length, 1);
     assert.equal((await db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, version, document])).rows.length, 0);
     await assert.rejects(db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, player, version, document]), /current GM/);
-    await db.query('select public.change_room_invitation($1,$2,$3,now())', [room, '222222', 'token']);
-    await db.query('select public.change_room_invitation($1,$2,$3,now())', [room, null, null]);
+    await db.query('select public.change_room_invitation($1,$2,$3,now(),$4)', [room, '222222', 'token', owner]);
+    await db.query('select public.change_room_invitation($1,$2,$3,now(),$4)', [room, null, null, owner]);
     const closed = (await db.query<{ code: string | null; share_token: string | null }>('select code,share_token from public.rooms')).rows[0]!;
     assert.equal(closed.code, null); assert.equal(closed.share_token, null);
     await db.query('select public.join_room_member($1,$2,$3,$4,$5)', [room, player, 'player@example.invalid', 'Player', '2026-01-01']);
