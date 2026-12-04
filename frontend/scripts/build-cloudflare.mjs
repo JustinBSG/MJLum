@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 import { cloudflarePublicEnv } from '../src/hosting.ts';
 
@@ -8,8 +9,10 @@ const selected = cloudflarePublicEnv(process.env, { branch, productionBranch });
 const mode = branch === productionBranch ? 'production' : 'staging';
 console.log(`[build-cloudflare] branch ${JSON.stringify(branch)} -> ${mode}`);
 
-const result = spawnSync('npx', ['expo', 'export', '--platform', 'web'], {
+const require = createRequire(import.meta.url);
+const result = spawnSync(process.execPath, [require.resolve('expo/bin/cli'), 'export', '--platform', 'web'], {
   stdio: 'inherit',
   env: { ...process.env, ...selected },
 });
+if (result.error) console.error(`[build-cloudflare] ${result.error.message}`);
 process.exit(result.status ?? 1);
