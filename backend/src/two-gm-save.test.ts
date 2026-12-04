@@ -5,11 +5,21 @@ import { describe, it } from 'node:test';
 import { endpoints } from './contract.ts';
 import { configureServer, handle, resetServer } from './functions.ts';
 import { emptyDocument } from './room.ts';
+import { MemoryRoomStore } from './store.ts';
 
 const gm = { userId: 'user-1', email: 'gm@example.com' };
 const other = { userId: 'user-2', email: 'other@example.com' };
 
 describe('two GM saves', () => {
+  it('accepts only one save for the same version even with a frozen clock', async () => {
+    const store = new MemoryRoomStore(() => 'frozen');
+    const now = new Date('2026-12-04T00:00:00.000Z');
+    const room = await store.create(now);
+    const first = await store.saveDocument(room.id, room.updatedAt, emptyDocument(), now);
+    assert.notEqual(first.room.updatedAt, room.updatedAt);
+    const second = await store.saveDocument(room.id, room.updatedAt, emptyDocument(), now);
+    assert.equal(second.status, 'conflict');
+  });
   it('keeps the current game and does not store the refused document', async () => {
     resetServer();
     let tick = 0;

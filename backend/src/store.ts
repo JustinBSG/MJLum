@@ -271,7 +271,7 @@ export class MemoryRoomStore implements RoomStore {
       rules: { saved: [...document.rules.saved], active: document.rules.active },
       dice: document.dice,
     };
-    row.updatedAt = now.toISOString();
+    row.updatedAt = new Date(Math.max(now.getTime(), Date.parse(expectedUpdatedAt) + 1)).toISOString();
     return { status: 'saved' as const, room: clone(row) };
   }
 
