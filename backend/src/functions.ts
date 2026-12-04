@@ -71,7 +71,7 @@ async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   const found = await server.store.lookupCode(roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
-  if (!ctx.gm) return ok(roomBody(found.room, roomCode));
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
   const person = account(ctx.gm, body);
   if (isRecord(body) && body.role === 'player') {
     const role = await server.store.joinPlayer(found.room.id, person, server.now());

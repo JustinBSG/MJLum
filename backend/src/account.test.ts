@@ -61,7 +61,10 @@ describe('account settings', () => {
     assert.deepEqual(record(gone.body).rooms, []);
     const promoted = await handle(endpoints.listRooms, {}, { gm: early });
     assert.equal((record(promoted.body).rooms as { role: string }[])[0]?.role, 'gm');
-    const stillOpen = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    const unsigned = await handle(endpoints.checkRoomCode, { roomCode: '222222' });
+    assert.equal(unsigned.status, 401);
+    assert.equal(record(record(unsigned.body).error).code, 'login_required');
+    const stillOpen = await handle(endpoints.checkRoomCode, { roomCode: '222222' }, { gm: early });
     assert.equal(stillOpen.status, 200);
   });
 

@@ -204,7 +204,10 @@ export default function SessionScreen() {
     }, [repo, roomReady]),
   );
 
+  const playerLocked = currentRoom()?.role === "player";
+
   async function persist(next: Session) {
+    if (playerLocked) return;
     setSession(next);
     await repo.saveOpen(next);
   }
@@ -832,16 +835,17 @@ export default function SessionScreen() {
                       label="食糊記分"
                       primary
                       icon={Plus}
+                      disabled={playerLocked}
                       onPress={openWin}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Action label="流局" onPress={() => setPanel("draw")} />
+                    <Action label="流局" disabled={playerLocked} onPress={() => setPanel("draw")} />
                   </View>
                   <Action
                     label="還原"
                     icon={Undo2}
-                    disabled={!session.ledger.length}
+                    disabled={playerLocked || !session.ledger.length}
                     onPress={() => setPanel("undo")}
                   />
                 </View>
@@ -1189,7 +1193,7 @@ export default function SessionScreen() {
                   onPress={() => setPanel(null)}
                   selected={false}
                 />
-                <Choice label="確定" onPress={confirmSplit} selected={false} />
+                <Choice label="確定" onPress={confirmSplit} selected={false} disabled={playerLocked} />
               </ThemedView>
             </ThemedView>
           ) : null}
@@ -1238,6 +1242,7 @@ export default function SessionScreen() {
               <Choice
                 label="改下一手玩法"
                 selected={false}
+                disabled={playerLocked}
                 onPress={() => router.push("/rules")}
               />
             </View>
@@ -1286,7 +1291,7 @@ export default function SessionScreen() {
                   onPress={() => setPanel(null)}
                   selected={false}
                 />
-                <Choice label="確定" onPress={confirmAdjust} selected={false} />
+                <Choice label="確定" onPress={confirmAdjust} selected={false} disabled={playerLocked} />
               </ThemedView>
             </ThemedView>
           ) : null}
@@ -1294,6 +1299,7 @@ export default function SessionScreen() {
           {panel === "settle" ? (
             <SettlementSummary
               session={session}
+              poolLocked={playerLocked}
               onPool={() => {
                 setSplitIds([]);
                 setPanel("split");
@@ -1303,7 +1309,7 @@ export default function SessionScreen() {
           {panel === "stats" ? <StatisticsSummary session={session} /> : null}
 
           {panel === "dice" ? (
-            <DiceRoller onClose={() => setPanel(null)} />
+            <DiceRoller readOnly={playerLocked} onClose={() => setPanel(null)} />
           ) : null}
 
           {panel === "swap" ? (
@@ -1402,7 +1408,7 @@ export default function SessionScreen() {
                     label="加入玩家"
                     onPress={addNamedReserve}
                     selected={false}
-                    disabled={reserveName.trim() === ""}
+                    disabled={playerLocked || reserveName.trim() === ""}
                   />
                 </View>
               </View>
@@ -1426,7 +1432,7 @@ export default function SessionScreen() {
                   label="確認換人"
                   primary
                   onPress={confirmSwap}
-                  disabled={incomingId === null || seatIndex === null}
+                  disabled={playerLocked || incomingId === null || seatIndex === null}
                 />
               </View>
             </View>
@@ -1462,7 +1468,7 @@ export default function SessionScreen() {
               <ThemedView style={styles.row}>
                 <Choice
                   label="改名"
-                  disabled={rosterPlayerId === null || rosterName.trim() === ""}
+                  disabled={playerLocked || rosterPlayerId === null || rosterName.trim() === ""}
                   onPress={() => {
                     if (!rosterPlayerId) return;
                     const next = renamePlayer(
@@ -1477,6 +1483,7 @@ export default function SessionScreen() {
                 <Choice
                   label="移除"
                   disabled={
+                    playerLocked ||
                     rosterPlayerId === null ||
                     !canRemovePlayer(session, rosterPlayerId)
                   }
@@ -1536,7 +1543,7 @@ export default function SessionScreen() {
                 />
                 <Choice
                   label="換位"
-                  disabled={swapA === null || swapB === null}
+                  disabled={playerLocked || swapA === null || swapB === null}
                   onPress={() => {
                     if (swapA === null || swapB === null) return;
                     const next = swapSeats(session, swapA, swapB);
@@ -1586,7 +1593,7 @@ export default function SessionScreen() {
                   onPress={() => setPanel(null)}
                   selected={false}
                 />
-                <Choice label="確定" onPress={confirmDealer} selected={false} />
+                <Choice label="確定" onPress={confirmDealer} selected={false} disabled={playerLocked} />
               </ThemedView>
             </ThemedView>
           ) : null}
@@ -1596,6 +1603,7 @@ export default function SessionScreen() {
               label="繼續牌局"
               onPress={() => persist(resumeSession(session))}
               selected={false}
+              disabled={playerLocked}
             />
           ) : null}
 
@@ -1623,6 +1631,7 @@ export default function SessionScreen() {
                 label="儲存名稱"
                 onPress={() => persist(setSessionTitle(session, sessionTitle))}
                 selected={false}
+                disabled={playerLocked}
               />
               <Choice
                 label="暫停"
@@ -1630,10 +1639,13 @@ export default function SessionScreen() {
                   persist(pauseSession(session)).then(() => setPanel(null))
                 }
                 selected={false}
+                disabled={playerLocked}
               />
               <Choice
                 label="完成"
+                disabled={playerLocked}
                 onPress={async () => {
+                  if (playerLocked) return;
                   const next = completeSession(session);
                   if (next === session) {
                     setLifeError("彩池尚未分配");
@@ -1648,7 +1660,9 @@ export default function SessionScreen() {
               />
               <Choice
                 label="作廢"
+                disabled={playerLocked}
                 onPress={async () => {
+                  if (playerLocked) return;
                   await repo.saveOpen(voidSession(session));
                   await repo.archiveOpen();
                   setSession(null);
@@ -1709,7 +1723,7 @@ export default function SessionScreen() {
                   onPress={() => setPanel(null)}
                   selected={false}
                 />
-                <Choice label="確定" onPress={confirmRevise} selected={false} />
+                <Choice label="確定" onPress={confirmRevise} selected={false} disabled={playerLocked} />
               </ThemedView>
             </ThemedView>
           ) : null}
@@ -1735,6 +1749,7 @@ export default function SessionScreen() {
                   />
                   <Choice
                     label="轉入新局"
+                    disabled={playerLocked}
                     onPress={() => confirmFresh(true)}
                     selected={false}
                   />
@@ -1768,6 +1783,7 @@ export default function SessionScreen() {
                   label="確定"
                   onPress={() => confirmFresh(false)}
                   selected={false}
+                  disabled={playerLocked}
                 />
               </ThemedView>
             </ThemedView>
@@ -1829,7 +1845,7 @@ export default function SessionScreen() {
             </ThemedText>
             <View style={styles.row}>
               <Action label="取消" onPress={() => setPanel(null)} />
-              <Action label="確認流局" primary onPress={confirmDraw} />
+              <Action label="確認流局" primary disabled={playerLocked} onPress={confirmDraw} />
             </View>
           </View>
         </View>
@@ -1848,6 +1864,7 @@ export default function SessionScreen() {
               <Action label="取消" onPress={() => setPanel(null)} />
               <Action
                 label="確定還原"
+                disabled={playerLocked}
                 primary
                 onPress={confirmUndo}
                 disabled={!session?.ledger.length}
@@ -1879,40 +1896,47 @@ export default function SessionScreen() {
                     label="調分"
                     onPress={() => setPanel("adjust")}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   <Choice
                     label="換人"
                     onPress={() => setPanel("swap")}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   <Choice
                     label="玩家"
                     onPress={() => setPanel("roster")}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   {session.rules.trackDealer ? (
                     <Choice
                       label="莊家設定"
                       onPress={openDealer}
                       selected={false}
+                      disabled={playerLocked}
                     />
                   ) : null}
                   <Choice
                     label="還原分數"
                     onPress={() => setPanel("undo")}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   {session.redo.length > 0 ? (
                     <Choice
                       label="重做"
                       onPress={confirmRedo}
                       selected={false}
+                      disabled={playerLocked}
                     />
                   ) : null}
                   <Choice
                     label="修改記錄"
                     onPress={() => setPanel("revise")}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   <Choice
                     label="牌局"
@@ -1922,6 +1946,7 @@ export default function SessionScreen() {
                       setPanel("life");
                     }}
                     selected={false}
+                    disabled={playerLocked}
                   />
                   <Choice
                     label="牌局紀錄"
@@ -1932,7 +1957,7 @@ export default function SessionScreen() {
                     selected={false}
                   />
                   <Choice label="擲骰" onPress={openDice} selected={false} />
-                  <Choice label="新牌局" onPress={openFresh} selected={false} />
+                  <Choice label="新牌局" onPress={openFresh} selected={false} disabled={playerLocked} />
                 </ThemedView>
                 <Action label="關閉" onPress={() => setMore(false)} />
               </View>
@@ -1959,7 +1984,7 @@ export default function SessionScreen() {
           <Action
             label="確認記分"
             primary
-            disabled={!winPreview || (multi && winnerIds.length < 2)}
+            disabled={playerLocked || !winPreview || (multi && winnerIds.length < 2)}
             onPress={confirmWin}
           />
         </View>
