@@ -24,4 +24,4 @@ From `backend/`:
 npm test
 ```
 
-Until a room is bound, the open game is an in-memory stand-in and a refresh clears it. The 3 December entry flow is in the [release record](releases/v2.0.0.md). The entry screens on `v2/ui` are the earlier flow until they are changed.
+Until a room is bound, the open game is an in-memory stand-in and a refresh clears it. The 3 December entry flow is in the [release record](releases/v2.0.0.md). The entry screens on `v2/ui` stay the earlier flow. The 3 December flow is developed on the branches in the release record.

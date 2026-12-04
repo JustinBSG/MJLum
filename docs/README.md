@@ -24,7 +24,7 @@ Write documentation headings, explanations, and instructions in English. Keep th
 
 ## Scope and evidence
 
-Version 2 · Release 1 keeps Hong Kong Mahjong scoring inside a cloud game room. The website is the static export in [frontend/DEPLOY.md](../frontend/DEPLOY.md). The room row is in [backend/supabase/README.md](../backend/supabase/README.md). The nine `v2/features/` branches are filled in. Entry screens stay on `v2/ui`. Taiwanese Mahjong, Japanese Mahjong, Pong/Kong (horse-racing) variants, and Hong Kong-style Taiwanese Mahjong stay deferred. A television browser opening a player link is not part of this release.
+Version 2 · Release 1 keeps Hong Kong Mahjong scoring inside a cloud game room. The website is the static export in [frontend/DEPLOY.md](../frontend/DEPLOY.md). The room row is in [backend/supabase/README.md](../backend/supabase/README.md). The nine `v2/features/` branches from 2 December are filled in. The 3 December decisions are on the branches in the release record. `v2/ui` keeps the earlier entry flow. Taiwanese Mahjong, Japanese Mahjong, Pong/Kong (horse-racing) variants, and Hong Kong-style Taiwanese Mahjong stay deferred. A television browser opening a player link is not part of this release.
 
 The guide distinguishes **MJLum product decisions**, **reference-demonstrated behavior**, and **unspecified behavior**. A release designation does not turn a proposed formula into reference evidence. Unsupported scoring combinations remain blocked.
 

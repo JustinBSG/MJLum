@@ -84,4 +84,4 @@ The open game on this branch is an in-memory stand-in until the cloud room save 
 | [Web client](frontend/README.md) | Client, checks, and brand-asset generation |
 | [Design system](design-system/mjlum/MASTER.md) | Colors, typography, accessibility, and interaction guidelines |
 
-Version 2 · Release 1 is the web game room in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The client is in [frontend/](frontend/) and the server is in [backend/](backend/). The nine feature branches are filled in. Entry screens stay on `v2/ui`. Other regional Mahjong variants stay deferred.
+Version 2 · Release 1 is the web game room in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The client is in [frontend/](frontend/) and the server is in [backend/](backend/). The nine feature branches from 2 December are filled in. The 3 December decisions are on the branches in the release record. `v2/ui` keeps the earlier entry flow. Other regional Mahjong variants stay deferred.

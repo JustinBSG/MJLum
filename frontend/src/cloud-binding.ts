@@ -8,7 +8,7 @@ export type BoundRoom = {
 
 let bound: BoundRoom | null = null;
 
-/** Entry screens on `v2/ui` call this after a GM or player is in a room. Unbound screens keep the in-memory stand-in. */
+/** `v2/features/scorekeeper` calls this after a GM or player is in a room. Unbound screens keep the in-memory stand-in. */
 export function bindCloudRoom(room: BoundRoom | null): void {
   bound = room;
 }
