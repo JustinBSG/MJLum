@@ -34,6 +34,7 @@ export function serveEndpoint(name: string): void {
   });
 
   Deno.serve(async (request) => {
+    try {
     if (!url || !serviceRoleKey) {
       return json(request, 503, {
         error: {
@@ -59,6 +60,9 @@ export function serveEndpoint(name: string): void {
       await publishLive(url, serviceRoleKey, { ...(isRecord(body) ? body : {}), ...(isRecord(result.body) ? result.body : {}) });
     }
     return json(request, result.status, result.body);
+    } catch {
+      return json(request, 503, { error: { code: 'service_unavailable', message: 'The service is temporarily unavailable.' } });
+    }
   });
 }
 
@@ -69,7 +73,9 @@ async function openGmail() {
   let buffer = '';
   return {
     async write(data: string) {
-      await conn.write(encoder.encode(data));
+      const bytes = encoder.encode(data);
+      let offset = 0;
+      while (offset < bytes.length) offset += await conn.write(bytes.subarray(offset));
     },
     async read() {
       while (!buffer.includes('\n')) {

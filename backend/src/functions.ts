@@ -7,7 +7,7 @@ import { fail, invalid, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
 import { MemoryLive, type LiveHub } from './live.ts';
 import { createMailer, type Mailer, type RoomDeletedNotice } from './mail.ts';
-import { MemoryRoomStore, type RoomStore } from './store.ts';
+import { MemoryRoomStore, RoomStoreError, type RoomStore } from './store.ts';
 
 export type CallContext = { gm?: GmIdentity | null; cronAuthorized?: boolean };
 
@@ -59,7 +59,11 @@ const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promis
 export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
   const handler = handlers[endpoint as EndpointName];
   if (handler === undefined) return invalid('Unknown endpoint.');
-  return handler(body, ctx);
+  try { return await handler(body, ctx); }
+  catch (error) {
+    if (error instanceof RoomStoreError) return fail(error.status, error.code, 'The room operation was refused.');
+    return fail(503, 'service_unavailable', 'The operation did not complete. Reload the accepted room before trying again.');
+  }
 }
 
 export function endpointNames(): EndpointName[] {

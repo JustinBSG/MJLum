@@ -6,6 +6,12 @@ export type CodeLookup =
   | { state: 'disabled'; roomId: string }
   | { state: 'unknown' };
 
+export class RoomStoreError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) { super(code); this.status = status; this.code = code; }
+}
+
 export type RoomStore = {
   create(now: Date, name?: string): Promise<RoomRow>;
   getById(id: string): Promise<RoomRow | null>;
@@ -603,7 +609,14 @@ async function send(
   init: { method: string; headers: Record<string, string>; body?: string },
 ): Promise<unknown> {
   const response = await fetchImpl(url, init);
-  if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    const code = isRecord(detail) ? detail.code : null;
+    if (code === '42501') throw new RoomStoreError(403, 'not_a_gm');
+    if (code === '23505') throw new RoomStoreError(409, 'conflict');
+    if (code === 'P0001' || code === '23514') throw new RoomStoreError(422, 'validation_error');
+    throw new RoomStoreError(503, 'database_unavailable');
+  }
   // PostgREST commands default to return=minimal, including successful 201s.
   if (response.status === 204 || (init.method !== 'GET' && !init.headers.prefer?.includes('return=representation'))) return null;
   return response.json();
