@@ -341,7 +341,7 @@ export function createPostgrestRoomStore(options: {
     async getById(id) {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(id)}&select=id,name,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(id)}&select=id,share_token,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       return rows[0] ? fromDb(rows[0]) : null;
@@ -349,7 +349,7 @@ export function createPostgrestRoomStore(options: {
     async list() {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?select=id,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?select=id,share_token,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       return rows.map(fromDb);
@@ -404,7 +404,7 @@ export function createPostgrestRoomStore(options: {
     async lookupCode(code) {
       const active = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?code=eq.${encodeURIComponent(code)}&select=id,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?code=eq.${encodeURIComponent(code)}&select=id,share_token,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       const row = active[0];
@@ -448,7 +448,7 @@ export function createPostgrestRoomStore(options: {
     async lookupShare(token) {
       const active = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?share_token=eq.${encodeURIComponent(token)}&select=id,code,created_at,updated_at,expires_at,document,name`,
+        `${base}/rest/v1/rooms?share_token=eq.${encodeURIComponent(token)}&select=id,share_token,code,created_at,updated_at,expires_at,document,name`,
         { method: 'GET', headers },
       );
       const row = active[0];
@@ -680,7 +680,7 @@ export function createPostgrestRoomStore(options: {
     async listExpired(now) {
       const rows = await request(
         fetchImpl,
-        `${base}/rest/v1/rooms?expires_at=lte.${encodeURIComponent(now.toISOString())}&select=id,name,code,created_at,updated_at,expires_at,document`,
+        `${base}/rest/v1/rooms?expires_at=lte.${encodeURIComponent(now.toISOString())}&select=id,share_token,name,code,created_at,updated_at,expires_at,document`,
         { method: 'GET', headers },
       );
       const rooms = rows.map(fromDb);
@@ -707,6 +707,7 @@ export function roomStoreFromEnv(env: Record<string, string | undefined>, fetchI
 type DbRoom = {
   id: string;
   name?: string;
+  share_token?: string | null;
   code: string | null;
   created_at: string;
   updated_at: string;
@@ -753,6 +754,7 @@ function readDb(value: unknown): DbRoom {
   return {
     id: value.id,
     name: typeof value.name === 'string' ? value.name : '',
+    share_token: typeof value.share_token === 'string' ? value.share_token : null,
     code: value.code,
     created_at: value.created_at,
     updated_at: value.updated_at,
@@ -766,7 +768,7 @@ function fromDb(row: DbRoom): RoomRow {
     id: row.id,
     name: row.name ?? '',
     code: row.code,
-    shareToken: null,
+    shareToken: row.share_token ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,

@@ -1,13 +1,16 @@
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-/** A long token derived from the room. It is not the 6-character room code. */
-export function shareToken(seed: string): string {
-  let hash = 2166136261;
-  for (const character of seed) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+/** Generate 32 independent, unbiased characters using the server CSPRNG. */
+export function shareToken(): string {
   let token = '';
-  for (let index = 0; index < 32; index += 1) {
-    hash = Math.imul(hash ^ index, 16777619);
-    token += ALPHABET[Math.abs(hash) % ALPHABET.length];
+  const limit = 256 - (256 % ALPHABET.length);
+  while (token.length < 32) {
+    const bytes = crypto.getRandomValues(new Uint8Array(64));
+    for (const byte of bytes) {
+      if (byte >= limit) continue;
+      token += ALPHABET[byte % ALPHABET.length];
+      if (token.length === 32) break;
+    }
   }
   return token;
 }

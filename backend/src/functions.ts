@@ -127,7 +127,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
     await server.store.addGm(room.id, account(ctx.gm, body));
     const issued = await issueFresh(room.id);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-    const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:${issued.updatedAt}`));
+    const shared = await server.store.setShareToken(issued.id, shareToken());
     return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: null });
   }
   if (typeof body.roomId === 'string') return issueForRoom(body.roomId, ctx);
@@ -140,7 +140,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (denied) return denied;
   const issued = await issueFresh(found.room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-  const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:replace:${issued.updatedAt}`));
+  const shared = await server.store.setShareToken(issued.id, shareToken());
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: roomCode });
 }
 
@@ -317,7 +317,7 @@ async function issueForRoom(roomId: string, ctx: CallContext): Promise<HandlerRe
   if (denied) return denied;
   const issued = await issueFresh(room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-  const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:replace:${issued.updatedAt}`));
+  const shared = await server.store.setShareToken(issued.id, shareToken());
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: room.code });
 }
 

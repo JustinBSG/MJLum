@@ -10,8 +10,9 @@ const player = { userId: 'user-2', email: 'player@example.com' };
 
 describe('share link', () => {
   it('issues a long token that is not the room code', () => {
-    const token = shareToken('room-1');
+    const token = shareToken();
     assert.equal(token.length, 32);
+    assert.notEqual(token, shareToken());
     assert.equal(isShareToken(token), true);
     assert.equal(isRoomCode(token), false);
     assert.equal(shareLink('https://mjlum.example/', token), `https://mjlum.example/join/${token}`);
