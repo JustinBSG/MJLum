@@ -31,3 +31,7 @@ The guide distinguishes **MJLum product decisions**, **reference-demonstrated be
 ## Keeping the release record
 
 Cut `v2.0.0` only after the release is accepted. Documentation updates on `v2/uat` do not create that tag and do not change the app version by themselves. The accepted app version is `2.0.0`, recorded in [releases/v2.0.0.md](releases/v2.0.0.md).
+
+## Current remediation
+
+[Per-issue fixes and local verification](v2-uat-fix-log.txt) supersede historical implementation-status notes. [Deployment and acceptance TODO](TODO.txt) records the owner’s decision to provision staging later. The original [audit and proposed remedies](v2-uat-outstanding-requirements-and-solutions.txt) remains historical evidence.

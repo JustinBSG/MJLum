@@ -1,32 +1,35 @@
-# Supabase project
+# Supabase setup
 
-This is the MJLum room database. It is not the Travel Bill Splitting database. This tree has no phone SQLite store.
+The owner will provision the separate MJLum project later. No hosted migration,
+deployment or live delivery is claimed by the local fixes. Follow [TODO](../../docs/TODO.txt).
 
-`config.toml` is the local project file from `supabase init`. `project_id` is `mjlum`. There is no project ref in this repo. Justin creates the hosted project and records its URL and keys.
-
-## Apply the room row
-
-From `backend/`, after the hosted project exists:
+After creating the staging project, from backend:
 
 ```bash
 npx supabase link --project-ref <ref>
 npx supabase db push
+npx supabase functions deploy
 ```
 
-The migration `migrations/20261202091632_room_row.sql` creates `public.rooms`. One `jsonb` document holds the open game, past games, that room's rules, and the latest dice roll. `expires_at` is one year after the room is created. `room_codes` keeps every issued code. Replacing or closing a code sets `disabled_at` and leaves the room. A disabled code does not open the room.
+Apply every migration, including GM membership synchronization/backfill, room
+version trigger, private Realtime authorization, atomic membership/save/invitation
+RPCs, current-account name propagation, notification outbox and service-role grants.
+Only trusted server RPCs may change protected data. The schema intentionally gives
+anon/authenticated no direct room-table privileges. Realtime SELECT uses active
+membership; clients receive no game document through notification payloads.
 
-`anon` and `authenticated` have no privileges on the table, and row level security is forced on with no policies. Edge Functions use the service role. The browser does not receive that key.
+Configure SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
+ALLOWED_ORIGINS, CRON_SECRET, GM_MAIL_FROM and GM_MAIL_APP_PASSWORD in the appropriate
+server settings. Configure Google OAuth and SMTP in Auth, the actual site/callback
+allowlist, and the accepted 6-digit/600-second/60-second/30-per-hour email rules.
+Never place the service-role or SMTP secrets in EXPO_PUBLIC variables or Git.
 
-## Server environment
+Schedule expire-rooms with the correct gateway authorization and x-cron-secret.
+It deletes calendar-year-expired rooms and flushes pending notification jobs.
+room_notice_outbox retains notices after room deletion and records successful
+delivery. SMTP is at-least-once; a crash between SMTP acceptance and sent_at update
+can result in another delivery. Test the real provider and job retry behavior.
 
-Copy `.env.example` to a file that is not committed and fill it in when the project exists:
-
-| Name | Where it goes |
-|---|---|
-| `SUPABASE_URL` | Server, and the public site build (`EXPO_PUBLIC_SUPABASE_URL`) |
-| `SUPABASE_ANON_KEY` | Public site build only |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only |
-
-The public site build is in [frontend/DEPLOY.md](../../frontend/DEPLOY.md). Do not put the service-role key in an `EXPO_PUBLIC_` variable.
-
-The six functions are implemented. A GM must be logged in to write. `expire-rooms` also needs `CRON_SECRET` in the `x-cron-secret` header. Deploy them with `npx supabase functions deploy` after the project exists. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, and, when the site origin is known, `ALLOWED_ORIGINS`. Set `GM_MAIL_FROM` and `GM_MAIL_APP_PASSWORD` at deploy so delete mail can leave Google. Set `CRON_SECRET` and call `expire-rooms` on a schedule. The mail address is not in this repo.
+Auth profiles use mjlum_name/mjlum_logo user metadata. The server resolves account
+names from verified Auth users. New seats use account IDs; do not automatically
+match older unbound players by display name. Preserve archives during upgrades.

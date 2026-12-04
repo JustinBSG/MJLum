@@ -14,14 +14,20 @@ From `frontend/`:
 npm ci
 npm run web
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm test
 ```
 
 From `backend/`:
 
 ```powershell
+npm ci
+npm run lint
+npm run typecheck
 npm test
 ```
 
-Until a room is bound, the open game is an in-memory stand-in and a refresh clears it. The 3 December entry flow is in the [release record](releases/v2.0.0.md). The entry screens on `v2/ui` stay the earlier flow. The 3 December flow is developed on the branches in the release record.
+Room screens require a successfully authorized cloud binding. Memory adapters are
+for tests only. Configure the public development environment and deploy the backend
+before exercising rooms. The owner will provision staging later; see [TODO](TODO.txt)
+and [the current fix log](v2-uat-fix-log.txt). The release remains unaccepted.

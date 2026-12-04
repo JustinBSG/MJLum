@@ -27,7 +27,7 @@ npx tsc --noEmit
 npm run build:cloudflare
 ```
 
-The export writes `frontend/dist`. That directory is not committed. To serve it the way Cloudflare will, from `frontend/`:
+Set the selected public build-variable pair before running the build; an unconfigured export now fails explicitly. The cross-platform script launches the installed Expo CLI using Node. The export writes `frontend/dist`. That directory is not committed. To serve it the way Cloudflare will, from `frontend/`:
 
 ```bash
 npx wrangler dev
@@ -70,3 +70,7 @@ The Supabase URL and anon key are recorded when the project exists. This branch 
 - A custom domain, if one is wanted later. DNS on Cloudflare can be added on the Worker after the first deploy.
 
 Pushing `v2/uat` deploys only after the Worker is connected to this repository. Until then, `npm run build:cloudflare` is the local check.
+
+## Remaining hosted work
+
+No staging project/site is configured yet. The owner will handle it later. Follow [the deployment TODO](../docs/TODO.txt) to apply every migration, configure Auth callbacks/SMTP, deploy functions, schedule expiry/notice retries, and record live acceptance. Local placeholder exports are build checks only.

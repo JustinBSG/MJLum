@@ -2,7 +2,7 @@
 
 A scorekeeper for in-person Hong Kong Mahjong. Record winning hands, track player balances, and review settlement totals while everyone plays with physical tiles. The interface is Traditional Chinese (Hong Kong).
 
-This tree is the Version 2 web client and server. The open game is an in-memory stand-in until the cloud room is connected.
+This tree is the Version 2 web client and server. Authenticated room screens load the cloud document before becoming usable; there is no editable in-memory fallback.
 
 ## Current release
 
@@ -40,10 +40,11 @@ From the repository root:
 ```powershell
 cd frontend
 npm ci
+# Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env.local
 npm run web
 ```
 
-The open game is an in-memory stand-in until the cloud room save is connected. A refresh clears it. Website deploy steps are in [frontend/DEPLOY.md](frontend/DEPLOY.md).
+Configure the public Supabase URL/key and deploy the backend schema/functions before using rooms. Refresh reloads the last accepted cloud document. Website deploy steps are in [frontend/DEPLOY.md](frontend/DEPLOY.md).
 
 ## Development
 
@@ -53,7 +54,7 @@ Run checks from the `frontend` directory:
 
 ```powershell
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm test
 ```
 
@@ -70,7 +71,7 @@ Checks for this branch are lint, TypeScript, and `npm test` in `frontend/` and `
 | [`backend/`](backend/) | Version 2 Supabase server |
 | [`design-system/mjlum/`](design-system/mjlum/) | Visual guidelines and implementation notes |
 
-The open game on this branch is an in-memory stand-in until the cloud room save is connected. A refresh clears it.
+In-memory repositories are test adapters only. Cloud saves use stable room IDs, authenticated membership and version preconditions.
 
 ## Documentation
 
@@ -85,3 +86,7 @@ The open game on this branch is an in-memory stand-in until the cloud room save 
 | [Design system](design-system/mjlum/MASTER.md) | Colors, typography, accessibility, and interaction guidelines |
 
 Version 2 · Release 1 is the web game room in [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md). The client is in [frontend/](frontend/) and the server is in [backend/](backend/). The nine feature branches from 2 December are filled in. The 3 December decisions are on the branches in the release record. `v2/ui` keeps the earlier entry flow. Other regional Mahjong variants stay deferred.
+
+## UAT remediation
+
+See [the fix log](docs/v2-uat-fix-log.txt) for per-issue commits and local evidence, and [the deployment TODO](docs/TODO.txt) for hosted acceptance still to do. The owner confirmed that staging setup will happen later. The release remains unaccepted.

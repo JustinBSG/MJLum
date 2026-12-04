@@ -1,3 +1,7 @@
+CURRENT IMPLEMENTATION NOTE (4 December 2026): This is the original audit snapshot.
+Per-issue fixes and current local verification are recorded in v2-uat-fix-log.txt.
+The owner will provision staging later; remaining hosted work is in TODO.txt.
+
 MJLum v2/uat - Outstanding Requirements, Answers and Remediation Plan
 ============================================================================
 Prepared: 4 December 2026 (Asia/Hong_Kong)

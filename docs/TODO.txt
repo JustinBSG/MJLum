@@ -1,0 +1,84 @@
+MJLum V2 - DEPLOYMENT AND ACCEPTANCE TODO
+=======================================
+Updated: 4 December 2026 (Asia/Hong_Kong)
+Owner for provisioning: repository owner.
+User decision: no staging Supabase project or Cloudflare site exists yet. The user
+will handle setup later. No hosted deployment or live acceptance is claimed.
+
+[ ] Create a separate staging Supabase project and Cloudflare Worker/site.
+    Do not reuse the Travel Bill Splitting database. Record public project/site
+    identifiers in deployment notes; keep passwords and private keys out of Git.
+
+[ ] Install backend dependencies with npm ci; apply ALL migrations in order using
+    the Supabase CLI. New migrations provide GM memberships, strictly advancing
+    versions, private Realtime authorization, atomic role/leave/kick/invitation/
+    save operations, account-name propagation, explicit service-role privileges
+    and the durable notification outbox. Test an upgrade/backfill as well as a
+    clean database. Do not deploy new functions against the old schema.
+
+[ ] Provision server-side SUPABASE_URL, SUPABASE_ANON_KEY,
+    SUPABASE_SERVICE_ROLE_KEY, ALLOWED_ORIGINS, CRON_SECRET, GM_MAIL_FROM and
+    GM_MAIL_APP_PASSWORD. Configure the Google OAuth provider/client credentials
+    and the authorized Google SMTP sender separately in Supabase Auth. Configure
+    Edge gateway JWT settings consistently with the function's own GoTrue user
+    validation and the expiry job's separate x-cron-secret validation.
+
+[ ] Configure Auth's site URL and allowed callback routes for the actual HTTPS
+    staging origin, including the supported /join/<token> continuation. Enable
+    Google and email-code login. Verify one verified email resolves to one account.
+    Keep 6-digit email codes, 600-second expiry, 60-second resend cooldown and the
+    30-email/hour cap. Test these against the live service, not only config text.
+
+[ ] Deploy every Supabase Edge Function. Check Deno source with:
+    npm exec --yes --package=deno@2 -- deno check supabase/functions/_shared/serve.ts
+    Verify unauthorized direct API requests are refused. Check protected tables,
+    RPC privileges and Realtime SELECT policies using real anon/player/GM roles.
+
+[ ] Configure Cloudflare with frontend as root and v2/uat as production branch.
+    Set PROD_EXPO_PUBLIC_SUPABASE_URL and PROD_EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    previews use the corresponding STAGING_ variables. Only public keys go to
+    the export. The build now refuses missing public configuration, service-role
+    JWTs, sb_secret_ keys and matching server secrets. Build with
+    npm run build:cloudflare and deploy using the authorized Cloudflare workflow.
+
+[ ] Verify HTTPS, assets, SPA fallback and direct refresh on login, /join/<token>,
+    table, session, history and room-settings routes. CI exports use harmless
+    placeholders and are not a configured hosted website. The new GitHub Actions
+    workflow must run on GitHub after the commits are pushed; its hosted runner
+    result has not been observed locally.
+
+[ ] Schedule the authenticated expire-rooms job (for example every five minutes).
+    Include the configured x-cron-secret and the gateway authorization required
+    by the deployed function settings. It expires due rooms and retries up to
+    25 pending room notices per invocation. Verify unauthorized job calls fail.
+
+[ ] Complete hosted V01-V12 acceptance from the original audit: real migrations,
+    Google/email login and identity linking, code expiry/rate limits, two GMs and
+    two players, direct access attacks, realtime updates/reconnect/revocation,
+    invitation replacement/closure, refresh, offline/ambiguous save outcomes,
+    account rename/logo/delete, seated leave/kick and earliest-player succession,
+    history transitions, Jackpot carry and all retained scorekeeper UI features.
+
+[ ] Verify all FOUR real Chinese email notices: deleted past game, deleted room,
+    cleared history and one-year expiry. Check correct room name and active GM/
+    player recipients, UTF-8 subject/body and inbox delivery. Test an SMTP outage
+    and a later queue retry. The outbox prevents losing a notice with its deleted
+    room. SMTP is at-least-once: a crash after acceptance but before sent_at is
+    recorded can still cause duplicate delivery; do not promise exactly-once mail.
+
+[ ] Test calendar-year expiry (including 29 February), only-due-room deletion and
+    repeated job calls using disposable staging data. Confirm closing an invitation
+    does not delete the room. Verify deletion/notification ordering and permissions.
+
+[ ] Finish responsive/mobile and accessibility QA: keyboard focus, screen-reader
+    labels/disabled states, score signs/colors, charts, touch targets, startup
+    cover, dice animation, repeated-click lockout, cleanup and reduced motion.
+
+[ ] Recheck legacy V2 data with unbound free-text players before deployment.
+    New seats require active account identities. Do not guess account matches from
+    names. Preserve old archives; deliberately map/reseat a legacy open game or
+    start a new account-bound game. Retired V1 offline behavior is not changed.
+
+[ ] Record actual staging evidence (commit, environment, steps, expected/actual,
+    timestamps and pass/fail). Keep the release unaccepted and do not create the
+    v2.0.0 tag until those acceptance results have been reviewed.
