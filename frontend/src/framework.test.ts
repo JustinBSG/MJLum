@@ -18,10 +18,12 @@ describe('frontend framework', () => {
     assert.throws(() => publicConfig({ url: 'https://example.supabase.co', anonKey: 'anon', serviceRoleKey: 'secret' }));
   });
 
-  it('opens on login until the account is signed in', () => {
-    assert.equal(openingScreen(false), 'login');
-    assert.equal(openingScreen(true), 'app');
-    assert.equal(nextScreen('login', 'signed-in'), 'app');
+  it('asks for a name only when the signed-in account does not have one', () => {
+    assert.equal(openingScreen(null), 'login');
+    assert.equal(openingScreen({ name: '' }), 'profile');
+    assert.equal(openingScreen({ name: '阿明' }), 'app');
+    assert.equal(nextScreen('login', 'signed-in'), 'profile');
+    assert.equal(nextScreen('profile', 'named'), 'app');
     assert.throws(() => nextScreen('app', 'signed-in'));
     assert.equal(canWrite('gm'), true);
     assert.equal(canWrite('player'), false);
