@@ -1,16 +1,18 @@
 export type RoomNoticeReason = 'past-game' | 'manual' | 'history' | 'expired';
 
 export type RoomDeletedNotice = {
+  eventKey?: string;
   to: string[];
   reason: RoomNoticeReason;
   roomId: string;
   roomName: string;
 };
 
-export type MailResult = { sent: true } | { sent: false; reason: 'sender_unprovisioned' };
+export type MailResult = { sent: true } | { sent: false; reason: 'sender_unprovisioned' | 'delivery_failed' };
 
 export type Mailer = {
   sendRoomDeleted(notice: RoomDeletedNotice): Promise<MailResult>;
+  flushPending?: () => Promise<void>;
 };
 
 /**

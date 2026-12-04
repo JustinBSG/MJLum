@@ -1,3 +1,4 @@
+import { outboxMailer } from '../../../src/outbox.ts';
 import { verifyAccessToken } from '../../../src/auth.ts';
 import { configureServer, handle } from '../../../src/functions.ts';
 import { createMailer, sendGoogleSmtp } from '../../../src/mail.ts';
@@ -17,7 +18,7 @@ export function serveEndpoint(name: string): void {
       if (!response.ok && response.status !== 404) throw new Error('Account deletion did not complete.');
     },
     ...(url && serviceRoleKey ? { store: createPostgrestRoomStore({ url, serviceRoleKey }) } : {}),
-    mailer: createMailer(
+    mailer: outboxMailer(url ?? '', serviceRoleKey ?? '', createMailer(
       {
         GM_MAIL_FROM: Deno.env.get('GM_MAIL_FROM') ?? '',
         GM_MAIL_APP_PASSWORD: Deno.env.get('GM_MAIL_APP_PASSWORD') ?? '',
@@ -30,7 +31,7 @@ export function serveEndpoint(name: string): void {
           open: openGmail,
         });
       },
-    ),
+    )),
   });
 
   Deno.serve(async (request) => {

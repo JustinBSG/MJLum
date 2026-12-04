@@ -39,9 +39,10 @@ export type RoomStore = {
     document: RoomDocument,
     now: Date,
     actorId?: string,
+    noticeReason?: 'history',
   ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
   recordRefused(roomId: string, entry: RefusedSave): Promise<void>;
-  deleteRoom(roomId: string, actorId?: string): Promise<void>;
+  deleteRoom(roomId: string, actorId?: string, reason?: 'manual' | 'expired'): Promise<void>;
   listExpired(now: Date): Promise<RoomRow[]>;
 };
 
@@ -531,14 +532,14 @@ export function createPostgrestRoomStore(options: {
     async clearHistory(roomId, now, actorId) {
       const room = await this.getById(roomId);
       if (!room) throw new Error('Unknown room.');
-      const saved = await this.saveDocument(roomId, room.updatedAt, { ...room.document, archived: [] }, now, actorId);
+      const saved = await this.saveDocument(roomId, room.updatedAt, { ...room.document, archived: [] }, now, actorId, 'history');
       if (saved.status === 'conflict') throw new Error('The room changed; reload before clearing history.');
       return saved.room;
     },
-    async saveDocument(roomId, expectedUpdatedAt, document, _now, actorId) {
+    async saveDocument(roomId, expectedUpdatedAt, document, _now, actorId, noticeReason) {
       const rows = await request(fetchImpl, `${base}/rest/v1/rpc/save_room_document`, {
         method: 'POST', headers: { ...headers, prefer: 'return=representation' },
-        body: JSON.stringify({ p_room: roomId, p_user: actorId, p_expected: expectedUpdatedAt, p_document: document }),
+        body: JSON.stringify({ p_room: roomId, p_user: actorId, p_expected: expectedUpdatedAt, p_document: document, p_notice: noticeReason ?? '' }),
       });
       const saved = rows[0];
       if (saved) return { status: 'saved' as const, room: fromDb(saved) };
@@ -558,16 +559,9 @@ export function createPostgrestRoomStore(options: {
         }),
       });
     },
-    async deleteRoom(roomId, actorId) {
-      if (actorId) {
-        await send(fetchImpl, `${base}/rest/v1/rpc/delete_room_authorized`, { method: 'POST', headers, body: JSON.stringify({ p_room: roomId, p_actor: actorId }) });
-        return;
-      }
-      const response = await fetchImpl(`${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`, {
-        method: 'DELETE',
-        headers,
-      });
-      if (!response.ok) throw new Error(`The room database returned ${response.status}.`);
+    async deleteRoom(roomId, actorId, reason = 'manual') {
+      await send(fetchImpl, `${base}/rest/v1/rpc/delete_room_authorized`, { method: 'POST', headers,
+        body: JSON.stringify({ p_room: roomId, p_actor: actorId ?? null, p_reason: reason }) });
     },
     async listExpired(now) {
       const rows = await request(

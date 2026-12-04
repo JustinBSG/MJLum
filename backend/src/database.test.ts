@@ -42,6 +42,8 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
     assert.equal(refused.rows[0]!.result, 'last-gm');
     await db.query("select public.change_room_member($1,$2,'leave',$2,null,true,now())", [room, player]);
     assert.equal((await db.query('select * from public.rooms')).rows.length, 0);
+    const notices = await db.query<{ notice: { reason: string } }>('select notice from public.room_notice_outbox');
+    assert.equal(notices.rows.at(-1)?.notice.reason, 'manual');
     await assert.rejects(db.exec('set role anon; select * from public.room_members;'), /permission denied/);
   } finally { await db.close(); }
 });
