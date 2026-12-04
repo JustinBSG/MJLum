@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { endpoints } from './contract.ts';
 import { configureServer, handle, resetServer } from './functions.ts';
-import { createMailer, deletedMessage, sendGoogleSmtp, type RoomDeletedNotice, type SmtpSocket } from './mail.ts';
+import { createMailer, deletedMessage as rawDeletedMessage, sendGoogleSmtp, type RoomDeletedNotice, type SmtpSocket } from './mail.ts';
 import { emptyDocument } from './room.ts';
 
 const gm = { userId: 'user-1', email: 'gm@example.com' };
@@ -106,7 +106,7 @@ describe('retention', () => {
     });
     assert.equal(written.some((line) => line.startsWith('MAIL FROM:<sender@example.com>')), true);
     assert.equal(written.some((line) => line.includes('gm@example.com')), true);
-    assert.equal(written.some((line) => line.includes('Subject: 麻雀諗：牌局室已因滿一年而刪除')), true);
+    assert.equal(written.some((line) => decodeMessage(line).includes('Subject: 麻雀諗：牌局室已因滿一年而刪除')), true);
   });
 
   it('emails the room when a past game is deleted or the history is cleared', async () => {
@@ -144,6 +144,19 @@ describe('retention', () => {
     assert.match(deletedMessage('sender@example.com', sent[1]!), /牌局室「星期五」/);
   });
 });
+
+function deletedMessage(from: string, notice: RoomDeletedNotice): string {
+  const raw = rawDeletedMessage(from, notice);
+  assert.match(raw, /Content-Type: text\/plain; charset=UTF-8/);
+  assert.equal([...raw].every((character) => character.charCodeAt(0) < 128), true);
+  return decodeMessage(raw);
+}
+function decodeMessage(raw: string): string {
+  const unfolded = raw.replace(/\r\n /g, '');
+  const split = unfolded.indexOf('\r\n\r\n');
+  const header = (split < 0 ? unfolded : unfolded.slice(0, split)).replace(/=\?UTF-8\?B\?([^?]+)\?=/g, (_word, encoded: string) => Buffer.from(encoded, 'base64').toString('utf8'));
+  return split < 0 ? header : header + '\n' + Buffer.from(unfolded.slice(split + 4), 'base64').toString('utf8');
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null) throw new Error('expected an object');

@@ -114,5 +114,19 @@ const ROOM_NOTICES: Record<RoomNoticeReason, { subject: string; body: (room: str
 
 export function deletedMessage(from: string, notice: RoomDeletedNotice): string {
   const copy = ROOM_NOTICES[notice.reason];
-  return [`From: ${from}`, `To: ${notice.to.join(', ')}`, `Subject: ${copy.subject}`, '', copy.body(notice.roomName)].join('\r\n');
+  const words: string[] = [];
+  let word = '';
+  for (const character of copy.subject) {
+    if (new TextEncoder().encode(word + character).length > 42) { words.push(`=?UTF-8?B?${utf8Base64(word)}?=`); word = ''; }
+    word += character;
+  }
+  if (word) words.push(`=?UTF-8?B?${utf8Base64(word)}?=`);
+  return [`From: ${from}`, `To: ${notice.to.join(', ')}`, `Subject: ${words.join('\r\n ')}`,
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    utf8Base64(copy.body(notice.roomName)).match(/.{1,76}/g)?.join('\r\n') ?? '',
+  ].join('\r\n');
+}
+
+function utf8Base64(value: string): string {
+  return bytes(Array.from(new TextEncoder().encode(value), (byte) => String.fromCharCode(byte)).join(''));
 }
