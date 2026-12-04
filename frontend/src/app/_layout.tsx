@@ -1,4 +1,5 @@
 import { AppFrame } from "@/components/app-frame";
+import { EntryGate } from "@/entry/gate";
 import { StartupCover } from "@/components/loading-screen";
 import { View } from "react-native";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -15,7 +16,9 @@ export default function RootLayout() {
       <View style={{ flex: 1 }}>
         <LocalStoreRoot>
           <AppFrame>
-            <Stack screenOptions={{ headerShown: false, title: ui.appName }} />
+            <EntryGate>
+              <Stack screenOptions={{ headerShown: false, title: ui.appName }} />
+            </EntryGate>
           </AppFrame>
           <StartupCover />
         </LocalStoreRoot>
