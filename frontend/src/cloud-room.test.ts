@@ -93,6 +93,8 @@ function fakeClient(saveGame: (body: { roomCode: string; updatedAt: string; docu
   return {
     checkRoomCode: unused,
     createRoom: unused,
+    listRooms: unused,
+    joinByShare: unused,
     generateRoomCode: unused,
     closeRoomCode: unused,
     deleteRoom: unused,

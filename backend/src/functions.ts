@@ -1,6 +1,7 @@
 import type { GmIdentity } from './auth.ts';
 import { generateRoomCode } from './code.ts';
 import { roomName } from './name.ts';
+import { isShareToken, shareToken } from './share.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
@@ -56,6 +57,7 @@ export function endpointNames(): EndpointName[] {
 }
 
 async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (isRecord(body) && typeof body.shareToken === 'string') return joinByShare(body.shareToken, body, ctx);
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
@@ -71,6 +73,16 @@ async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   await server.store.addGm(found.room.id, person);
   const room = (await server.store.getById(found.room.id)) ?? found.room;
   return ok({ ...roomBody(room, roomCode), role: 'gm' });
+}
+
+async function joinByShare(token: string, body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (!isShareToken(token)) return invalid('The share link token is not a room code.');
+  const found = await server.store.lookupShare(token);
+  if (found.state !== 'active') return fail(404, 'share_unavailable', 'That share link is not available anymore.');
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  const role = await server.store.joinPlayer(found.room.id, account(ctx.gm, body), server.now());
+  const room = (await server.store.getById(found.room.id)) ?? found.room;
+  return ok({ ...roomBody(room, room.code ?? ''), role });
 }
 
 async function listRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
@@ -96,7 +108,8 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
     await server.store.addGm(room.id, account(ctx.gm, body));
     const issued = await issueFresh(room.id);
     if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-    return ok({ ...roomBody(issued, issued.code ?? ''), previousCode: null });
+    const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:${issued.updatedAt}`));
+    return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: null });
   }
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
@@ -107,7 +120,8 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
   if (denied) return denied;
   const issued = await issueFresh(found.room.id);
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
-  return ok({ ...roomBody(issued, issued.code ?? ''), previousCode: roomCode });
+  const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:replace:${issued.updatedAt}`));
+  return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: roomCode });
 }
 
 async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerResult> {
@@ -119,6 +133,7 @@ async function closeRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
   const room = await server.store.closeCode(found.room.id, server.now());
+  await server.store.clearShareToken(room.id);
   return ok({ roomId: room.id, closed: true, updatedAt: room.updatedAt });
 }
 
@@ -219,6 +234,7 @@ function roomBody(room: RoomRow, roomCode: string): Record<string, unknown> {
     roomId: room.id,
     roomName: room.name,
     roomCode,
+    shareToken: room.shareToken,
     updatedAt: room.updatedAt,
     createdAt: room.createdAt,
     expiresAt: room.expiresAt,

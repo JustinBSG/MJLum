@@ -12,6 +12,9 @@ export type RoomStore = {
   issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
   closeCode(roomId: string, now: Date): Promise<RoomRow>;
   lookupCode(code: string): Promise<CodeLookup>;
+  setShareToken(roomId: string, token: string): Promise<RoomRow>;
+  clearShareToken(roomId: string): Promise<RoomRow>;
+  lookupShare(token: string): Promise<CodeLookup>;
   addGm(roomId: string, gm: GmAccount): Promise<void>;
   joinPlayer(roomId: string, gm: GmAccount, now: Date): Promise<'gm' | 'player'>;
   listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
@@ -36,6 +39,7 @@ export type RefusedSave = {
 export class MemoryRoomStore implements RoomStore {
   private readonly rows = new Map<string, RoomRow>();
   private readonly disabled = new Map<string, string>();
+  private readonly disabledTokens = new Map<string, string>();
   private readonly refused = new Map<string, RefusedSave[]>();
   private readonly ids: () => string;
 
@@ -49,6 +53,7 @@ export class MemoryRoomStore implements RoomStore {
       id: this.ids(),
       name,
       code: null,
+      shareToken: null,
       createdAt,
       updatedAt: createdAt,
       expiresAt: addOneYear(now).toISOString(),
@@ -93,6 +98,31 @@ export class MemoryRoomStore implements RoomStore {
       if (row.code === code) return { state: 'active', room: clone(row) };
     }
     const roomId = this.disabled.get(code);
+    if (roomId !== undefined) return { state: 'disabled', roomId };
+    return { state: 'unknown' };
+  }
+
+  async setShareToken(roomId: string, token: string): Promise<RoomRow> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    if (row.shareToken) this.disabledTokens.set(row.shareToken, roomId);
+    row.shareToken = token;
+    return clone(row);
+  }
+
+  async clearShareToken(roomId: string): Promise<RoomRow> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    if (row.shareToken) this.disabledTokens.set(row.shareToken, roomId);
+    row.shareToken = null;
+    return clone(row);
+  }
+
+  async lookupShare(token: string): Promise<CodeLookup> {
+    for (const row of this.rows.values()) {
+      if (row.shareToken === token) return { state: 'active', room: clone(row) };
+    }
+    const roomId = this.disabledTokens.get(token);
     if (roomId !== undefined) return { state: 'disabled', roomId };
     return { state: 'unknown' };
   }
@@ -314,6 +344,42 @@ export function createPostgrestRoomStore(options: {
       if (!isRecord(match) || typeof match.room_id !== 'string') throw new Error('The room database returned an unreadable code.');
       return { state: 'disabled', roomId: match.room_id };
     },
+    async setShareToken(roomId, token) {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ share_token: token }),
+        },
+      );
+      const row = one(rows, 'share');
+      row.shareToken = token;
+      return row;
+    },
+    async clearShareToken(roomId) {
+      const rows = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ share_token: null }),
+        },
+      );
+      return one(rows, 'share');
+    },
+    async lookupShare(token) {
+      const active = await request(
+        fetchImpl,
+        `${base}/rest/v1/rooms?share_token=eq.${encodeURIComponent(token)}&select=id,code,created_at,updated_at,expires_at,document,name`,
+        { method: 'GET', headers },
+      );
+      const row = active[0];
+      if (row) return { state: 'active' as const, room: fromDb(row) };
+      return { state: 'unknown' as const };
+    },
     async addGm(roomId, gm) {
       await send(fetchImpl, `${base}/rest/v1/room_gms`, {
         method: 'POST',
@@ -484,6 +550,7 @@ function fromDb(row: DbRoom): RoomRow {
     id: row.id,
     name: row.name ?? '',
     code: row.code,
+    shareToken: null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,
@@ -498,6 +565,7 @@ function clone(row: RoomRow): RoomRow {
     id: row.id,
     name: row.name,
     code: row.code,
+    shareToken: row.shareToken,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     expiresAt: row.expiresAt,
