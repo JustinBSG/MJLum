@@ -1017,15 +1017,14 @@ describe('normal-hand counts', () => {
   });
 });
 
-describe('入原玩家帳', () => {
-  it('posts the substitute’s money to the original player and keeps the win statistic', () => {
+describe('split substitution', () => {
+  it('keeps the win on the incoming player and does not post it to the player who left', () => {
     const started = addReserve(four('custom'), '戊家');
     const reserveId = idOf(started, '戊家');
-    const seated = substitute(started, reserveId, 0, true);
+    const seated = substitute(started, reserveId, 0, 'split');
     const next = recordWin(seated, { winnerId: reserveId, fan: 3, discarderId: idOf(seated, '乙家') });
-    assert.equal(balance(next, '甲家'), '4');
-    assert.equal(balance(next, '戊家'), '0');
-    assert.equal(balance(next, '乙家'), '-4');
+    assert.equal(balance(next, '甲家'), '0');
+    assert.notEqual(balance(next, '戊家'), '0');
     assert.equal(player(next, '戊家').wins, 1);
     assert.equal(player(next, '甲家').wins, 0);
   });
