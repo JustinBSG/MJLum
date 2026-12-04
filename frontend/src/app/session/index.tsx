@@ -39,6 +39,7 @@ import { bindScorekeeper } from "@/entry/bind-room";
 import { currentRoom } from "@/entry/current-room";
 import { readPublicConfig } from "@/entry/public-config";
 import { leftMemberNames, stayLabel } from "@/entry/stay";
+import { OFFLINE_RECORD, SAVED_RECORD, SAVING_RECORD, cloudSaveFailure } from "@/entry/save-status";
 import { realtimeTransport, subscribeLive } from "@/live";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
@@ -117,6 +118,7 @@ export default function SessionScreen() {
   const [more, setMore] = useState(false);
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [savePhase, setSavePhase] = useState<"idle" | "saving" | "offline">("idle");
   const [roomReady, setRoomReady] = useState(false);
   const [shownDice, setShownDice] = useState<DiceRoll | null>(null);
   const [leftNames, setLeftNames] = useState<ReadonlySet<string>>(new Set());
@@ -237,10 +239,33 @@ export default function SessionScreen() {
 
   const playerLocked = currentRoom()?.role === "player";
 
+  async function storeRecord(write: () => Promise<void>, next: Session | null): Promise<boolean> {
+    if (playerLocked) return false;
+    if (!boundRoom()) {
+      await write();
+      setSession(next);
+      return true;
+    }
+    setSavePhase("saving");
+    try {
+      await write();
+      setSession(next);
+      setSavePhase("idle");
+      setSavedNotice(SAVED_RECORD);
+      return true;
+    } catch (error) {
+      if (cloudSaveFailure(error) === "conflict") {
+        setSession(await repo.getOpen());
+        setSavePhase("idle");
+        return false;
+      }
+      setSavePhase("offline");
+      return false;
+    }
+  }
+
   async function persist(next: Session) {
-    if (playerLocked) return;
-    setSession(next);
-    await repo.saveOpen(next);
+    await storeRecord(() => repo.saveOpen(next), next);
   }
 
   function openPool() {
@@ -1682,10 +1707,11 @@ export default function SessionScreen() {
                     setLifeError("彩池尚未分配");
                     return;
                   }
-                  await repo.saveOpen(next);
-                  await repo.archiveOpen();
-                  setSession(null);
-                  router.replace("/history" as Href);
+                  const saved = await storeRecord(async () => {
+                    await repo.saveOpen(next);
+                    await repo.archiveOpen();
+                  }, null);
+                  if (saved) router.replace("/history" as Href);
                 }}
                 selected={false}
               />
@@ -1694,10 +1720,11 @@ export default function SessionScreen() {
                 disabled={playerLocked}
                 onPress={async () => {
                   if (playerLocked) return;
-                  await repo.saveOpen(voidSession(session));
-                  await repo.archiveOpen();
-                  setSession(null);
-                  router.replace("/history" as Href);
+                  const saved = await storeRecord(async () => {
+                    await repo.saveOpen(voidSession(session));
+                    await repo.archiveOpen();
+                  }, null);
+                  if (saved) router.replace("/history" as Href);
                 }}
                 selected={false}
               />
@@ -2020,6 +2047,18 @@ export default function SessionScreen() {
           />
         </View>
       ) : null}
+      <Modal visible={savePhase !== "idle"} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.dialog}>
+            <ThemedText accessibilityLiveRegion="polite">
+              {savePhase === "saving" ? SAVING_RECORD : OFFLINE_RECORD}
+            </ThemedText>
+            {savePhase === "offline" && session ? (
+              <Action label="再試" onPress={() => persist(session)} />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
       <View
         style={[styles.tabs, { paddingBottom: Math.max(12, insets.bottom) }]}
       >
