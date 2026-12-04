@@ -3,7 +3,8 @@ import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
 import { Action } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { subscribeBinding, bindingRevision } from '@/cloud-binding';
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -22,12 +23,14 @@ import type { Session } from "@/session/types";
 
 function HistoryScreen() {
   const repo = useSessionRepository();
+  const revision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const [open, setOpen] = useState<Session | null>(null);
   const [archived, setArchived] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    void revision;
     let live = true;
     Promise.all([repo.getOpen(), repo.listArchived()]).then(
       ([current, history]) => {
@@ -39,7 +42,7 @@ function HistoryScreen() {
     return () => {
       live = false;
     };
-  }, [repo]);
+  }, [repo, revision]);
 
   useFocusEffect(load);
 
