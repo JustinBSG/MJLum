@@ -6,13 +6,14 @@ import { PGlite } from '@electric-sql/pglite';
 it('applies migrations and atomically unseats, succeeds GM and deletes an empty room', async () => {
   const db = new PGlite();
   try {
-    await db.exec(`create role anon; create role authenticated; create role service_role;
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth; create schema realtime;
       create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       create table realtime.messages(extension text); alter table realtime.messages enable row level security;
       create function realtime.topic() returns text language sql as $$ select ''::text $$;`);
     const dir = new URL('../supabase/migrations/', import.meta.url);
     for (const file of (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort()) await db.exec(await readFile(new URL(file, dir), 'utf8'));
+    await db.exec('set role service_role');
     const room = '00000000-0000-4000-8000-000000000001';
     const owner = '00000000-0000-4000-8000-000000000002';
     const player = '00000000-0000-4000-8000-000000000003';
