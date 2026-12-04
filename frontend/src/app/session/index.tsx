@@ -32,7 +32,12 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { createRoomClient } from "@/api";
+import { currentAccount } from "@/entry/account";
 import { bindScorekeeper } from "@/entry/bind-room";
+import { currentRoom } from "@/entry/current-room";
+import { readPublicConfig } from "@/entry/public-config";
+import { leftMemberNames, stayLabel } from "@/entry/stay";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
@@ -110,11 +115,21 @@ export default function SessionScreen() {
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  const [leftNames, setLeftNames] = useState<ReadonlySet<string>>(new Set());
   const repo = useSessionRepository();
   useEffect(() => {
     let live = true;
     void bindScorekeeper().finally(() => {
-      if (live) setRoomReady(true);
+      if (!live) return;
+      setRoomReady(true);
+      const room = currentRoom();
+      const account = currentAccount();
+      const config = readPublicConfig();
+      if (!room || !account || !config) return;
+      const client = createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
+      void client.listMembers(room.roomId).then((result) => {
+        if (live && result.status === 200) setLeftNames(leftMemberNames(result.body));
+      });
     });
     return () => {
       live = false;
@@ -853,7 +868,7 @@ export default function SessionScreen() {
                       <View
                         key={player.id}
                         accessible
-                        accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
+                        accessibilityLabel={`${player.name}，未入座，${stayLabel(leftNames.has(player.name))}，累積分數 ${formatBalance(player.balance)}`}
                         style={styles.reserveCard}
                       >
                         <View style={{ flex: 1, gap: 8 }}>
@@ -863,7 +878,7 @@ export default function SessionScreen() {
                             {player.name}
                           </ThemedText>
                           <ThemedText style={styles.reserveBadge}>
-                            未入座
+                            {`未入座 · ${stayLabel(leftNames.has(player.name))}`}
                           </ThemedText>
                         </View>
                         <View style={styles.reserveBalance}>
@@ -1348,7 +1363,7 @@ export default function SessionScreen() {
                     {reserves.map((player) => (
                       <Choice
                         key={player.id}
-                        label={player.name}
+                        label={`${player.name} · ${stayLabel(leftNames.has(player.name))}`}
                         onPress={() =>
                           setIncomingId((current) =>
                             current === player.id ? null : player.id,
