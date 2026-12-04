@@ -1,7 +1,10 @@
+export type RoomNoticeReason = 'past-game' | 'manual' | 'history' | 'expired';
+
 export type RoomDeletedNotice = {
   to: string[];
-  reason: 'manual' | 'expired';
+  reason: RoomNoticeReason;
   roomId: string;
+  roomName: string;
 };
 
 export type MailResult = { sent: true } | { sent: false; reason: 'sender_unprovisioned' };
@@ -90,9 +93,26 @@ function bytes(value: string): string {
   return encode(value);
 }
 
+const ROOM_NOTICES: Record<RoomNoticeReason, { subject: string; body: (room: string) => string }> = {
+  'past-game': {
+    subject: '麻雀諗：一場牌局紀錄已被刪除',
+    body: (room) => `你所加入的牌局室「${room}」中，一場已存檔的牌局紀錄已被刪除。此通知只供參考，無需回覆。如非你本人操作，請向該室的 GM 查詢。`,
+  },
+  manual: {
+    subject: '麻雀諗：牌局室已被刪除',
+    body: (room) => `你所加入的牌局室「${room}」已被刪除。該室的牌局與紀錄將不再可開啟。此通知只供參考，無需回覆。`,
+  },
+  history: {
+    subject: '麻雀諗：牌局室的牌局紀錄已被清除',
+    body: (room) => `你所加入的牌局室「${room}」中，資料庫內的牌局紀錄已被清除。此通知只供參考，無需回覆。如非你本人操作，請向該室的 GM 查詢。`,
+  },
+  expired: {
+    subject: '麻雀諗：牌局室已因滿一年而刪除',
+    body: (room) => `你所加入的牌局室「${room}」已存放滿一年，系統已自動刪除該室及其資料。此通知只供參考，無需回覆。`,
+  },
+};
+
 export function deletedMessage(from: string, notice: RoomDeletedNotice): string {
-  const reason = notice.reason === 'manual'
-    ? 'A GM deleted this room. The room and its data are gone.'
-    : 'This room reached the end of its year and was deleted. The room and its data are gone.';
-  return [`From: ${from}`, `To: ${notice.to.join(', ')}`, 'Subject: 麻雀諗 room deleted', '', reason, `Room ${notice.roomId}.`].join('\r\n');
+  const copy = ROOM_NOTICES[notice.reason];
+  return [`From: ${from}`, `To: ${notice.to.join(', ')}`, `Subject: ${copy.subject}`, '', copy.body(notice.roomName)].join('\r\n');
 }

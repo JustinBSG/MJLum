@@ -6,7 +6,7 @@ import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from '.
 import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
 import { MemoryLive, type LiveHub } from './live.ts';
-import { createMailer, type Mailer } from './mail.ts';
+import { createMailer, type Mailer, type RoomDeletedNotice } from './mail.ts';
 import { MemoryRoomStore, type RoomStore } from './store.ts';
 
 export type CallContext = { gm?: GmIdentity | null; cronAuthorized?: boolean };
@@ -188,6 +188,9 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
       },
     };
   }
+  if (found.room.document.archived.length > saved.room.document.archived.length) {
+    await tell(saved.room, 'past-game');
+  }
   const event = {
     roomCode: save.roomCode,
     updatedAt: saved.room.updatedAt,
@@ -207,10 +210,9 @@ async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResul
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
   const denied = await requireMember(found.room.id, ctx);
   if (denied) return denied;
-  const current = await server.store.getById(found.room.id);
-  const to = current?.gms.map((gm) => gm.email) ?? [];
+  const current = (await server.store.getById(found.room.id)) ?? found.room;
+  const mail = await tell(current, 'manual');
   await server.store.deleteRoom(found.room.id);
-  const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: found.room.id });
   return ok({ roomId: found.room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
@@ -219,9 +221,8 @@ async function deleteById(roomId: string, ctx: CallContext): Promise<HandlerResu
   if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
   const denied = await requireMember(room.id, ctx);
   if (denied) return denied;
-  const to = room.gms.map((gm) => gm.email);
+  const mail = await tell(room, 'manual');
   await server.store.deleteRoom(room.id);
-  const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: room.id });
   return ok({ roomId: room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
@@ -230,9 +231,8 @@ async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerRes
   const due = await server.store.listExpired(server.now());
   const expired = [];
   for (const room of due) {
-    const to = room.gms.map((gm) => gm.email);
+    const mail = await tell(room, 'expired');
     await server.store.deleteRoom(room.id);
-    const mail = await server.mailer.sendRoomDeleted({ to, reason: 'expired', roomId: room.id });
     expired.push({ roomId: room.id, mail: mail.sent ? 'sent' : mail.reason });
   }
   return ok({ expired });
@@ -304,7 +304,9 @@ async function clearHistory(body: unknown, ctx: CallContext): Promise<HandlerRes
   if (roomId === null) return invalid('The room is required.');
   const denied = await requireMember(roomId, ctx);
   if (denied) return denied;
+  const room = await server.store.getById(roomId);
   const cleared = await server.store.clearHistory(roomId, server.now());
+  if (room) await tell(room, 'history');
   return ok({ ...roomBody(cleared, cleared.code ?? ''), cleared: true });
 }
 
@@ -317,6 +319,22 @@ async function issueForRoom(roomId: string, ctx: CallContext): Promise<HandlerRe
   if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
   const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:replace:${issued.updatedAt}`));
   return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: room.code });
+}
+
+async function tell(room: RoomRow, reason: RoomDeletedNotice['reason']) {
+  const members = await server.store.listMembers(room.id);
+  const seen = new Set<string>();
+  const to: string[] = [];
+  const add = (email: string) => {
+    if (email === '' || seen.has(email)) return;
+    seen.add(email);
+    to.push(email);
+  };
+  for (const member of members) {
+    if (member.leftAt === null) add(member.email);
+  }
+  for (const gm of room.gms) add(gm.email);
+  return server.mailer.sendRoomDeleted({ to, reason, roomId: room.id, roomName: room.name });
 }
 
 async function requireJoined(roomId: string, ctx: CallContext): Promise<HandlerResult | null> {
