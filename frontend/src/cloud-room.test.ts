@@ -65,7 +65,6 @@ describe('cloud repositories', () => {
           error: { code: 'conflict' },
           updatedAt: '2026-12-02T03:00:00.000Z',
           document: kept,
-          refused: { ...emptyCloud(), open: { id: 'refused' } },
         },
       })),
       roomCode: '222222',
@@ -79,7 +78,7 @@ describe('cloud repositories', () => {
       startedAt: '2026-12-02T01:00:00.000Z',
     });
     await assert.rejects(() => repos.sessions.saveOpen(session), (error: unknown) => {
-      return error instanceof SaveConflict && error.refused !== null && recordId(error.refused) === 'refused';
+      return error instanceof SaveConflict && error.refused === null && error.document === kept;
     });
     assert.equal(await repos.sessions.getOpen(), null);
   });
@@ -114,9 +113,4 @@ function fakeClient(saveGame: (body: { roomCode: string; updatedAt: string; docu
 
 function unused(): Promise<{ status: number; body: unknown }> {
   return Promise.reject(new Error('unused'));
-}
-
-function recordId(document: CloudDocument): string | null {
-  if (typeof document.open !== 'object' || document.open === null || !('id' in document.open)) return null;
-  return String(document.open.id);
 }

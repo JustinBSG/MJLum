@@ -45,7 +45,7 @@ export function createCloudRepositories(options: {
     if (result.status === 409 && isCloudDocument(body.document) && typeof body.updatedAt === 'string') {
       document = body.document;
       updatedAt = body.updatedAt;
-      throw new SaveConflict(body.document, isCloudDocument(body.refused) ? body.refused : null);
+      throw new SaveConflict(body.document, null);
     }
     if (result.status !== 200 || typeof body.updatedAt !== 'string' || !isCloudDocument(body.document)) {
       throw new Error('The room did not save.');
