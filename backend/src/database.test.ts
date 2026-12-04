@@ -8,7 +8,7 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create schema realtime;
-      create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+      create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       create table realtime.messages(extension text); alter table realtime.messages enable row level security;
       create function realtime.topic() returns text language sql as $$ select ''::text $$;`);
     const dir = new URL('../supabase/migrations/', import.meta.url);
@@ -20,6 +20,15 @@ it('applies migrations and atomically unseats, succeeds GM and deletes an empty 
     await db.query('insert into public.rooms(id,expires_at,document) values($1,now()+interval \'1 year\',$2)', [room, document]);
     await db.query('insert into public.room_gms(room_id,user_id,email,name) values($1,$2,$3,$4)', [room, owner, 'owner@example.invalid', 'Owner']);
     assert.equal((await db.query('select * from public.room_members')).rows.length, 1);
+    const version = (await db.query<{ updated_at: string }>('select updated_at::text from public.rooms')).rows[0]!.updated_at;
+    const saved = await db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, version, document]);
+    assert.equal(saved.rows.length, 1);
+    assert.equal((await db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, owner, version, document])).rows.length, 0);
+    await assert.rejects(db.query('select * from public.save_room_document($1,$2,$3,$4)', [room, player, version, document]), /current GM/);
+    await db.query('select public.change_room_invitation($1,$2,$3,now())', [room, '222222', 'token']);
+    await db.query('select public.change_room_invitation($1,$2,$3,now())', [room, null, null]);
+    const closed = (await db.query<{ code: string | null; share_token: string | null }>('select code,share_token from public.rooms')).rows[0]!;
+    assert.equal(closed.code, null); assert.equal(closed.share_token, null);
     await db.query('select public.join_room_member($1,$2,$3,$4,$5)', [room, player, 'player@example.invalid', 'Player', '2026-01-01']);
     const before = await db.query<{ joined_at: string }>('select joined_at from public.room_members where user_id=$1', [player]);
     await db.query('select public.join_room_member($1,$2,$3,$4,$5)', [room, player, 'player@example.invalid', 'Player', '2026-06-01']);
