@@ -10,7 +10,7 @@ const gm = { userId: 'user-1', email: 'gm@example.com' };
 const other = { userId: 'user-2', email: 'other@example.com' };
 
 describe('two GM saves', () => {
-  it('keeps the current game and records the refused document whole', async () => {
+  it('keeps the current game and does not store the refused document', async () => {
     resetServer();
     let tick = 0;
     const times = ['2026-12-02T00:00:00.000Z', '2026-12-02T01:00:00.000Z', '2026-12-02T02:00:00.000Z', '2026-12-02T03:00:00.000Z'];
@@ -37,7 +37,7 @@ describe('two GM saves', () => {
     );
     assert.equal(stale.status, 409);
     assert.equal(record(record(record(stale.body).document).open).id, 'kept');
-    assert.equal(record(record(record(stale.body).refused).open).id, 'refused');
+    assert.equal(record(stale.body).refused, undefined);
     assert.notEqual(current, updatedAt);
     const sql = readFileSync(new URL('../supabase/migrations/20261202092450_refused_saves.sql', import.meta.url), 'utf8');
     assert.match(sql, /create table public\.refused_saves/);
