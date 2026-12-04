@@ -149,7 +149,7 @@ export default function SessionScreen() {
   const [reserveName, setReserveName] = useState("");
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
-  const [billToOriginal, setBillToOriginal] = useState(false);
+  const [substituteMode, setSubstituteMode] = useState<'inherit' | 'split'>('split');
   const [rosterPlayerId, setRosterPlayerId] = useState<string | null>(null);
   const [rosterName, setRosterName] = useState("");
   const [swapA, setSwapA] = useState<number | null>(null);
@@ -233,7 +233,7 @@ export default function SessionScreen() {
 
   async function confirmSwap() {
     if (!session || incomingId === null || seatIndex === null) return;
-    const next = substitute(session, incomingId, seatIndex, billToOriginal);
+    const next = substitute(session, incomingId, seatIndex, substituteMode);
     if (next === session) return;
     setIncomingId(null);
     setSeatIndex(null);
@@ -1407,9 +1407,14 @@ export default function SessionScreen() {
                 </View>
               </View>
               <Choice
-                label={`入原玩家帳 ${billToOriginal ? "開" : "關"}`}
-                onPress={() => setBillToOriginal((value) => !value)}
-                selected={billToOriginal}
+                label="繼承紀錄同分"
+                onPress={() => setSubstituteMode('inherit')}
+                selected={substituteMode === 'inherit'}
+              />
+              <Choice
+                label="分開計分"
+                onPress={() => setSubstituteMode('split')}
+                selected={substituteMode === 'split'}
               />
               <View style={styles.row}>
                 <Choice
