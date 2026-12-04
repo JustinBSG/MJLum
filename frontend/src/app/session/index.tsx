@@ -32,6 +32,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
+import { bindScorekeeper } from "@/entry/bind-room";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
@@ -108,7 +109,17 @@ export default function SessionScreen() {
   const [more, setMore] = useState(false);
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [roomReady, setRoomReady] = useState(false);
   const repo = useSessionRepository();
+  useEffect(() => {
+    let live = true;
+    void bindScorekeeper().finally(() => {
+      if (live) setRoomReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const rulesRepo = useRuleRepository();
   const [session, setSession] = useState<Session | null>(null);
   const [panel, setPanelState] = useState<Panel>(null);
@@ -175,7 +186,7 @@ export default function SessionScreen() {
       return () => {
         live = false;
       };
-    }, [repo]),
+    }, [repo, roomReady]),
   );
 
   async function persist(next: Session) {
