@@ -37,6 +37,7 @@ export function resetServer(): void {
 
 const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promise<HandlerResult>> = {
   [endpoints.checkRoomCode]: checkRoomCode,
+  [endpoints.listRooms]: listRooms,
   [endpoints.generateRoomCode]: generate,
   [endpoints.closeRoomCode]: closeRoomCode,
   [endpoints.saveGame]: saveGame,
@@ -60,9 +61,29 @@ async function checkRoomCode(body: unknown, ctx: CallContext): Promise<HandlerRe
   const found = await server.store.lookupCode(roomCode);
   if (found.state === 'unknown') return fail(404, 'unknown_room', 'That room code does not open a room.');
   if (found.state === 'disabled') return fail(404, 'room_code_closed', 'That room code is closed.');
-  if (ctx.gm) await server.store.addGm(found.room.id, account(ctx.gm, body));
+  if (!ctx.gm) return ok(roomBody(found.room, roomCode));
+  const person = account(ctx.gm, body);
+  if (isRecord(body) && body.role === 'player') {
+    const role = await server.store.joinPlayer(found.room.id, person, server.now());
+    const room = (await server.store.getById(found.room.id)) ?? found.room;
+    return ok({ ...roomBody(room, roomCode), role });
+  }
+  await server.store.addGm(found.room.id, person);
   const room = (await server.store.getById(found.room.id)) ?? found.room;
-  return ok(roomBody(room, roomCode));
+  return ok({ ...roomBody(room, roomCode), role: 'gm' });
+}
+
+async function listRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  const joined = await server.store.listFor(ctx.gm.userId);
+  return ok({
+    rooms: joined.map(({ room, role }) => ({
+      roomId: room.id,
+      roomName: room.name,
+      roomCode: room.code,
+      role,
+    })),
+  });
 }
 
 async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult> {

@@ -13,6 +13,15 @@ export type GmAccount = {
   name: string;
 };
 
+export type RoomMember = {
+  userId: string;
+  email: string;
+  name: string;
+  role: 'gm' | 'player';
+  joinedAt: string;
+  leftAt: string | null;
+};
+
 export type RoomRow = {
   id: string;
   name: string;
@@ -22,6 +31,7 @@ export type RoomRow = {
   expiresAt: string;
   document: RoomDocument;
   gms: GmAccount[];
+  members: RoomMember[];
 };
 
 export function emptyDocument(): RoomDocument {
