@@ -54,7 +54,15 @@ const PIPS = [
   ],
 ];
 
-export function DiceRoller({ onClose, readOnly = false }: { onClose: () => void; readOnly?: boolean }) {
+export function DiceRoller({
+  onClose,
+  readOnly = false,
+  shown = null,
+}: {
+  onClose: () => void;
+  readOnly?: boolean;
+  shown?: DiceRoll | null;
+}) {
   const [count, setCount] = useState(MIN_DICE);
   const [faces, setFaces] = useState<number[]>([1]);
   const [result, setResult] = useState<DiceRoll | null>(null);
@@ -89,6 +97,13 @@ export function DiceRoller({ onClose, readOnly = false }: { onClose: () => void;
     },
     [],
   );
+
+  useEffect(() => {
+    if (!shown) return;
+    setCount(shown.count);
+    setFaces(shown.faces);
+    setResult(shown);
+  }, [shown]);
 
   function changeCount(next: number) {
     if (readOnly || locked.current) return;
