@@ -12,7 +12,8 @@ export type RoomCall = { status: number; body: unknown };
 
 export type RoomClient = {
   checkRoomCode(roomCode: string): Promise<RoomCall>;
-  createRoom(): Promise<RoomCall>;
+  createRoom(name: string): Promise<RoomCall>;
+  listRooms(): Promise<RoomCall>;
   generateRoomCode(roomCode: string): Promise<RoomCall>;
   closeRoomCode(roomCode: string): Promise<RoomCall>;
   saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
@@ -41,10 +42,13 @@ export function createRoomClient(
   return {
     checkRoomCode(roomCode) {
       assertCode(roomCode);
-      return post(endpoints.checkRoomCode, { roomCode });
+      return post(endpoints.checkRoomCode, { roomCode, role: auth.role ?? 'player' });
     },
-    createRoom() {
-      return post(endpoints.generateRoomCode, { create: true });
+    createRoom(name) {
+      return post(endpoints.generateRoomCode, { create: true, name });
+    },
+    listRooms() {
+      return post(endpoints.listRooms, {});
     },
     generateRoomCode(roomCode) {
       assertCode(roomCode);

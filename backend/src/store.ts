@@ -1,4 +1,4 @@
-import { addOneYear, emptyDocument, isRoomDocument, type GmAccount, type RoomDocument, type RoomRow } from './room.ts';
+import { addOneYear, emptyDocument, isRoomDocument, type GmAccount, type RoomDocument, type RoomMember, type RoomRow } from './room.ts';
 
 export type CodeLookup =
   | { state: 'active'; room: RoomRow }
@@ -6,13 +6,15 @@ export type CodeLookup =
   | { state: 'unknown' };
 
 export type RoomStore = {
-  create(now: Date): Promise<RoomRow>;
+  create(now: Date, name?: string): Promise<RoomRow>;
   getById(id: string): Promise<RoomRow | null>;
   list(): Promise<RoomRow[]>;
   issueCode(roomId: string, code: string, now: Date): Promise<RoomRow>;
   closeCode(roomId: string, now: Date): Promise<RoomRow>;
   lookupCode(code: string): Promise<CodeLookup>;
   addGm(roomId: string, gm: GmAccount): Promise<void>;
+  joinPlayer(roomId: string, gm: GmAccount, now: Date): Promise<'gm' | 'player'>;
+  listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
   isGm(roomId: string, userId: string): Promise<boolean>;
   saveDocument(
     roomId: string,
@@ -41,16 +43,18 @@ export class MemoryRoomStore implements RoomStore {
     this.ids = ids ?? randomId;
   }
 
-  async create(now: Date): Promise<RoomRow> {
+  async create(now: Date, name = ''): Promise<RoomRow> {
     const createdAt = now.toISOString();
     const row: RoomRow = {
       id: this.ids(),
+      name,
       code: null,
       createdAt,
       updatedAt: createdAt,
       expiresAt: addOneYear(now).toISOString(),
       document: emptyDocument(),
       gms: [],
+      members: [],
     };
     this.rows.set(row.id, clone(row));
     return clone(row);
@@ -104,6 +108,47 @@ export class MemoryRoomStore implements RoomStore {
       return;
     }
     row.gms.push({ userId: gm.userId, email: gm.email, name });
+    remember(row, { userId: gm.userId, email: gm.email, name, role: 'gm', joinedAt: row.createdAt, leftAt: null });
+  }
+
+  async joinPlayer(roomId: string, gm: GmAccount, now: Date): Promise<'gm' | 'player'> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    const name = gm.name.trim();
+    const existing = row.members.find((member) => member.userId === gm.userId);
+    if (existing && existing.leftAt === null && existing.role === 'gm') return 'gm';
+    if (existing && existing.leftAt === null) {
+      existing.email = gm.email;
+      if (name !== '') existing.name = name;
+      return 'player';
+    }
+    if (existing) {
+      existing.email = gm.email;
+      if (name !== '') existing.name = name;
+      existing.role = 'player';
+      existing.leftAt = null;
+      existing.joinedAt = now.toISOString();
+      return 'player';
+    }
+    row.members.push({
+      userId: gm.userId,
+      email: gm.email,
+      name,
+      role: 'player',
+      joinedAt: now.toISOString(),
+      leftAt: null,
+    });
+    return 'player';
+  }
+
+  async listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]> {
+    const listed = [];
+    for (const row of this.rows.values()) {
+      const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
+      if (!member) continue;
+      listed.push({ room: clone(row), role: member.role });
+    }
+    return listed;
   }
 
   async isGm(roomId: string, userId: string): Promise<boolean> {
@@ -172,12 +217,13 @@ export function createPostgrestRoomStore(options: {
   };
 
   return {
-    async create(now) {
+    async create(now, name = '') {
       const createdAt = now.toISOString();
       const rows = await request(fetchImpl, `${base}/rest/v1/rooms`, {
         method: 'POST',
         headers: { ...headers, prefer: 'return=representation' },
         body: JSON.stringify({
+          name,
           code: null,
           created_at: createdAt,
           updated_at: createdAt,
@@ -283,6 +329,39 @@ export function createPostgrestRoomStore(options: {
       );
       return Array.isArray(body) && body.length > 0;
     },
+    async joinPlayer(roomId, gm, now) {
+      if (await this.isGm(roomId, gm.userId)) return 'gm';
+      await send(fetchImpl, `${base}/rest/v1/room_members`, {
+        method: 'POST',
+        headers: { ...headers, prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({
+          room_id: roomId,
+          user_id: gm.userId,
+          email: gm.email,
+          name: gm.name.trim(),
+          role: 'player',
+          joined_at: now.toISOString(),
+          left_at: null,
+        }),
+      });
+      return 'player';
+    },
+    async listFor(userId) {
+      const memberships = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}&left_at=is.null&select=room_id,role`,
+        { method: 'GET', headers },
+      );
+      if (!Array.isArray(memberships)) return [];
+      const listed = [];
+      for (const membership of memberships) {
+        if (!isRecord(membership) || typeof membership.room_id !== 'string') continue;
+        const room = await this.getById(membership.room_id);
+        if (!room) continue;
+        listed.push({ room, role: membership.role === 'gm' ? 'gm' as const : 'player' as const });
+      }
+      return listed;
+    },
     async saveDocument(roomId, expectedUpdatedAt, document, now) {
       const rows = await request(
         fetchImpl,
@@ -347,6 +426,7 @@ export function roomStoreFromEnv(env: Record<string, string | undefined>, fetchI
 
 type DbRoom = {
   id: string;
+  name?: string;
   code: string | null;
   created_at: string;
   updated_at: string;
@@ -390,6 +470,7 @@ function readDb(value: unknown): DbRoom {
   if (!isRoomDocument(value.document)) throw new Error('The room database returned an unreadable document.');
   return {
     id: value.id,
+    name: typeof value.name === 'string' ? value.name : '',
     code: value.code,
     created_at: value.created_at,
     updated_at: value.updated_at,
@@ -401,18 +482,21 @@ function readDb(value: unknown): DbRoom {
 function fromDb(row: DbRoom): RoomRow {
   return {
     id: row.id,
+    name: row.name ?? '',
     code: row.code,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,
     document: row.document,
     gms: [],
+    members: [],
   };
 }
 
 function clone(row: RoomRow): RoomRow {
   return {
     id: row.id,
+    name: row.name,
     code: row.code,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -424,7 +508,19 @@ function clone(row: RoomRow): RoomRow {
       dice: row.document.dice,
     },
     gms: row.gms.map((gm) => ({ ...gm })),
+    members: row.members.map((member) => ({ ...member })),
   };
+}
+
+function remember(row: RoomRow, member: RoomMember): void {
+  const existing = row.members.find((item) => item.userId === member.userId);
+  if (existing) {
+    existing.email = member.email;
+    if (member.name !== '') existing.name = member.name;
+    if (existing.leftAt === null) existing.role = member.role;
+    return;
+  }
+  row.members.push(member);
 }
 
 function readGm(value: unknown): GmAccount[] {

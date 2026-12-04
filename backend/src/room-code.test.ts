@@ -14,7 +14,7 @@ describe('room code', () => {
   it('issues a code from the alphabet, then checks it', async () => {
     resetServer();
     configureServer({ random: indexes(0), now: () => NOW });
-    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     assert.equal(created.status, 200);
     const body = record(created.body);
     assert.equal(body.roomCode, '222222');
@@ -31,7 +31,7 @@ describe('room code', () => {
   it('disables the previous code when a GM generates a new one', async () => {
     resetServer();
     configureServer({ random: indexesFrom([...Array(6).fill(0), ...Array(6).fill(1)]), now: () => NOW });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const rotated = await handle(endpoints.generateRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(record(rotated.body).roomCode, '333333');
     assert.equal(record(rotated.body).previousCode, '222222');
@@ -45,7 +45,7 @@ describe('room code', () => {
   it('closes the current code and leaves the room in place', async () => {
     resetServer();
     configureServer({ random: indexes(0), now: () => NOW });
-    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const roomId = record(created.body).roomId;
     const closed = await handle(endpoints.closeRoomCode, { roomCode: '222222' }, { gm });
     assert.equal(closed.status, 200);
@@ -61,8 +61,8 @@ describe('room code', () => {
     resetServer();
     const drawn = [...Array(12).fill(0), ...Array(6).fill(1)];
     configureServer({ random: indexesFrom(drawn), now: () => NOW });
-    await handle(endpoints.generateRoomCode, { create: true }, { gm });
-    const second = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
+    const second = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     assert.equal(record(second.body).roomCode, '333333');
   });
 

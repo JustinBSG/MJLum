@@ -600,7 +600,7 @@ export default function SessionScreen() {
                               : "現時牌局"}
               </ThemedText>
             </View>
-            <Action label="首頁" onPress={() => router.replace("/")} />
+            <Action label="返回牌局室" onPress={() => router.replace("/")} />
             {panel && panel !== "draw" && panel !== "undo" ? (
               <Action
                 label="返回"

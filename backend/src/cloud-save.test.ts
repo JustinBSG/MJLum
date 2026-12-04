@@ -16,7 +16,7 @@ describe('cloud save', () => {
       random: () => 0,
       now: () => new Date(times[Math.min(tick++, times.length - 1)] ?? times[0]!),
     });
-    const created = await handle(endpoints.generateRoomCode, { create: true }, { gm });
+    const created = await handle(endpoints.generateRoomCode, { create: true, name: '星期五' }, { gm });
     const updatedAt = text(record(created.body).updatedAt);
     const document = { ...emptyDocument(), open: { id: 'game-1' } };
     const saved = await handle(

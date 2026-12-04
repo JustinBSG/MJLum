@@ -5,6 +5,7 @@ export const ROOM_CODE_LENGTH = 6;
 
 export const endpoints = {
   checkRoomCode: 'check-room-code',
+  listRooms: 'list-rooms',
   generateRoomCode: 'generate-room-code',
   closeRoomCode: 'close-room-code',
   saveGame: 'save-game',
