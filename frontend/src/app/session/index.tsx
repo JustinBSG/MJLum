@@ -37,7 +37,7 @@ import { boundRoom, subscribeBinding, bindingRevision } from "@/cloud-binding";
 import { roomMembers, subscribeMembers, roomDice } from "@/entry/room-data";
 import { currentRoom } from "@/entry/current-room";
 import { stayLabel, leftMemberIds } from "@/entry/stay";
-import {  SAVED_RECORD,  cloudSaveFailure } from "@/entry/save-status";
+import {    cloudSaveFailure } from "@/entry/save-status";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
@@ -113,7 +113,6 @@ function SessionScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [more, setMore] = useState(false);
   const [special, setSpecial] = useState(false);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
   const leftNames = leftMemberIds({ members });
@@ -204,7 +203,6 @@ function SessionScreen() {
       await write();
       setSession(next);
 
-      setSavedNotice(SAVED_RECORD);
       return true;
     } catch (error) {
       if (cloudSaveFailure(error) === "conflict") {
@@ -364,7 +362,7 @@ function SessionScreen() {
 
   function openWin() {
     setSpecial(false);
-    setSavedNotice(null);
+
     setWinnerId(null);
     setFanText("");
     setPayer(null);
@@ -558,7 +556,7 @@ function SessionScreen() {
     });
     if (next === session) return;
     setPanel(null);
-    setSavedNotice("已記錄這手，分數已更新。");
+
     await persist(next);
   }
 
@@ -656,14 +654,7 @@ function SessionScreen() {
           </View>
           {panel === null || panel === "draw" || panel === "undo" ? (
             <>
-              {savedNotice ? (
-                <ThemedText
-                  accessibilityLiveRegion="polite"
-                  style={styles.notice}
-                >
-                  {savedNotice}
-                </ThemedText>
-              ) : null}
+
 
               {panel === null ? (
                 <Choice

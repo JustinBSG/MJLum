@@ -23,7 +23,7 @@ export function LoadingScreen() {
       <View
         style={styles.status}
         accessibilityRole="progressbar"
-        accessibilityLabel="正在讀取本機牌局"
+        accessibilityLabel="正在準備牌桌…"
       >
         <ActivityIndicator color={palette.primary} />
         <ThemedText type="small" themeColor="textSecondary">
