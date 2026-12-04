@@ -24,13 +24,14 @@ export type RoomStore = {
   setMemberRole(roomId: string, userId: string, role: 'gm' | 'player', actorId: string): Promise<'ok' | 'missing' | 'last-gm'>;
   kickMember(roomId: string, userId: string, now: Date, confirm: boolean, actorId: string): Promise<'kicked' | 'confirm' | 'deleted' | 'absent'>;
   listMembers(roomId: string): Promise<RoomMember[]>;
-  clearHistory(roomId: string, now: Date): Promise<RoomRow>;
+  clearHistory(roomId: string, now: Date, actorId: string): Promise<RoomRow>;
   isGm(roomId: string, userId: string): Promise<boolean>;
   saveDocument(
     roomId: string,
     expectedUpdatedAt: string,
     document: RoomDocument,
     now: Date,
+    actorId?: string,
   ): Promise<{ status: 'saved'; room: RoomRow } | { status: 'conflict'; room: RoomRow }>;
   recordRefused(roomId: string, entry: RefusedSave): Promise<void>;
   deleteRoom(roomId: string): Promise<void>;
@@ -548,22 +549,18 @@ export function createPostgrestRoomStore(options: {
         }];
       });
     },
-    async clearHistory(roomId, now) {
+    async clearHistory(roomId, now, actorId) {
       const room = await this.getById(roomId);
       if (!room) throw new Error('Unknown room.');
-      const saved = await this.saveDocument(roomId, room.updatedAt, { ...room.document, archived: [] }, now);
+      const saved = await this.saveDocument(roomId, room.updatedAt, { ...room.document, archived: [] }, now, actorId);
+      if (saved.status === 'conflict') throw new Error('The room changed; reload before clearing history.');
       return saved.room;
     },
-    async saveDocument(roomId, expectedUpdatedAt, document, now) {
-      const rows = await request(
-        fetchImpl,
-        `${base}/rest/v1/rooms?id=eq.${encodeURIComponent(roomId)}&updated_at=eq.${encodeURIComponent(expectedUpdatedAt)}`,
-        {
-          method: 'PATCH',
-          headers: { ...headers, prefer: 'return=representation' },
-          body: JSON.stringify({ document, updated_at: now.toISOString() }),
-        },
-      );
+    async saveDocument(roomId, expectedUpdatedAt, document, _now, actorId) {
+      const rows = await request(fetchImpl, `${base}/rest/v1/rpc/save_room_document`, {
+        method: 'POST', headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({ p_room: roomId, p_user: actorId, p_expected: expectedUpdatedAt, p_document: document }),
+      });
       const saved = rows[0];
       if (saved) return { status: 'saved' as const, room: fromDb(saved) };
       const current = await this.getById(roomId);

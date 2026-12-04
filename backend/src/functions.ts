@@ -178,7 +178,7 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
     return invalid('The game document is unreadable.');
   }
   if (!isRoomDocument(parsed)) return invalid('The game document is unreadable.');
-  const saved = await server.store.saveDocument(found.room.id, save.updatedAt, parsed, server.now());
+  const saved = await server.store.saveDocument(found.room.id, save.updatedAt, parsed, server.now(), ctx.gm!.userId);
   if (saved.status === 'conflict') {
     return {
       status: 409,
@@ -307,7 +307,7 @@ async function clearHistory(body: unknown, ctx: CallContext): Promise<HandlerRes
   const denied = await requireMember(roomId, ctx);
   if (denied) return denied;
   const room = await server.store.getById(roomId);
-  const cleared = await server.store.clearHistory(roomId, server.now());
+  const cleared = await server.store.clearHistory(roomId, server.now(), ctx.gm!.userId);
   if (room) await tell(room, 'history');
   return ok({ ...roomBody(cleared, cleared.code ?? ''), cleared: true });
 }
