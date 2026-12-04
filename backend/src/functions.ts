@@ -44,6 +44,8 @@ const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promis
   [endpoints.saveGame]: saveGame,
   [endpoints.deleteRoom]: deleteRoom,
   [endpoints.expireRooms]: expireRooms,
+  [endpoints.renameAccount]: renameAccount,
+  [endpoints.deleteAccount]: deleteAccount,
 };
 
 export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
@@ -83,6 +85,21 @@ async function joinByShare(token: string, body: unknown, ctx: CallContext): Prom
   const role = await server.store.joinPlayer(found.room.id, account(ctx.gm, body), server.now());
   const room = (await server.store.getById(found.room.id)) ?? found.room;
   return ok({ ...roomBody(room, room.code ?? ''), role });
+}
+
+async function renameAccount(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  if (!isRecord(body) || typeof body.name !== 'string') return invalid('The account name is required and is under 20 characters.');
+  const name = roomName(body.name);
+  if (name === null) return invalid('The account name is required and is under 20 characters.');
+  await server.store.renameAccount(ctx.gm.userId, name);
+  return ok({ name });
+}
+
+async function deleteAccount(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  await server.store.leaveAll(ctx.gm.userId, server.now());
+  return ok({ deleted: true });
 }
 
 async function listRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {

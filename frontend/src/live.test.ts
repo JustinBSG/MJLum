@@ -41,6 +41,8 @@ function fakeClient(status: number): RoomClient {
     createRoom: async () => ({ status: 500, body: {} }),
     listRooms: async () => ({ status: 500, body: {} }),
     joinByShare: async () => ({ status: 500, body: {} }),
+    renameAccount: async () => ({ status: 500, body: {} }),
+    deleteAccount: async () => ({ status: 500, body: {} }),
     generateRoomCode: async () => ({ status: 500, body: {} }),
     closeRoomCode: async () => ({ status: 500, body: {} }),
     saveGame: async () => ({ status: 500, body: {} }),

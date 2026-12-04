@@ -18,6 +18,8 @@ export type RoomStore = {
   addGm(roomId: string, gm: GmAccount): Promise<void>;
   joinPlayer(roomId: string, gm: GmAccount, now: Date): Promise<'gm' | 'player'>;
   listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
+  renameAccount(userId: string, name: string): Promise<void>;
+  leaveAll(userId: string, now: Date): Promise<void>;
   isGm(roomId: string, userId: string): Promise<boolean>;
   saveDocument(
     roomId: string,
@@ -179,6 +181,37 @@ export class MemoryRoomStore implements RoomStore {
       listed.push({ room: clone(row), role: member.role });
     }
     return listed;
+  }
+
+  async renameAccount(userId: string, name: string): Promise<void> {
+    for (const row of this.rows.values()) {
+      for (const member of row.members) {
+        if (member.userId === userId) member.name = name;
+      }
+      for (const gm of row.gms) {
+        if (gm.userId === userId) gm.name = name;
+      }
+    }
+  }
+
+  async leaveAll(userId: string, now: Date): Promise<void> {
+    const leftAt = now.toISOString();
+    for (const row of this.rows.values()) {
+      const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
+      if (!member) continue;
+      const wasGm = member.role === 'gm';
+      member.leftAt = leftAt;
+      row.gms = row.gms.filter((gm) => gm.userId !== userId);
+      if (!wasGm) continue;
+      const stillGm = row.members.some((item) => item.leftAt === null && item.role === 'gm');
+      if (stillGm) continue;
+      const next = row.members
+        .filter((item) => item.leftAt === null && item.role === 'player')
+        .sort((left, right) => left.joinedAt.localeCompare(right.joinedAt))[0];
+      if (!next) continue;
+      next.role = 'gm';
+      row.gms.push({ userId: next.userId, email: next.email, name: next.name });
+    }
   }
 
   async isGm(roomId: string, userId: string): Promise<boolean> {
@@ -428,6 +461,49 @@ export function createPostgrestRoomStore(options: {
       }
       return listed;
     },
+    async renameAccount(userId, name) {
+      const patch = {
+        method: 'PATCH',
+        headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({ name }),
+      };
+      await send(fetchImpl, `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}`, patch);
+      await send(fetchImpl, `${base}/rest/v1/room_gms?user_id=eq.${encodeURIComponent(userId)}`, patch);
+    },
+    async leaveAll(userId, now) {
+      const memberships = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}&left_at=is.null&select=room_id,role`,
+        { method: 'GET', headers },
+      );
+      const seen = new Set<string>();
+      if (Array.isArray(memberships)) {
+        for (const membership of memberships) {
+          if (!isRecord(membership) || typeof membership.room_id !== 'string') continue;
+          seen.add(membership.room_id);
+          await send(
+            fetchImpl,
+            `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(membership.room_id)}&user_id=eq.${encodeURIComponent(userId)}`,
+            {
+              method: 'PATCH',
+              headers: { ...headers, prefer: 'return=representation' },
+              body: JSON.stringify({ left_at: now.toISOString() }),
+            },
+          );
+          if (membership.role === 'gm') await dropGm(fetchImpl, base, headers, membership.room_id, userId);
+        }
+      }
+      const gms = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_gms?user_id=eq.${encodeURIComponent(userId)}&select=room_id`,
+        { method: 'GET', headers },
+      );
+      if (!Array.isArray(gms)) return;
+      for (const gm of gms) {
+        if (!isRecord(gm) || typeof gm.room_id !== 'string' || seen.has(gm.room_id)) continue;
+        await dropGm(fetchImpl, base, headers, gm.room_id, userId);
+      }
+    },
     async saveDocument(roomId, expectedUpdatedAt, document, now) {
       const rows = await request(
         fetchImpl,
@@ -594,6 +670,52 @@ function remember(row: RoomRow, member: RoomMember): void {
 function readGm(value: unknown): GmAccount[] {
   if (!isRecord(value) || typeof value.user_id !== 'string' || typeof value.email !== 'string') return [];
   return [{ userId: value.user_id, email: value.email, name: typeof value.name === 'string' ? value.name : '' }];
+}
+
+async function dropGm(
+  fetchImpl: FetchLike,
+  base: string,
+  headers: Record<string, string>,
+  roomId: string,
+  userId: string,
+): Promise<void> {
+  await send(
+    fetchImpl,
+    `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
+    { method: 'DELETE', headers: { ...headers, prefer: 'return=representation' } },
+  );
+  const remaining = await send(
+    fetchImpl,
+    `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&select=user_id`,
+    { method: 'GET', headers },
+  );
+  if (Array.isArray(remaining) && remaining.length > 0) return;
+  const players = await send(
+    fetchImpl,
+    `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&left_at=is.null&role=eq.player&order=joined_at.asc&limit=1&select=user_id,email,name`,
+    { method: 'GET', headers },
+  );
+  const next = Array.isArray(players) ? players[0] : undefined;
+  if (!isRecord(next) || typeof next.user_id !== 'string') return;
+  await send(
+    fetchImpl,
+    `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(next.user_id)}`,
+    {
+      method: 'PATCH',
+      headers: { ...headers, prefer: 'return=representation' },
+      body: JSON.stringify({ role: 'gm' }),
+    },
+  );
+  await send(fetchImpl, `${base}/rest/v1/room_gms`, {
+    method: 'POST',
+    headers: { ...headers, prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({
+      room_id: roomId,
+      user_id: next.user_id,
+      email: typeof next.email === 'string' ? next.email : '',
+      name: typeof next.name === 'string' ? next.name : '',
+    }),
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

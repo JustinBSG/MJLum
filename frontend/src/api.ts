@@ -15,6 +15,8 @@ export type RoomClient = {
   createRoom(name: string): Promise<RoomCall>;
   listRooms(): Promise<RoomCall>;
   joinByShare(token: string): Promise<RoomCall>;
+  renameAccount(name: string): Promise<RoomCall>;
+  deleteAccount(): Promise<RoomCall>;
   generateRoomCode(roomCode: string): Promise<RoomCall>;
   closeRoomCode(roomCode: string): Promise<RoomCall>;
   saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
@@ -53,6 +55,12 @@ export function createRoomClient(
     },
     joinByShare(token) {
       return post(endpoints.checkRoomCode, { shareToken: token, role: auth.role ?? 'player' });
+    },
+    renameAccount(name) {
+      return post(endpoints.renameAccount, { name });
+    },
+    deleteAccount() {
+      return post(endpoints.deleteAccount, {});
     },
     generateRoomCode(roomCode) {
       assertCode(roomCode);
