@@ -20,6 +20,11 @@ export type RoomStore = {
   listFor(userId: string): Promise<{ room: RoomRow; role: 'gm' | 'player' }[]>;
   renameAccount(userId: string, name: string): Promise<void>;
   leaveAll(userId: string, now: Date): Promise<void>;
+  leaveRoom(roomId: string, userId: string, now: Date): Promise<'left' | 'deleted' | 'absent'>;
+  setMemberRole(roomId: string, userId: string, role: 'gm' | 'player'): Promise<'ok' | 'missing' | 'last-gm'>;
+  kickMember(roomId: string, userId: string, now: Date, confirm: boolean): Promise<'kicked' | 'confirm' | 'deleted' | 'absent'>;
+  listMembers(roomId: string): Promise<RoomMember[]>;
+  clearHistory(roomId: string, now: Date): Promise<RoomRow>;
   isGm(roomId: string, userId: string): Promise<boolean>;
   saveDocument(
     roomId: string,
@@ -195,23 +200,60 @@ export class MemoryRoomStore implements RoomStore {
   }
 
   async leaveAll(userId: string, now: Date): Promise<void> {
-    const leftAt = now.toISOString();
-    for (const row of this.rows.values()) {
-      const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
-      if (!member) continue;
-      const wasGm = member.role === 'gm';
-      member.leftAt = leftAt;
-      row.gms = row.gms.filter((gm) => gm.userId !== userId);
-      if (!wasGm) continue;
-      const stillGm = row.members.some((item) => item.leftAt === null && item.role === 'gm');
-      if (stillGm) continue;
-      const next = row.members
-        .filter((item) => item.leftAt === null && item.role === 'player')
-        .sort((left, right) => left.joinedAt.localeCompare(right.joinedAt))[0];
-      if (!next) continue;
-      next.role = 'gm';
-      row.gms.push({ userId: next.userId, email: next.email, name: next.name });
+    for (const row of this.rows.values()) markLeft(row, userId, now);
+  }
+
+  async leaveRoom(roomId: string, userId: string, now: Date): Promise<'left' | 'deleted' | 'absent'> {
+    const row = this.rows.get(roomId);
+    if (!row) return 'absent';
+    const result = markLeft(row, userId, now);
+    if (result === 'empty') {
+      await this.deleteRoom(roomId);
+      return 'deleted';
     }
+    return result === 'absent' ? 'absent' : 'left';
+  }
+
+  async setMemberRole(roomId: string, userId: string, role: 'gm' | 'player'): Promise<'ok' | 'missing' | 'last-gm'> {
+    const row = this.rows.get(roomId);
+    const member = row?.members.find((item) => item.userId === userId && item.leftAt === null);
+    if (!row || !member) return 'missing';
+    if (role === 'player' && member.role === 'gm') {
+      const otherGm = row.members.some((item) => item.leftAt === null && item.role === 'gm' && item.userId !== userId);
+      if (!otherGm) return 'last-gm';
+      member.role = 'player';
+      row.gms = row.gms.filter((gm) => gm.userId !== userId);
+      return 'ok';
+    }
+    if (role === 'gm' && member.role !== 'gm') {
+      member.role = 'gm';
+      if (!row.gms.some((gm) => gm.userId === userId)) {
+        row.gms.push({ userId: member.userId, email: member.email, name: member.name });
+      }
+    }
+    return 'ok';
+  }
+
+  async kickMember(roomId: string, userId: string, now: Date, confirm: boolean): Promise<'kicked' | 'confirm' | 'deleted' | 'absent'> {
+    const row = this.rows.get(roomId);
+    const target = row?.members.find((item) => item.userId === userId && item.leftAt === null);
+    if (!row || !target) return 'absent';
+    const others = row.members.filter((item) => item.leftAt === null && item.userId !== userId);
+    if (others.length === 0 && !confirm) return 'confirm';
+    const result = await this.leaveRoom(roomId, userId, now);
+    return result === 'deleted' ? 'deleted' : result === 'absent' ? 'absent' : 'kicked';
+  }
+
+  async listMembers(roomId: string): Promise<RoomMember[]> {
+    const row = this.rows.get(roomId);
+    return row ? row.members.map((member) => ({ ...member })) : [];
+  }
+
+  async clearHistory(roomId: string, now: Date): Promise<RoomRow> {
+    const row = this.rows.get(roomId);
+    if (!row) throw new Error('Unknown room.');
+    const saved = await this.saveDocument(roomId, row.updatedAt, { ...row.document, archived: [] }, now);
+    return saved.room;
   }
 
   async isGm(roomId: string, userId: string): Promise<boolean> {
@@ -504,6 +546,102 @@ export function createPostgrestRoomStore(options: {
         await dropGm(fetchImpl, base, headers, gm.room_id, userId);
       }
     },
+    async leaveRoom(roomId, userId, now) {
+      const members = await this.listMembers(roomId);
+      const target = members.find((member) => member.userId === userId && member.leftAt === null);
+      if (!target) return 'absent';
+      const others = members.filter((member) => member.leftAt === null && member.userId !== userId);
+      await send(
+        fetchImpl,
+        `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, prefer: 'return=representation' },
+          body: JSON.stringify({ left_at: now.toISOString() }),
+        },
+      );
+      if (target.role === 'gm') await dropGm(fetchImpl, base, headers, roomId, userId);
+      if (others.length === 0) {
+        await this.deleteRoom(roomId);
+        return 'deleted';
+      }
+      return 'left';
+    },
+    async setMemberRole(roomId, userId, role) {
+      const members = await this.listMembers(roomId);
+      const member = members.find((item) => item.userId === userId && item.leftAt === null);
+      if (!member) return 'missing';
+      if (role === 'player' && member.role === 'gm') {
+        const otherGm = members.some((item) => item.leftAt === null && item.role === 'gm' && item.userId !== userId);
+        if (!otherGm) return 'last-gm';
+        await send(
+          fetchImpl,
+          `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
+          {
+            method: 'PATCH',
+            headers: { ...headers, prefer: 'return=representation' },
+            body: JSON.stringify({ role: 'player' }),
+          },
+        );
+        await send(
+          fetchImpl,
+          `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
+          { method: 'DELETE', headers: { ...headers, prefer: 'return=representation' } },
+        );
+        return 'ok';
+      }
+      if (role === 'gm' && member.role !== 'gm') {
+        await send(
+          fetchImpl,
+          `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
+          {
+            method: 'PATCH',
+            headers: { ...headers, prefer: 'return=representation' },
+            body: JSON.stringify({ role: 'gm' }),
+          },
+        );
+        await send(fetchImpl, `${base}/rest/v1/room_gms`, {
+          method: 'POST',
+          headers: { ...headers, prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ room_id: roomId, user_id: member.userId, email: member.email, name: member.name }),
+        });
+      }
+      return 'ok';
+    },
+    async kickMember(roomId, userId, now, confirm) {
+      const members = await this.listMembers(roomId);
+      const target = members.find((member) => member.userId === userId && member.leftAt === null);
+      if (!target) return 'absent';
+      const others = members.filter((member) => member.leftAt === null && member.userId !== userId);
+      if (others.length === 0 && !confirm) return 'confirm';
+      const result = await this.leaveRoom(roomId, userId, now);
+      return result === 'deleted' ? 'deleted' : 'kicked';
+    },
+    async listMembers(roomId) {
+      const rows = await send(
+        fetchImpl,
+        `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&select=user_id,email,name,role,joined_at,left_at`,
+        { method: 'GET', headers },
+      );
+      if (!Array.isArray(rows)) return [];
+      return rows.flatMap((row) => {
+        if (!isRecord(row) || typeof row.user_id !== 'string' || typeof row.email !== 'string') return [];
+        return [{
+          userId: row.user_id,
+          email: row.email,
+          name: typeof row.name === 'string' ? row.name : '',
+          role: row.role === 'gm' ? 'gm' as const : 'player' as const,
+          joinedAt: typeof row.joined_at === 'string' ? row.joined_at : '',
+          leftAt: typeof row.left_at === 'string' ? row.left_at : null,
+        }];
+      });
+    },
+    async clearHistory(roomId, now) {
+      const room = await this.getById(roomId);
+      if (!room) throw new Error('Unknown room.');
+      const saved = await this.saveDocument(roomId, room.updatedAt, { ...room.document, archived: [] }, now);
+      return saved.room;
+    },
     async saveDocument(roomId, expectedUpdatedAt, document, now) {
       const rows = await request(
         fetchImpl,
@@ -654,6 +792,26 @@ function clone(row: RoomRow): RoomRow {
     gms: row.gms.map((gm) => ({ ...gm })),
     members: row.members.map((member) => ({ ...member })),
   };
+}
+
+function markLeft(row: RoomRow, userId: string, now: Date): 'left' | 'empty' | 'absent' {
+  const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
+  if (!member) return 'absent';
+  const wasGm = member.role === 'gm';
+  member.leftAt = now.toISOString();
+  row.gms = row.gms.filter((gm) => gm.userId !== userId);
+  const active = row.members.filter((item) => item.leftAt === null);
+  if (active.length === 0) return 'empty';
+  if (wasGm && !active.some((item) => item.role === 'gm')) {
+    const next = active
+      .filter((item) => item.role === 'player')
+      .sort((left, right) => left.joinedAt.localeCompare(right.joinedAt))[0];
+    if (next) {
+      next.role = 'gm';
+      row.gms.push({ userId: next.userId, email: next.email, name: next.name });
+    }
+  }
+  return 'left';
 }
 
 function remember(row: RoomRow, member: RoomMember): void {

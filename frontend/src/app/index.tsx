@@ -8,7 +8,8 @@ import { ThemedText } from '@/components/themed-text';
 import { currentAccount } from '@/entry/account';
 import { readPublicConfig } from '@/entry/public-config';
 import { accountNameError } from '@/entry/profile';
-import { CODE_UNAVAILABLE, codeUnavailable, errorCode, listedRooms, type ListedRoom } from '@/entry/rooms';
+import { rememberRoom } from '@/entry/current-room';
+import { CODE_UNAVAILABLE, codeUnavailable, errorCode, listedRooms, openedRoom, type ListedRoom } from '@/entry/rooms';
 import { APP_LOCALE } from '@/locale';
 
 export default function JoinedRoomsScreen() {
@@ -45,10 +46,12 @@ export default function JoinedRoomsScreen() {
       return;
     }
     const result = await client.createRoom(roomName.trim());
-    if (result.status !== 200) {
+    const opened = openedRoom(result.body, 'gm');
+    if (result.status !== 200 || !opened) {
       setNotice('未能建立牌局室。');
       return;
     }
+    rememberRoom(opened);
     router.push('/table' as Href);
   }
 
@@ -69,10 +72,12 @@ export default function JoinedRoomsScreen() {
       setNotice(CODE_UNAVAILABLE);
       return;
     }
-    if (result.status !== 200) {
+    const opened = openedRoom(result.body, 'player');
+    if (result.status !== 200 || !opened) {
       setNotice('未能進入牌局室。');
       return;
     }
+    rememberRoom(opened);
     router.push('/table' as Href);
   }
 
@@ -91,7 +96,10 @@ export default function JoinedRoomsScreen() {
           <Action
             key={room.roomId}
             label={`${room.roomName} · ${room.role === 'gm' ? 'GM' : '玩家'}`}
-            onPress={() => router.push('/table' as Href)}
+            onPress={() => {
+              rememberRoom(room);
+              router.push('/table' as Href);
+            }}
           />
         ))
       )}

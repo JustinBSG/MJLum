@@ -17,6 +17,13 @@ export type RoomClient = {
   joinByShare(token: string): Promise<RoomCall>;
   renameAccount(name: string): Promise<RoomCall>;
   deleteAccount(): Promise<RoomCall>;
+  listMembers(roomId: string): Promise<RoomCall>;
+  leaveRoom(roomId: string): Promise<RoomCall>;
+  setMemberRole(roomId: string, userId: string, role: 'gm' | 'player'): Promise<RoomCall>;
+  kickMember(roomId: string, userId: string, confirm: boolean): Promise<RoomCall>;
+  clearHistory(roomId: string): Promise<RoomCall>;
+  issueRoomCode(roomId: string): Promise<RoomCall>;
+  deleteRoomById(roomId: string): Promise<RoomCall>;
   generateRoomCode(roomCode: string): Promise<RoomCall>;
   closeRoomCode(roomCode: string): Promise<RoomCall>;
   saveGame(body: { roomCode: string; updatedAt: string; document: string }): Promise<RoomCall>;
@@ -61,6 +68,27 @@ export function createRoomClient(
     },
     deleteAccount() {
       return post(endpoints.deleteAccount, {});
+    },
+    listMembers(roomId) {
+      return post(endpoints.listMembers, { roomId });
+    },
+    leaveRoom(roomId) {
+      return post(endpoints.leaveRoom, { roomId });
+    },
+    setMemberRole(roomId, userId, role) {
+      return post(endpoints.setMemberRole, { roomId, userId, role });
+    },
+    kickMember(roomId, userId, confirm) {
+      return post(endpoints.kickMember, { roomId, userId, confirm });
+    },
+    clearHistory(roomId) {
+      return post(endpoints.clearHistory, { roomId });
+    },
+    issueRoomCode(roomId) {
+      return post(endpoints.generateRoomCode, { roomId });
+    },
+    deleteRoomById(roomId) {
+      return post(endpoints.deleteRoom, { roomId });
     },
     generateRoomCode(roomCode) {
       assertCode(roomCode);

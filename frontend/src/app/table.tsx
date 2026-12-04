@@ -48,6 +48,7 @@ export default function HomeScreen() {
     <View style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
         <Action label="返回牌局室" onPress={() => router.replace("/")} />
+        <Action label="牌局室設定" onPress={() => router.push("/room-settings" as Href)} />
         <View style={styles.brand}>
           <BrandMark size={44} />
           <ThemedText style={{ fontWeight: "700", fontSize: 20 }}>

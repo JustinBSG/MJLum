@@ -13,6 +13,11 @@ export const endpoints = {
   expireRooms: 'expire-rooms',
   renameAccount: 'rename-account',
   deleteAccount: 'delete-account',
+  listMembers: 'list-members',
+  leaveRoom: 'leave-room',
+  setMemberRole: 'set-member-role',
+  kickMember: 'kick-member',
+  clearHistory: 'clear-history',
 } as const;
 
 export type EndpointName = (typeof endpoints)[keyof typeof endpoints];

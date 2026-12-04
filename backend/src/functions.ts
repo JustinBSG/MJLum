@@ -46,6 +46,11 @@ const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promis
   [endpoints.expireRooms]: expireRooms,
   [endpoints.renameAccount]: renameAccount,
   [endpoints.deleteAccount]: deleteAccount,
+  [endpoints.listMembers]: listMembers,
+  [endpoints.leaveRoom]: leaveRoom,
+  [endpoints.setMemberRole]: setMemberRole,
+  [endpoints.kickMember]: kickMember,
+  [endpoints.clearHistory]: clearHistory,
 };
 
 export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
@@ -128,6 +133,7 @@ async function generate(body: unknown, ctx: CallContext): Promise<HandlerResult>
     const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:${issued.updatedAt}`));
     return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: null });
   }
+  if (typeof body.roomId === 'string') return issueForRoom(body.roomId, ctx);
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
@@ -198,6 +204,7 @@ async function saveGame(body: unknown, ctx: CallContext): Promise<HandlerResult>
 }
 
 async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  if (isRecord(body) && typeof body.roomId === 'string' && readCode(body) === null) return deleteById(body.roomId, ctx);
   const roomCode = readCode(body);
   if (roomCode === null || !isRoomCode(roomCode)) return invalid('The room code is 6 characters from the room-code alphabet.');
   const found = await server.store.lookupCode(roomCode);
@@ -212,6 +219,17 @@ async function deleteRoom(body: unknown, ctx: CallContext): Promise<HandlerResul
   return ok({ roomId: found.room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
 }
 
+async function deleteById(roomId: string, ctx: CallContext): Promise<HandlerResult> {
+  const room = await server.store.getById(roomId);
+  if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
+  const denied = await requireMember(room.id, ctx);
+  if (denied) return denied;
+  const to = room.gms.map((gm) => gm.email);
+  await server.store.deleteRoom(room.id);
+  const mail = await server.mailer.sendRoomDeleted({ to, reason: 'manual', roomId: room.id });
+  return ok({ roomId: room.id, deleted: true, mail: mail.sent ? 'sent' : mail.reason });
+}
+
 async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
   if (ctx.cronAuthorized !== true) return fail(403, 'cron_unprovisioned', 'The one-year job is not authorized.');
   const due = await server.store.listExpired(server.now());
@@ -223,6 +241,84 @@ async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerRes
     expired.push({ roomId: room.id, mail: mail.sent ? 'sent' : mail.reason });
   }
   return ok({ expired });
+}
+
+async function listMembers(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null) return invalid('The room is required.');
+  const denied = await requireJoined(roomId, ctx);
+  if (denied) return denied;
+  const members = await server.store.listMembers(roomId);
+  return ok({
+    members: members.map((member) => ({
+      userId: member.userId,
+      name: member.name,
+      role: member.role,
+      joinedAt: member.joinedAt,
+      leftAt: member.leftAt,
+    })),
+  });
+}
+
+async function leaveRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null) return invalid('The room is required.');
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  const denied = await requireJoined(roomId, ctx);
+  if (denied) return denied;
+  const result = await server.store.leaveRoom(roomId, ctx.gm.userId, server.now());
+  if (result === 'absent') return fail(404, 'unknown_room', 'That room does not include this account.');
+  return ok({ deleted: result === 'deleted' });
+}
+
+async function setMemberRole(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null || !isRecord(body) || typeof body.userId !== 'string') return invalid('The room and the account are required.');
+  if (body.role !== 'gm' && body.role !== 'player') return invalid('The role is GM or player.');
+  const denied = await requireMember(roomId, ctx);
+  if (denied) return denied;
+  const result = await server.store.setMemberRole(roomId, body.userId, body.role);
+  if (result === 'missing') return fail(404, 'unknown_member', 'That account is not in the room.');
+  if (result === 'last-gm') return fail(409, 'last_gm', 'The room has to keep a GM.');
+  return ok({ userId: body.userId, role: body.role });
+}
+
+async function kickMember(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null || !isRecord(body) || typeof body.userId !== 'string') return invalid('The room and the account are required.');
+  const denied = await requireMember(roomId, ctx);
+  if (denied) return denied;
+  const result = await server.store.kickMember(roomId, body.userId, server.now(), body.confirm === true);
+  if (result === 'absent') return fail(404, 'unknown_member', 'That account is not in the room.');
+  if (result === 'confirm') return fail(409, 'confirm_delete', 'Kicking the last account deletes the room.');
+  return ok({ deleted: result === 'deleted' });
+}
+
+async function clearHistory(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null) return invalid('The room is required.');
+  const denied = await requireMember(roomId, ctx);
+  if (denied) return denied;
+  const cleared = await server.store.clearHistory(roomId, server.now());
+  return ok({ ...roomBody(cleared, cleared.code ?? ''), cleared: true });
+}
+
+async function issueForRoom(roomId: string, ctx: CallContext): Promise<HandlerResult> {
+  const room = await server.store.getById(roomId);
+  if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
+  const denied = await requireMember(room.id, ctx);
+  if (denied) return denied;
+  const issued = await issueFresh(room.id);
+  if (issued === null) return fail(503, 'code_exhausted', 'A room code could not be issued.');
+  const shared = await server.store.setShareToken(issued.id, shareToken(`${issued.id}:replace:${issued.updatedAt}`));
+  return ok({ ...roomBody(shared, shared.code ?? ''), previousCode: room.code });
+}
+
+async function requireJoined(roomId: string, ctx: CallContext): Promise<HandlerResult | null> {
+  if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
+  const joined = await server.store.listFor(ctx.gm.userId);
+  if (!joined.some((item) => item.room.id === roomId)) return fail(403, 'not_a_member', 'This account is not in the room.');
+  return null;
 }
 
 async function requireMember(roomId: string, ctx: CallContext): Promise<HandlerResult | null> {
@@ -257,6 +353,11 @@ function roomBody(room: RoomRow, roomCode: string): Record<string, unknown> {
     expiresAt: room.expiresAt,
     document: room.document,
   };
+}
+
+function readRoomId(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.roomId !== 'string' || body.roomId.trim() === '') return null;
+  return body.roomId;
 }
 
 function readCode(body: unknown): string | null {
