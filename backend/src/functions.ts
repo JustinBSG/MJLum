@@ -282,7 +282,7 @@ async function setMemberRole(body: unknown, ctx: CallContext): Promise<HandlerRe
   if (body.role !== 'gm' && body.role !== 'player') return invalid('The role is GM or player.');
   const denied = await requireMember(roomId, ctx);
   if (denied) return denied;
-  const result = await server.store.setMemberRole(roomId, body.userId, body.role);
+  const result = await server.store.setMemberRole(roomId, body.userId, body.role, ctx.gm!.userId);
   if (result === 'missing') return fail(404, 'unknown_member', 'That account is not in the room.');
   if (result === 'last-gm') return fail(409, 'last_gm', 'The room has to keep a GM.');
   return ok({ userId: body.userId, role: body.role });
@@ -293,7 +293,7 @@ async function kickMember(body: unknown, ctx: CallContext): Promise<HandlerResul
   if (roomId === null || !isRecord(body) || typeof body.userId !== 'string') return invalid('The room and the account are required.');
   const denied = await requireMember(roomId, ctx);
   if (denied) return denied;
-  const result = await server.store.kickMember(roomId, body.userId, server.now(), body.confirm === true);
+  const result = await server.store.kickMember(roomId, body.userId, server.now(), body.confirm === true, ctx.gm!.userId);
   if (result === 'absent') return fail(404, 'unknown_member', 'That account is not in the room.');
   if (result === 'confirm') return fail(409, 'confirm_delete', 'Kicking the last account deletes the room.');
   return ok({ deleted: result === 'deleted' });

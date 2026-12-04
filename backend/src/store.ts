@@ -21,8 +21,8 @@ export type RoomStore = {
   renameAccount(userId: string, name: string): Promise<void>;
   leaveAll(userId: string, now: Date): Promise<void>;
   leaveRoom(roomId: string, userId: string, now: Date): Promise<'left' | 'deleted' | 'absent'>;
-  setMemberRole(roomId: string, userId: string, role: 'gm' | 'player'): Promise<'ok' | 'missing' | 'last-gm'>;
-  kickMember(roomId: string, userId: string, now: Date, confirm: boolean): Promise<'kicked' | 'confirm' | 'deleted' | 'absent'>;
+  setMemberRole(roomId: string, userId: string, role: 'gm' | 'player', actorId: string): Promise<'ok' | 'missing' | 'last-gm'>;
+  kickMember(roomId: string, userId: string, now: Date, confirm: boolean, actorId: string): Promise<'kicked' | 'confirm' | 'deleted' | 'absent'>;
   listMembers(roomId: string): Promise<RoomMember[]>;
   clearHistory(roomId: string, now: Date): Promise<RoomRow>;
   isGm(roomId: string, userId: string): Promise<boolean>;
@@ -200,7 +200,7 @@ export class MemoryRoomStore implements RoomStore {
   }
 
   async leaveAll(userId: string, now: Date): Promise<void> {
-    for (const row of this.rows.values()) markLeft(row, userId, now);
+    for (const row of [...this.rows.values()]) await this.leaveRoom(row.id, userId, now);
   }
 
   async leaveRoom(roomId: string, userId: string, now: Date): Promise<'left' | 'deleted' | 'absent'> {
@@ -320,6 +320,13 @@ export function createPostgrestRoomStore(options: {
     authorization: `Bearer ${options.serviceRoleKey}`,
     'content-type': 'application/json',
   };
+
+  async function memberAction(roomId: string, actorId: string, action: string, userId: string, role: string | null, confirm: boolean, now: Date): Promise<unknown> {
+    return send(fetchImpl, `${base}/rest/v1/rpc/change_room_member`, {
+      method: 'POST', headers: { ...headers, prefer: 'return=representation' },
+      body: JSON.stringify({ p_room: roomId, p_actor: actorId, p_action: action, p_user: userId, p_role: role, p_confirm: confirm, p_now: now.toISOString() }),
+    });
+  }
 
   return {
     async create(now, name = '') {
@@ -471,21 +478,12 @@ export function createPostgrestRoomStore(options: {
       return Array.isArray(body) && body.length > 0;
     },
     async joinPlayer(roomId, gm, now) {
-      if (await this.isGm(roomId, gm.userId)) return 'gm';
-      await send(fetchImpl, `${base}/rest/v1/room_members`, {
-        method: 'POST',
-        headers: { ...headers, prefer: 'resolution=merge-duplicates' },
-        body: JSON.stringify({
-          room_id: roomId,
-          user_id: gm.userId,
-          email: gm.email,
-          name: gm.name.trim(),
-          role: 'player',
-          joined_at: now.toISOString(),
-          left_at: null,
-        }),
+      const role = await send(fetchImpl, `${base}/rest/v1/rpc/join_room_member`, {
+        method: 'POST', headers: { ...headers, prefer: 'return=representation' },
+        body: JSON.stringify({ p_room: roomId, p_user: gm.userId, p_email: gm.email, p_name: gm.name.trim(), p_now: now.toISOString() }),
       });
-      return 'player';
+      if (role !== 'gm' && role !== 'player') throw new Error('Unreadable membership role.');
+      return role;
     },
     async listFor(userId) {
       const memberships = await send(
@@ -513,109 +511,23 @@ export function createPostgrestRoomStore(options: {
       await send(fetchImpl, `${base}/rest/v1/room_gms?user_id=eq.${encodeURIComponent(userId)}`, patch);
     },
     async leaveAll(userId, now) {
-      const memberships = await send(
-        fetchImpl,
-        `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}&left_at=is.null&select=room_id,role`,
-        { method: 'GET', headers },
-      );
-      const seen = new Set<string>();
-      if (Array.isArray(memberships)) {
-        for (const membership of memberships) {
-          if (!isRecord(membership) || typeof membership.room_id !== 'string') continue;
-          seen.add(membership.room_id);
-          await send(
-            fetchImpl,
-            `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(membership.room_id)}&user_id=eq.${encodeURIComponent(userId)}`,
-            {
-              method: 'PATCH',
-              headers: { ...headers, prefer: 'return=representation' },
-              body: JSON.stringify({ left_at: now.toISOString() }),
-            },
-          );
-          if (membership.role === 'gm') await dropGm(fetchImpl, base, headers, membership.room_id, userId);
-        }
-      }
-      const gms = await send(
-        fetchImpl,
-        `${base}/rest/v1/room_gms?user_id=eq.${encodeURIComponent(userId)}&select=room_id`,
-        { method: 'GET', headers },
-      );
-      if (!Array.isArray(gms)) return;
-      for (const gm of gms) {
-        if (!isRecord(gm) || typeof gm.room_id !== 'string' || seen.has(gm.room_id)) continue;
-        await dropGm(fetchImpl, base, headers, gm.room_id, userId);
-      }
+      const memberships = await this.listFor(userId);
+      for (const { room } of memberships) await this.leaveRoom(room.id, userId, now);
     },
     async leaveRoom(roomId, userId, now) {
-      const members = await this.listMembers(roomId);
-      const target = members.find((member) => member.userId === userId && member.leftAt === null);
-      if (!target) return 'absent';
-      const others = members.filter((member) => member.leftAt === null && member.userId !== userId);
-      await send(
-        fetchImpl,
-        `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
-        {
-          method: 'PATCH',
-          headers: { ...headers, prefer: 'return=representation' },
-          body: JSON.stringify({ left_at: now.toISOString() }),
-        },
-      );
-      if (target.role === 'gm') await dropGm(fetchImpl, base, headers, roomId, userId);
-      if (others.length === 0) {
-        await this.deleteRoom(roomId);
-        return 'deleted';
-      }
-      return 'left';
+      const result = await memberAction(roomId, userId, 'leave', userId, null, true, now);
+      if (result === 'left' || result === 'deleted' || result === 'absent') return result;
+      throw new Error('Unreadable leave result.');
     },
-    async setMemberRole(roomId, userId, role) {
-      const members = await this.listMembers(roomId);
-      const member = members.find((item) => item.userId === userId && item.leftAt === null);
-      if (!member) return 'missing';
-      if (role === 'player' && member.role === 'gm') {
-        const otherGm = members.some((item) => item.leftAt === null && item.role === 'gm' && item.userId !== userId);
-        if (!otherGm) return 'last-gm';
-        await send(
-          fetchImpl,
-          `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
-          {
-            method: 'PATCH',
-            headers: { ...headers, prefer: 'return=representation' },
-            body: JSON.stringify({ role: 'player' }),
-          },
-        );
-        await send(
-          fetchImpl,
-          `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
-          { method: 'DELETE', headers: { ...headers, prefer: 'return=representation' } },
-        );
-        return 'ok';
-      }
-      if (role === 'gm' && member.role !== 'gm') {
-        await send(
-          fetchImpl,
-          `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
-          {
-            method: 'PATCH',
-            headers: { ...headers, prefer: 'return=representation' },
-            body: JSON.stringify({ role: 'gm' }),
-          },
-        );
-        await send(fetchImpl, `${base}/rest/v1/room_gms`, {
-          method: 'POST',
-          headers: { ...headers, prefer: 'resolution=merge-duplicates' },
-          body: JSON.stringify({ room_id: roomId, user_id: member.userId, email: member.email, name: member.name }),
-        });
-      }
-      return 'ok';
+    async setMemberRole(roomId, userId, role, actorId) {
+      const result = await memberAction(roomId, actorId, 'role', userId, role, false, new Date());
+      if (result === 'ok' || result === 'last-gm') return result;
+      return 'missing';
     },
-    async kickMember(roomId, userId, now, confirm) {
-      const members = await this.listMembers(roomId);
-      const target = members.find((member) => member.userId === userId && member.leftAt === null);
-      if (!target) return 'absent';
-      const others = members.filter((member) => member.leftAt === null && member.userId !== userId);
-      if (others.length === 0 && !confirm) return 'confirm';
-      const result = await this.leaveRoom(roomId, userId, now);
-      return result === 'deleted' ? 'deleted' : 'kicked';
+    async kickMember(roomId, userId, now, confirm, actorId) {
+      const result = await memberAction(roomId, actorId, 'kick', userId, null, confirm, now);
+      if (result === 'kicked' || result === 'confirm' || result === 'deleted' || result === 'absent') return result;
+      throw new Error('Unreadable kick result.');
     },
     async listMembers(roomId) {
       const rows = await send(
@@ -801,6 +713,15 @@ function clone(row: RoomRow): RoomRow {
 function markLeft(row: RoomRow, userId: string, now: Date): 'left' | 'empty' | 'absent' {
   const member = row.members.find((item) => item.userId === userId && item.leftAt === null);
   if (!member) return 'absent';
+  const open = row.document.open;
+  if (isRecord(open) && Array.isArray(open.players) && Array.isArray(open.seats)) {
+    const ids = new Set(open.players.filter((p) => isRecord(p) && p.accountId === userId).map((p) => (p as Record<string, unknown>).id));
+    row.document = { ...row.document, open: { ...open,
+      seats: open.seats.map((s) => isRecord(s) && ids.has(s.playerId) ? { ...s, playerId: null } : s),
+      dealerId: ids.has(open.dealerId) ? null : open.dealerId,
+    } };
+  }
+  row.updatedAt = new Date(Math.max(now.getTime(), Date.parse(row.updatedAt) + 1)).toISOString();
   const wasGm = member.role === 'gm';
   member.leftAt = now.toISOString();
   row.gms = row.gms.filter((gm) => gm.userId !== userId);
@@ -832,52 +753,6 @@ function remember(row: RoomRow, member: RoomMember): void {
 function readGm(value: unknown): GmAccount[] {
   if (!isRecord(value) || typeof value.user_id !== 'string' || typeof value.email !== 'string') return [];
   return [{ userId: value.user_id, email: value.email, name: typeof value.name === 'string' ? value.name : '' }];
-}
-
-async function dropGm(
-  fetchImpl: FetchLike,
-  base: string,
-  headers: Record<string, string>,
-  roomId: string,
-  userId: string,
-): Promise<void> {
-  await send(
-    fetchImpl,
-    `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(userId)}`,
-    { method: 'DELETE', headers: { ...headers, prefer: 'return=representation' } },
-  );
-  const remaining = await send(
-    fetchImpl,
-    `${base}/rest/v1/room_gms?room_id=eq.${encodeURIComponent(roomId)}&select=user_id`,
-    { method: 'GET', headers },
-  );
-  if (Array.isArray(remaining) && remaining.length > 0) return;
-  const players = await send(
-    fetchImpl,
-    `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&left_at=is.null&role=eq.player&order=joined_at.asc&limit=1&select=user_id,email,name`,
-    { method: 'GET', headers },
-  );
-  const next = Array.isArray(players) ? players[0] : undefined;
-  if (!isRecord(next) || typeof next.user_id !== 'string') return;
-  await send(
-    fetchImpl,
-    `${base}/rest/v1/room_members?room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(next.user_id)}`,
-    {
-      method: 'PATCH',
-      headers: { ...headers, prefer: 'return=representation' },
-      body: JSON.stringify({ role: 'gm' }),
-    },
-  );
-  await send(fetchImpl, `${base}/rest/v1/room_gms`, {
-    method: 'POST',
-    headers: { ...headers, prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify({
-      room_id: roomId,
-      user_id: next.user_id,
-      email: typeof next.email === 'string' ? next.email : '',
-      name: typeof next.name === 'string' ? next.name : '',
-    }),
-  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
