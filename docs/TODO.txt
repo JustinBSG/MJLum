@@ -5,6 +5,104 @@ Owner for provisioning: repository owner.
 User decision: no staging Supabase project or Cloudflare site exists yet. The user
 will handle setup later. No hosted deployment or live acceptance is claimed.
 
+V2/UAT RE-AUDIT FINDINGS
+-----------------------
+Audited v2/uat at 37c9b3a on 4 December 2026. Five automated regressions and
+two browser checks reproduced requirement gaps. The browser used the exported
+app with disposable local Auth and room data. Requirements are in
+docs/releases/v2.0.0.md and docs/features.md.
+
+[ ] R01 (High) Allow a joined player to fill a vacated seat.
+    Expected: A player who leaves keeps their balance and history, and an active,
+    unseated account can fill the seat so the game can continue.
+    Observed: After a seat is cleared, the substitution logic leaves it empty.
+    Code: frontend/src/session/session.ts (substitute).
+    Proposed fix: Accept vacant seats as valid destinations. Preserve the departed
+    player's record and use split semantics for a vacancy. Keep the inherit
+    option for occupied seats with an outgoing player.
+    Retest: Leave and kick a seated account, including the dealer. Refill the
+    seat, record the next hand, and verify balances, history, and undo/redo.
+
+[ ] R02 (High) Keep the save cover active until its request completes.
+    Expected: The active request blocks other actions until it settles.
+    Observed: While a save is pending, reporting a second attempt's rejection
+    switches the cover from saving to error and releases the lock.
+    Code: frontend/src/entry/mutations.ts (runMutation, reportMutationError).
+    Proposed fix: Give the active request ownership of save status. Ignore an
+    overlapping attempt's rejection for cover state while that request runs.
+    Retest: Delay the first response, attempt two more saves, and verify the
+    cover stays active and only one write runs until the response settles.
+
+[ ] R03 (High) Keep newer room data when an earlier save responds late.
+    Expected: Viewers and editing GMs keep the latest accepted room version.
+    Observed: After the client adopts live revision 3, the earlier successful
+    save for revision 2 can replace it in the repository.
+    Code: frontend/src/cloud-room.ts (commit, adoptLive).
+    Proposed fix: Apply the same room version check to save results, conflicts,
+    and live snapshots. Render the authoritative repository state after saving.
+    Retest: Deliver delayed HTTP 200 and 409 responses after a newer live update.
+    Verify the repository and the table still show the newer game.
+
+[ ] R04 (High) Keep current roles and invitations when room responses arrive
+    out of order.
+    Expected: The client reflects the latest role and invitation state.
+    Observed: A stale room read rolled the GM view back to player and restored
+    an old invitation code and token in client state. Separate server checks
+    passed for authorization and invalidation of old invites.
+    Code: frontend/src/entry/bind-room.ts (adoptRoomSnapshot).
+    Proposed fix: Check the room version before publishing the role, invitation,
+    or repository binding, including when the incoming role differs.
+    Retest: Deliver responses in both orders after promotion, demotion, invite
+    replacement, and invite closure. Verify the current role and invite persist.
+
+[ ] R05 (Medium) Keep the latest dice roll when a stale room read arrives.
+    Expected: Viewers see the latest stored roll.
+    Observed: An older same-role snapshot changed the client's dice total from six
+    back to one even though the room document version check refused the snapshot.
+    Code: frontend/src/entry/bind-room.ts (adoptRoomSnapshot, adoptDice call).
+    Proposed fix: Publish dice only when the matching room version is accepted.
+    Retest: Delay the older snapshot and verify a second client keeps the newer
+    roll, including after reconnecting.
+
+[ ] R06 (Medium) Add display controls to room history details.
+    Expected: History detail offers 順序 / 倒序 and 事件 / 分數 / 綜合, with
+    順序 and 事件 as defaults for the screen.
+    Observed: 查看牌局明細 displayed event rows and winner labels but provided
+    no order or display controls.
+    Code: frontend/src/app/history.tsx (LedgerTable render).
+    Proposed fix: Reuse the in-session ledger controls and keep their selections
+    in history screen state.
+    Retest: Try both orders and all three modes for an open game and an archived
+    game. Start a fresh visit to the history screen and verify the defaults.
+
+[ ] R07 (Low) Show only the game title in a named history row heading.
+    Expected: A named heading shows the title. An unnamed heading uses start time.
+    Observed: A named archive displayed both the title and start time.
+    Code: frontend/src/app/history.tsx (heading).
+    Proposed fix: Return the title when present and use formatted start time
+    only for the fallback.
+    Retest: Save and archive a named game, then try a game with its title cleared.
+
+Source review follow-ups (require targeted reproduction)
+
+[ ] S01 Check whether the saved-rule editor keeps a stale draft after a live
+    update. The editor reloads when its route or repository identity changes,
+    but a live update can change the data inside the existing repository.
+    Code: frontend/src/app/rules/edit.tsx and frontend/src/entry/bind-room.ts.
+    Retest: Edit the same saved rule as two GMs. Save one editor's change and
+    verify the other editor loads the kept rule and discards the outdated draft.
+    If reproduced, invalidate and reload the affected draft on the newer version.
+
+[ ] S02 Check whether the table shows the submitted session after the server
+    returns a different accepted session. The save handler renders its local
+    value after success. Code: frontend/src/app/session/index.tsx (storeRecord).
+    Retest: Return a server-normalized account name, then repeat with a newer
+    live update during the save. If reproduced, render the accepted repository
+    state as part of R03.
+
+STAGING DEPLOYMENT AND HOSTED ACCEPTANCE
+---------------------------------------
+
 [ ] Create a separate staging Supabase project and Cloudflare Worker/site.
     Do not reuse the Travel Bill Splitting database. Record public project/site
     identifiers in deployment notes; keep passwords and private keys out of Git.
