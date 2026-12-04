@@ -1,5 +1,5 @@
 import type { PublicConfig } from './config.ts';
-import { accountNameError, defaultLogo } from './entry/profile.ts';
+import { accountNameError, defaultLogo, graphemes } from './entry/profile.ts';
 
 export type GmSession = {
   userId: string;
@@ -102,6 +102,7 @@ export async function oauthSession(config: PublicConfig, hash: string, fetchImpl
 
 export async function saveProfile(config: PublicConfig, session: GmSession, name: string, logo = defaultLogo(name), fetchImpl: FetchLike = defaultFetch): Promise<GmSession> {
   if (accountNameError(name)) throw new Error('The name must contain 1–19 characters.');
+  if (graphemes(logo.trim()).length !== 1) throw new Error('The logo must be one character or emoji.');
   const response = await fetchImpl(`${config.url}/auth/v1/user`, {
     method: 'PUT', headers: { ...authHeaders(config), authorization: `Bearer ${session.accessToken}` },
     body: JSON.stringify({ data: { mjlum_name: name.trim(), mjlum_logo: logo } }),
