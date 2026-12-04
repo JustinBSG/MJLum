@@ -12,7 +12,7 @@ two browser checks reproduced requirement gaps. The browser used the exported
 app with disposable local Auth and room data. Requirements are in
 docs/releases/v2.0.0.md and docs/features.md.
 
-[ ] R01 (High) Allow a joined player to fill a vacated seat.
+[x] R01 (High) Allow a joined player to fill a vacated seat.
     Expected: A player who leaves keeps their balance and history, and an active,
     unseated account can fill the seat so the game can continue.
     Observed: After a seat is cleared, the substitution logic leaves it empty.

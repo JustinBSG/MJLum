@@ -14,6 +14,7 @@ import {
   ledgerLabels,
   ledgerLines,
   markPoolTransfer,
+  redoLatest,
   removePlayer,
   renamePlayer,
   reopenSession,
@@ -61,6 +62,26 @@ describe('starting a session', () => {
 });
 
 describe('roster and dealer', () => {
+  it('fills a vacated seat without transferring the departed player’s record', () => {
+    const scored = scoredSession();
+    const game = addReserve(scored, '戊家');
+    const outgoing = game.players[1]!;
+    const replacement = game.players.at(-1)!;
+    const vacant = {
+      ...game,
+      seats: game.seats.map((seat) => seat.index === 1 ? { ...seat, playerId: null } : seat),
+    };
+    const filled = substitute(vacant, replacement.id, 1, 'inherit');
+    assert.equal(filled.seats[1]?.playerId, replacement.id);
+    assert.deepEqual(filled.players[1], outgoing);
+    assert.equal(filled.players.at(-1)?.balance, '0');
+    assert.deepEqual(filled.ledger.at(-1)?.action, {
+      type: 'substitute', playerId: replacement.id, seatIndex: 1, mode: 'split',
+    });
+    assert.equal(undoLatest(filled).seats[1]?.playerId, null);
+    assert.equal(redoLatest(undoLatest(filled)).seats[1]?.playerId, replacement.id);
+  });
+
   it('keeps the leaving player’s balance and does not give it to the substitute', () => {
     const session = scoredSession();
     const reserve = addReserve(session, '戊家');

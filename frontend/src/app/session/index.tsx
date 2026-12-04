@@ -246,8 +246,8 @@ function SessionScreen() {
   }
 
   async function confirmSwap() {
-    if (!session || incomingId === null || seatIndex === null) return;
-    const next = substitute(session, incomingId, seatIndex, substituteMode);
+    if (!session || !incomingReserve || seatIndex === null) return;
+    const next = substitute(session, incomingReserve.id, seatIndex, canInherit ? substituteMode : 'split');
     if (next === session) return;
     setIncomingId(null);
     setSeatIndex(null);
@@ -565,6 +565,11 @@ function SessionScreen() {
     : new Set<string>();
   const reserves =
     session?.players.filter((player) => !seated.has(player.id)) ?? [];
+  const activeReserves = reserves.filter((player) =>
+    members.some((member) => member.userId === player.accountId && member.leftAt === null),
+  );
+  const incomingReserve = activeReserves.find((player) => player.id === incomingId);
+  const canInherit = Boolean(session?.seats.find((seat) => seat.index === seatIndex)?.playerId);
   const previewWinnerId = multi ? selectedWinnerId : winnerId;
   const previewFan = limitHand
     ? (session?.rules.maxFan ?? null)
@@ -1338,12 +1343,13 @@ function SessionScreen() {
                     return (
                       <Choice
                         key={seat.index}
-                        label={`座位 ${seat.index + 1} · ${player?.name ?? ""}`}
-                        onPress={() =>
+                        label={`座位 ${seat.index + 1} · ${player?.name ?? "空位"}`}
+                        onPress={() => {
+                          if (!player) setSubstituteMode('split');
                           setSeatIndex((current) =>
                             current === seat.index ? null : seat.index,
-                          )
-                        }
+                          );
+                        }}
                         selected={seatIndex === seat.index}
                       />
                     );
@@ -1360,14 +1366,14 @@ function SessionScreen() {
                   </ThemedText>
                   <ThemedText
                     style={styles.badge}
-                  >{`${reserves.length} 位`}</ThemedText>
+                  >{`${activeReserves.length} 位`}</ThemedText>
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   揀要換入嘅玩家，再按一次可取消。
                 </ThemedText>
-                {reserves.length > 0 ? (
+                {activeReserves.length > 0 ? (
                   <View style={styles.row}>
-                    {reserves.map((player) => (
+                    {activeReserves.map((player) => (
                       <Choice
                         key={player.id}
                         label={`${player.name} · ${stayLabel(leftNames.has(player.accountId ?? ""))}`}
@@ -1402,12 +1408,13 @@ function SessionScreen() {
               <Choice
                 label="繼承紀錄同分"
                 onPress={() => setSubstituteMode('inherit')}
-                selected={substituteMode === 'inherit'}
+                selected={canInherit && substituteMode === 'inherit'}
+                disabled={!canInherit}
               />
               <Choice
                 label="分開計分"
                 onPress={() => setSubstituteMode('split')}
-                selected={substituteMode === 'split'}
+                selected={!canInherit || substituteMode === 'split'}
               />
               <View style={styles.row}>
                 <Choice
@@ -1419,7 +1426,7 @@ function SessionScreen() {
                   label="確認換人"
                   primary
                   onPress={confirmSwap}
-                  disabled={playerLocked || incomingId === null || seatIndex === null}
+                  disabled={playerLocked || !incomingReserve || seatIndex === null}
                 />
               </View>
             </View>

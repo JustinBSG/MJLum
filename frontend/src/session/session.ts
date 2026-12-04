@@ -199,9 +199,10 @@ export type SubstituteMode = 'inherit' | 'split';
 export function substitute(session: Session, playerId: string, seatIndex: number, mode: SubstituteMode = 'split'): Session {
   const incoming = session.players.find((player) => player.id === playerId);
   const seat = session.seats.find((item) => item.index === seatIndex);
-  if (!incoming || !seat?.playerId) return session;
+  if (!incoming || !seat) return session;
   if (session.seats.some((item) => item.playerId === playerId)) return session;
   const leaving = session.players.find((player) => player.id === seat.playerId);
+  if (!leaving) mode = 'split';
   const players = session.players.map((player) => {
     if (mode === 'inherit' && leaving && player.id === playerId) return { ...player, ...recordOf(leaving) };
     if (mode === 'inherit' && leaving && player.id === leaving.id) return { ...cleared(player) };
