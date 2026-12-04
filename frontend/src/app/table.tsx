@@ -1,3 +1,4 @@
+import { currentRoom } from '@/entry/current-room';
 import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useSyncExternalStore, useState } from "react";
@@ -80,6 +81,7 @@ function HomeScreen() {
           {hasSession ? (
             <Action
               label="清除現局並開新局"
+              disabled={currentRoom()?.role !== "gm"}
               onPress={() => setClearPrompt(true)}
             />
           ) : null}
@@ -141,6 +143,7 @@ function HomeScreen() {
             <Action label="取消" onPress={() => setClearPrompt(false)} />
             <Action
               label="清除並開新局"
+              disabled={currentRoom()?.role !== "gm"}
               primary
               onPress={async () => {
                 await sessions.clearOpen();

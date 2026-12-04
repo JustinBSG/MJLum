@@ -37,7 +37,7 @@ import { boundRoom, subscribeBinding, bindingRevision } from "@/cloud-binding";
 import { roomMembers, subscribeMembers, roomDice } from "@/entry/room-data";
 import { currentRoom } from "@/entry/current-room";
 import { stayLabel } from "@/entry/stay";
-import { OFFLINE_RECORD, SAVED_RECORD, SAVING_RECORD, cloudSaveFailure } from "@/entry/save-status";
+import {  SAVED_RECORD,  cloudSaveFailure } from "@/entry/save-status";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { formatAmount, formatMultiplier, selfDrawAmount } from "@/rules/setup";
@@ -114,7 +114,6 @@ function SessionScreen() {
   const [more, setMore] = useState(false);
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const [savePhase, setSavePhase] = useState<"idle" | "saving" | "offline">("idle");
   const roomRevision = useSyncExternalStore(subscribeBinding, bindingRevision, bindingRevision);
   const members = useSyncExternalStore(subscribeMembers, roomMembers, roomMembers);
   const leftNames = new Set(members.filter((m) => m.leftAt !== null).map((m) => m.userId));
@@ -183,6 +182,7 @@ function SessionScreen() {
           return;
         }
         setSession(open);
+        setPanel(null);
       });
       return () => {
         live = false;
@@ -199,20 +199,20 @@ function SessionScreen() {
       setSession(next);
       return true;
     }
-    setSavePhase("saving");
+
     try {
       await write();
       setSession(next);
-      setSavePhase("idle");
+
       setSavedNotice(SAVED_RECORD);
       return true;
     } catch (error) {
       if (cloudSaveFailure(error) === "conflict") {
         setSession(await repo.getOpen());
-        setSavePhase("idle");
+
         return false;
       }
-      setSavePhase("offline");
+
       return false;
     }
   }
@@ -1959,18 +1959,6 @@ function SessionScreen() {
           />
         </View>
       ) : null}
-      <Modal visible={savePhase !== "idle"} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={styles.dialog}>
-            <ThemedText accessibilityLiveRegion="polite">
-              {savePhase === "saving" ? SAVING_RECORD : OFFLINE_RECORD}
-            </ThemedText>
-            {savePhase === "offline" && session ? (
-              <Action label="再試" onPress={() => persist(session)} />
-            ) : null}
-          </View>
-        </View>
-      </Modal>
       <View
         style={[styles.tabs, { paddingBottom: Math.max(12, insets.bottom) }]}
       >

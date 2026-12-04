@@ -151,16 +151,16 @@ function GameRoomSettingsScreen() {
       {active.map((member) => (
         <View key={member.userId} style={styles.card}>
           <ThemedText accessibilityLanguage={APP_LOCALE}>{`${member.name || member.userId} · ${member.role === 'gm' ? 'GM' : '玩家'}`}</ThemedText>
-          <Action label="設為 GM" disabled={locked || member.role === 'gm'} onPress={() => void changeRole(member, 'gm')} />
-          <Action label="設為玩家" disabled={locked || member.role === 'player'} onPress={() => void changeRole(member, 'player')} />
-          <Action label="踢出" disabled={locked} onPress={() => void kick(member, pendingKick === member.userId)} />
+          <Action label="設為 GM" disabled={locked || member.role === 'gm'} onPress={() => changeRole(member, 'gm')} />
+          <Action label="設為玩家" disabled={locked || member.role === 'player'} onPress={() => changeRole(member, 'player')} />
+          <Action label="踢出" disabled={locked} onPress={() => kick(member, pendingKick === member.userId)} />
         </View>
       ))}
-      <Action label="離開牌局室" onPress={() => void leave()} />
-      <Action label="產生新房間碼" disabled={locked} onPress={() => void issueCode()} />
-      <Action label="關閉房間碼" disabled={locked || !room?.roomCode} onPress={() => void closeCode()} />
-      <Action label="清除牌局紀錄" disabled={locked} onPress={() => void clearHistory()} />
-      <Action label="刪除牌局室" disabled={locked} onPress={() => void removeRoom()} />
+      <Action label="離開牌局室" onPress={() => leave()} />
+      <Action label="產生新房間碼" disabled={locked} onPress={() => issueCode()} />
+      <Action label="關閉房間碼" disabled={locked || !room?.roomCode} onPress={() => closeCode()} />
+      <Action label="清除牌局紀錄" disabled={locked} onPress={() => clearHistory()} />
+      <Action label="刪除牌局室" disabled={locked} onPress={() => removeRoom()} />
       <Action label="返回牌局" onPress={() => router.replace('/table' as Href)} />
       {notice ? <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText> : null}
     </ScrollView>
@@ -173,20 +173,6 @@ function roomClient(): RoomClient | null {
   const room = currentRoom();
   if (!account || !config || !room) return null;
   return createRoomClient(config, undefined, { accessToken: account.accessToken, role: room.role });
-}
-
-function readMembers(body: unknown): Member[] {
-  if (!isRecord(body) || !Array.isArray(body.members)) return [];
-  return body.members.flatMap((member) => {
-    if (!isRecord(member) || typeof member.userId !== 'string') return [];
-    if (member.role !== 'gm' && member.role !== 'player') return [];
-    return [{
-      userId: member.userId,
-      name: typeof member.name === 'string' ? member.name : '',
-      role: member.role,
-      leftAt: typeof member.leftAt === 'string' ? member.leftAt : null,
-    }];
-  });
 }
 
 function record(value: unknown): Record<string, unknown> {

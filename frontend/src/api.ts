@@ -1,6 +1,7 @@
 import { publicConfig, type PublicConfig } from './config.ts';
 
 import { endpoints, isRoomCode, type EndpointName } from './contract.ts';
+import { runMutation } from './entry/mutations.ts';
 export type { PublicConfig };
 
 export type FetchLike = (
@@ -38,6 +39,7 @@ export function createRoomClient(
 ): RoomClient {
   const bearer = auth.accessToken ?? config.anonKey;
   async function post(endpoint: EndpointName, body: unknown): Promise<RoomCall> {
+    const request = async () => {
     const response = await fetchImpl(`${config.url}/functions/v1/${endpoint}`, {
       method: 'POST',
       headers: {
@@ -48,6 +50,9 @@ export function createRoomClient(
       body: JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() };
+    };
+    if ([endpoints.checkRoomCode, endpoints.listRooms, endpoints.listMembers, endpoints.readRoom].some((read) => read === endpoint)) return request();
+    return runMutation(request);
   }
 
   return {

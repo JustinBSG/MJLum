@@ -1,3 +1,4 @@
+import { currentRoom } from '@/entry/current-room';
 import { withRoom } from '@/entry/room-gate';
 import { FanRange } from "@/components/fan-range";
 
@@ -41,6 +42,7 @@ type Prompt = "save" | "abandon" | "delete" | "duplicate" | null;
 
 function EditRuleSetupScreen() {
   const theme = useTheme();
+  const locked = currentRoom()?.role !== "gm";
   const params = useLocalSearchParams<{
     kind?: string | string[];
     id?: string | string[];
@@ -230,6 +232,7 @@ function EditRuleSetupScreen() {
           </ThemedText>
           <ThemedText type="small">玩法名稱</ThemedText>
           <TextInput
+            editable={!locked}
             accessibilityLabel="玩法名稱"
             defaultValue={setup.name}
             key={setup.id}
@@ -268,12 +271,14 @@ function EditRuleSetupScreen() {
           </ThemedView>
 
           <FanRange
+            disabled={locked}
             min={setup.minFan}
             max={setup.maxFan}
             onChange={(min, max) => setSetup(setFanRange(setup, min, max))}
           />
           <ThemedText type="small">自摸倍數</ThemedText>
           <TextInput
+            editable={!locked}
             accessibilityLabel="自摸倍數"
             value={setup.multiplier}
             key="multiplier"
@@ -314,6 +319,7 @@ function EditRuleSetupScreen() {
             <>
               <ThemedText type="small">流局時每位玩家須付彩池</ThemedText>
               <TextInput
+            editable={!locked}
                 accessibilityLabel="流局時每位玩家須付彩池"
                 value={setup.jackpotContribution}
                 key="pool"
@@ -370,6 +376,7 @@ function EditRuleSetupScreen() {
             <ThemedView key={row.fan} style={styles.tableRow}>
               <ThemedText>{row.fan}</ThemedText>
               <TextInput
+            editable={!locked}
                 accessibilityLabel={`${row.fan}番食糊分數`}
                 value={row.ordinary ?? ""}
                 key={row.fan}
@@ -413,6 +420,7 @@ function EditRuleSetupScreen() {
           {kind === "saved" ? (
             <Pressable
               accessibilityRole="button"
+              disabled={locked}
               onPress={() => setPrompt("delete")}
               style={styles.rowButton}
             >
@@ -424,7 +432,7 @@ function EditRuleSetupScreen() {
 
       {setup && !prompt ? (
         <ThemedView style={styles.prompt}>
-          <Action label="確認玩法" primary onPress={() => setPrompt("save")} />
+          <Action label="確認玩法" disabled={locked} primary onPress={() => setPrompt("save")} />
         </ThemedView>
       ) : null}
       {prompt === "save" ? (
@@ -494,7 +502,7 @@ function Choice({
   selected: boolean;
   onPress: () => void;
 }) {
-  return <Action label={label} selected={selected} onPress={onPress} />;
+  return <Action label={label} selected={selected} disabled={currentRoom()?.role !== "gm"} onPress={onPress} />;
 }
 
 function PromptBar({

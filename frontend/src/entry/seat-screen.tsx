@@ -59,7 +59,7 @@ function SeatScreen() {
     {rules?.trackDealer ? selected.map((id, index) => <Action key={id} label={`起莊 · ${active.find((m) => m.userId === id)?.name ?? ''}`} selected={dealer === index} disabled={locked || busy} onPress={() => setDealer(index)} />) : null}
     {rules && missingHighFans(rules).length ? <ThemedText>{`請先填 ${missingHighFans(rules).join('、')} 番嘅食糊分數`}</ThemedText> : null}
     {error ? <ThemedText>{error}</ThemedText> : null}
-    <Action label={busy ? '正在儲存紀錄…' : '開始記分'} primary disabled={locked || busy || !rules || selected.length !== count || !!(rules && missingHighFans(rules).length)} onPress={() => void start()} />
+    <Action label={busy ? '正在儲存紀錄…' : '開始記分'} primary disabled={locked || busy || !rules || selected.length !== count || !!(rules && missingHighFans(rules).length)} onPress={() => start()} />
   </ScrollView>;
 }
 export default withRoom(SeatScreen);

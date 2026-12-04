@@ -48,7 +48,7 @@ export function ProfileScreen() {
           placeholder="名稱"
           style={styles.input}
         />
-        <Action label="儲存名稱" primary disabled={busy} onPress={() => void save()} />
+        <Action label="儲存名稱" primary disabled={busy} onPress={() => save()} />
         {currentAccount()?.email ? (
           <ThemedText accessibilityLanguage={APP_LOCALE} type="small" themeColor="textSecondary">
             {currentAccount()?.email}

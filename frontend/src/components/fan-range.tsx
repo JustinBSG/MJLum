@@ -6,7 +6,9 @@ export function FanRange({
   min,
   max,
   onChange,
+  disabled = false,
 }: {
+  disabled?: boolean;
   min: number;
   max: number;
   onChange: (min: number, max: number) => void;
@@ -16,12 +18,13 @@ export function FanRange({
   const limit = Math.max(extent, max);
   const usable = Math.max(1, width - 48);
   function update(kind: "min" | "max", v: number) {
+    if (disabled) return;
     v = Math.max(0, Math.min(limit, Math.round(v)));
     if (kind === "min") onChange(Math.min(v, max), max);
     else onChange(min, Math.max(min, v));
   }
   return (
-    <View style={s.box}>
+    <View style={[s.box, disabled && { opacity: 0.5 }]} accessibilityState={{ disabled }}>
       <View style={s.labels}>
         <ThemedText style={s.label}>{`起糊 ${min} 番`}</ThemedText>
         <ThemedText style={s.label}>{`滿糊 ${max} 番`}</ThemedText>

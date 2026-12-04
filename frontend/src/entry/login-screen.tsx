@@ -89,7 +89,7 @@ export function LoginScreen() {
       <ThemedText accessibilityLanguage={APP_LOCALE} themeColor="textSecondary">
         使用 Google 帳戶，或者電郵驗證碼。
       </ThemedText>
-      <Action label="使用 Google 帳戶" primary disabled={busy} onPress={() => void google()} />
+      <Action label="使用 Google 帳戶" primary disabled={busy} onPress={() => google()} />
       <View style={styles.card}>
         <TextInput
           accessibilityLabel="電郵"
@@ -101,7 +101,7 @@ export function LoginScreen() {
           placeholder="電郵"
           style={styles.input}
         />
-        <Action label="傳送驗證碼" disabled={busy || waiting} onPress={() => void sendCode()} />
+        <Action label="傳送驗證碼" disabled={busy || waiting} onPress={() => sendCode()} />
         <TextInput
           accessibilityLabel="驗證碼"
           autoComplete="one-time-code"
@@ -111,7 +111,7 @@ export function LoginScreen() {
           placeholder="驗證碼"
           style={styles.input}
         />
-        <Action label="以驗證碼登入" primary disabled={busy} onPress={() => void submitCode()} />
+        <Action label="以驗證碼登入" primary disabled={busy} onPress={() => submitCode()} />
       </View>
       {notice ? (
         <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText>

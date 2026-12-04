@@ -124,7 +124,7 @@ export default function JoinedRoomsScreen() {
           placeholder="牌局室名稱"
           style={styles.input}
         />
-        <Action label="建立牌局室" primary onPress={() => void createRoom()} />
+        <Action label="建立牌局室" primary onPress={() => createRoom()} />
       </View>
       <View style={styles.card}>
         <TextInput
@@ -135,7 +135,7 @@ export default function JoinedRoomsScreen() {
           placeholder="房間碼"
           style={styles.input}
         />
-        <Action label="以房間碼進入" onPress={() => void enterByCode()} />
+        <Action label="以房間碼進入" onPress={() => enterByCode()} />
       </View>
     </ScrollView>
   );

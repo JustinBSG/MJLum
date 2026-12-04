@@ -1,5 +1,6 @@
 import { AppFrame } from "@/components/app-frame";
 import { EntryGate } from "@/entry/gate";
+import { MutationCover } from '@/entry/mutation-cover';
 import { StartupCover } from "@/components/loading-screen";
 import { View } from "react-native";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
@@ -21,6 +22,7 @@ export default function RootLayout() {
             </EntryGate>
           </AppFrame>
           <StartupCover />
+          <MutationCover />
         </LocalStoreRoot>
       </View>
     </ThemeProvider>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { Check, ChevronRight, type LucideIcon } from "lucide-react-native";
 import { ThemedText } from "./themed-text";
+import { reportMutationError } from '../entry/mutations';
 
 export const palette = {
   ink: "#17243B",
@@ -55,7 +56,7 @@ export function Action({
       accessibilityLabel={title}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => { try { Promise.resolve(onPress()).catch(reportMutationError); } catch (error) { reportMutationError(error); } }}
       onFocus={() => setFocus(true)}
       onBlur={() => setFocus(false)}
       style={({ pressed }) => [

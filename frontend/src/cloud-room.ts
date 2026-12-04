@@ -20,6 +20,7 @@ export class SaveConflict extends Error {
 
   constructor(document: CloudDocument, refused: CloudDocument | null = null) {
     super('The room changed since this save was read.');
+    this.name = 'SaveConflict';
     this.document = document;
     this.refused = refused;
   }

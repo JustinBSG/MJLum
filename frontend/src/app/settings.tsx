@@ -80,16 +80,16 @@ export default function AccountSettingsScreen() {
           placeholder="名稱"
           style={styles.input}
         />
-        <Action label={SAVE_NAME} primary onPress={() => void save()} />
+        <Action label={SAVE_NAME} primary onPress={() => save()} />
         <TextInput accessibilityLabel="更改標誌" value={logo} onChangeText={setLogo} placeholder="一個字或表情符號" style={styles.input} />
-        <Action label="儲存標誌" onPress={() => void save()} />
+        <Action label="儲存標誌" onPress={() => save()} />
         {account?.email ? (
           <ThemedText accessibilityLanguage={APP_LOCALE} type="small" themeColor="textSecondary">
             {account.email}
           </ThemedText>
         ) : null}
       </View>
-      <Action label={DELETE_ACCOUNT} onPress={() => void remove()} />
+      <Action label={DELETE_ACCOUNT} onPress={() => remove()} />
       <Action label="返回牌局室" onPress={() => router.replace('/' as Href)} />
       {notice ? <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText> : null}
     </ScrollView>
