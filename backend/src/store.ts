@@ -202,6 +202,11 @@ export class MemoryRoomStore implements RoomStore {
       for (const gm of row.gms) {
         if (gm.userId === userId) gm.name = name;
       }
+      const open = row.document.open;
+      if (isRecord(open) && Array.isArray(open.players)) {
+        row.document = { ...row.document, open: { ...open, players: open.players.map((player) => isRecord(player) && player.accountId === userId ? { ...player, name } : player) } };
+        row.updatedAt = new Date(Math.max(Date.now(), Date.parse(row.updatedAt) + 1)).toISOString();
+      }
     }
   }
 
@@ -475,13 +480,9 @@ export function createPostgrestRoomStore(options: {
       return listed;
     },
     async renameAccount(userId, name) {
-      const patch = {
-        method: 'PATCH',
-        headers: { ...headers, prefer: 'return=representation' },
-        body: JSON.stringify({ name }),
-      };
-      await send(fetchImpl, `${base}/rest/v1/room_members?user_id=eq.${encodeURIComponent(userId)}`, patch);
-      await send(fetchImpl, `${base}/rest/v1/room_gms?user_id=eq.${encodeURIComponent(userId)}`, patch);
+      await send(fetchImpl, `${base}/rest/v1/rpc/rename_room_account`, {
+        method: 'POST', headers, body: JSON.stringify({ p_user: userId, p_name: name }),
+      });
     },
     async leaveAll(userId, now) {
       const memberships = await this.listFor(userId);
