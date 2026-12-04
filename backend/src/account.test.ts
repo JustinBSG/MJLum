@@ -11,6 +11,16 @@ const late = { userId: 'user-3', email: 'late@example.com' };
 const otherGm = { userId: 'user-4', email: 'other@example.com' };
 
 describe('account settings', () => {
+  it('cleans the last room before deleting the authentication identity', async () => {
+    resetServer(); const store = new MemoryRoomStore(() => 'only-room');
+    const deleted: string[] = [];
+    configureServer({ store, random: () => 0, deleteIdentity: async (id) => {
+      assert.equal(await store.getById('only-room'), null); deleted.push(id);
+    } });
+    await handle(endpoints.generateRoomCode, { create: true, name: 'Only' }, { gm });
+    assert.equal((await handle(endpoints.deleteAccount, {}, { gm })).status, 200);
+    assert.deepEqual(deleted, [gm.userId]);
+  });
   it('renames the account stored on the room and rejects an empty name', async () => {
     const store = new MemoryRoomStore(() => 'room-1');
     resetServer();

@@ -9,6 +9,13 @@ export function serveEndpoint(name: string): void {
   const url = Deno.env.get('SUPABASE_URL')?.trim();
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
   configureServer({
+    deleteIdentity: async (userId) => {
+      if (!url || !serviceRoleKey) throw new Error('Auth is not configured.');
+      const response = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE', headers: { apikey: serviceRoleKey, authorization: `Bearer ${serviceRoleKey}` },
+      });
+      if (!response.ok && response.status !== 404) throw new Error('Account deletion did not complete.');
+    },
     ...(url && serviceRoleKey ? { store: createPostgrestRoomStore({ url, serviceRoleKey }) } : {}),
     mailer: createMailer(
       {

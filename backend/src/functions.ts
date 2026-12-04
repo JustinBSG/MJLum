@@ -25,6 +25,7 @@ type Server = {
   now: () => Date;
   live: LiveHub;
   mailer: Mailer;
+  deleteIdentity: (userId: string) => Promise<void>;
 };
 
 let server: Server = defaultServer();
@@ -101,6 +102,7 @@ async function renameAccount(body: unknown, ctx: CallContext): Promise<HandlerRe
 async function deleteAccount(_body: unknown, ctx: CallContext): Promise<HandlerResult> {
   if (!ctx.gm) return fail(401, 'login_required', 'Login is required.');
   await server.store.leaveAll(ctx.gm.userId, server.now());
+  await server.deleteIdentity(ctx.gm.userId);
   return ok({ deleted: true });
 }
 
@@ -404,5 +406,5 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function defaultServer(): Server {
-  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date(), live: new MemoryLive(), mailer: createMailer({}) };
+  return { store: new MemoryRoomStore(), random: Math.random, now: () => new Date(), live: new MemoryLive(), mailer: createMailer({}), deleteIdentity: async () => {} };
 }
