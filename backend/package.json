@@ -4,6 +4,14 @@
   "type": "module",
   "scripts": {
     "test": "node --experimental-strip-types --test src/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "24.19.4",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }

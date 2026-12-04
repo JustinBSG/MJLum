@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createPostgrestRoomStore } from './store.ts';
 

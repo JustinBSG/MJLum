@@ -3,7 +3,7 @@ import { generateRoomCode } from './code.ts';
 import { roomName } from './name.ts';
 import { isShareToken, shareToken } from './share.ts';
 import { canWrite, endpoints, isRoomCode, type EndpointName, type Role } from './contract.ts';
-import { fail, invalid, notImplemented, ok, type HandlerResult } from './http.ts';
+import { fail, invalid, ok, type HandlerResult } from './http.ts';
 import { isRoomDocument, type RoomRow } from './room.ts';
 import { MemoryLive, type LiveHub } from './live.ts';
 import { createMailer, type Mailer, type RoomDeletedNotice } from './mail.ts';
