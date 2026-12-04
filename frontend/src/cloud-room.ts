@@ -116,7 +116,12 @@ export function createCloudRepositories(options: {
     },
   };
 
-  return { sessions, rules };
+  async function recordDice(roll: unknown): Promise<void> {
+    if (options.role !== 'gm' || options.roomCode === '') return;
+    await commit({ ...document, dice: roll });
+  }
+
+  return { sessions, rules, recordDice };
 }
 
 function isCloudDocument(value: unknown): value is CloudDocument {

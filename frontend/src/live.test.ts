@@ -48,6 +48,7 @@ function fakeClient(status: number): RoomClient {
     setMemberRole: async () => ({ status: 500, body: {} }),
     kickMember: async () => ({ status: 500, body: {} }),
     clearHistory: async () => ({ status: 500, body: {} }),
+    readRoom: async () => ({ status: 500, body: {} }),
     issueRoomCode: async () => ({ status: 500, body: {} }),
     deleteRoomById: async () => ({ status: 500, body: {} }),
     generateRoomCode: async () => ({ status: 500, body: {} }),

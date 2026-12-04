@@ -22,6 +22,7 @@ export type RoomClient = {
   setMemberRole(roomId: string, userId: string, role: 'gm' | 'player'): Promise<RoomCall>;
   kickMember(roomId: string, userId: string, confirm: boolean): Promise<RoomCall>;
   clearHistory(roomId: string): Promise<RoomCall>;
+  readRoom(roomId: string): Promise<RoomCall>;
   issueRoomCode(roomId: string): Promise<RoomCall>;
   deleteRoomById(roomId: string): Promise<RoomCall>;
   generateRoomCode(roomCode: string): Promise<RoomCall>;
@@ -83,6 +84,9 @@ export function createRoomClient(
     },
     clearHistory(roomId) {
       return post(endpoints.clearHistory, { roomId });
+    },
+    readRoom(roomId) {
+      return post(endpoints.readRoom, { roomId });
     },
     issueRoomCode(roomId) {
       return post(endpoints.generateRoomCode, { roomId });

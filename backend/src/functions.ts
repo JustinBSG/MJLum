@@ -51,6 +51,7 @@ const handlers: Record<EndpointName, (body: unknown, ctx: CallContext) => Promis
   [endpoints.setMemberRole]: setMemberRole,
   [endpoints.kickMember]: kickMember,
   [endpoints.clearHistory]: clearHistory,
+  [endpoints.readRoom]: readRoom,
 };
 
 export async function handle(endpoint: string, body: unknown, ctx: CallContext = {}): Promise<HandlerResult> {
@@ -241,6 +242,16 @@ async function expireRooms(_body: unknown, ctx: CallContext): Promise<HandlerRes
     expired.push({ roomId: room.id, mail: mail.sent ? 'sent' : mail.reason });
   }
   return ok({ expired });
+}
+
+async function readRoom(body: unknown, ctx: CallContext): Promise<HandlerResult> {
+  const roomId = readRoomId(body);
+  if (roomId === null) return invalid('The room is required.');
+  const denied = await requireJoined(roomId, ctx);
+  if (denied) return denied;
+  const room = await server.store.getById(roomId);
+  if (!room) return fail(404, 'unknown_room', 'That room does not exist.');
+  return ok(roomBody(room, room.code ?? ''));
 }
 
 async function listMembers(body: unknown, ctx: CallContext): Promise<HandlerResult> {

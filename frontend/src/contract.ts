@@ -18,6 +18,7 @@ export const endpoints = {
   setMemberRole: 'set-member-role',
   kickMember: 'kick-member',
   clearHistory: 'clear-history',
+  readRoom: 'read-room',
 } as const;
 
 export type EndpointName = (typeof endpoints)[keyof typeof endpoints];

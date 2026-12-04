@@ -1,5 +1,6 @@
 import type { RoomClient } from './api.ts';
 import { liveChannel } from './api.ts';
+import { boundRoom } from './cloud-binding.ts';
 import type { DiceRoll } from './session/dice.ts';
 
 export type LiveEvent = {
@@ -33,4 +34,5 @@ export function onDiceRoll(listener: ((roll: DiceRoll) => void) | null): void {
 
 export function reportDiceRoll(roll: DiceRoll): void {
   diceListener?.(roll);
+  void boundRoom()?.recordDice?.(roll).catch(() => undefined);
 }

@@ -4,6 +4,7 @@ import type { SessionRepository } from './session/repository-types.ts';
 export type BoundRoom = {
   sessions: SessionRepository;
   rules: RuleRepository;
+  recordDice?: (roll: unknown) => Promise<void>;
 };
 
 let bound: BoundRoom | null = null;
