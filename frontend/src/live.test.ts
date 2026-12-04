@@ -50,9 +50,9 @@ describe('live client', () => {
     assert.match(sent[0] ?? '', /room:222222/);
     socket.onmessage?.({
       data: JSON.stringify({
-        topic: 'room:222222',
-        event: 'room',
-        payload: { roomCode: '222222', updatedAt: '2026-12-02T03:00:00.000Z', document: {}, dice: null },
+        topic: 'realtime:room:222222',
+        event: 'broadcast',
+        payload: { event: 'room', payload: { roomCode: '222222', updatedAt: '2026-12-02T03:00:00.000Z', document: {}, dice: null } },
       }),
     });
     assert.deepEqual(seen, ['2026-12-02T03:00:00.000Z']);

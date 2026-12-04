@@ -5,6 +5,7 @@ import type { PublicConfig } from './config.ts';
 import type { DiceRoll } from './session/dice.ts';
 
 export type LiveEvent = {
+  roomId?: string;
   roomCode: string;
   updatedAt: string;
   document: unknown;
@@ -27,23 +28,26 @@ export function createRealtimeTransport(options: {
   url: string;
   anonKey: string;
   open?: (url: string) => LiveSocket;
+  accessToken?: string;
 }): LiveTransport {
   return {
     subscribe(channel, listener) {
       const socket = (options.open ?? openBrowserSocket)(realtimeSocketUrl(options));
       socket.onopen = () => {
         socket.send(JSON.stringify({
-          topic: channel,
+          topic: `realtime:${channel}`,
           event: 'phx_join',
-          payload: { config: { broadcast: { ack: false, self: false }, presence: { enabled: false } } },
+          payload: { access_token: options.accessToken, config: { private: true, broadcast: { ack: false, self: false }, presence: { enabled: false } } },
           ref: '1',
           join_ref: '1',
         }));
       };
       socket.onmessage = (message) => {
-        const data = JSON.parse(String(message.data)) as { topic?: string; event?: string; payload?: LiveEvent };
-        if (data.event !== 'room' || data.topic !== channel || data.payload === undefined) return;
-        listener(data.payload);
+        try {
+          const data = JSON.parse(String(message.data)) as { topic?: string; event?: string; payload?: { event?: string; payload?: LiveEvent } };
+          if (data.event !== 'broadcast' || data.topic !== `realtime:${channel}` || data.payload?.event !== 'room' || !data.payload.payload) return;
+          listener(data.payload.payload);
+        } catch { /* Ignore malformed/unrelated wire frames. */ }
       };
       const beat = setInterval(() => {
         socket.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: '2' }));
