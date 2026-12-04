@@ -6,8 +6,8 @@ import { createRoomClient } from '@/api';
 import { ThemedText } from '@/components/themed-text';
 import { currentAccount } from '@/entry/account';
 import { readPublicConfig } from '@/entry/public-config';
-import { rememberRoom } from '@/entry/current-room';
 import { errorCode, openedRoom } from '@/entry/rooms';
+import { enterRoom } from '@/entry/reopen';
 import { LINK_UNAVAILABLE, linkUnavailable } from '@/entry/share';
 import { APP_LOCALE } from '@/locale';
 
@@ -30,7 +30,7 @@ export default function JoinByLinkScreen() {
         setNotice(LINK_UNAVAILABLE);
         return;
       }
-      rememberRoom(opened);
+      enterRoom(account.userId, opened);
       router.replace('/table' as Href);
     });
   }, [token]);

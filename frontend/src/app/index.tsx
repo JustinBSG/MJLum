@@ -1,5 +1,5 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { createRoomClient } from '@/api';
@@ -8,8 +8,8 @@ import { ThemedText } from '@/components/themed-text';
 import { currentAccount } from '@/entry/account';
 import { readPublicConfig } from '@/entry/public-config';
 import { accountNameError } from '@/entry/profile';
-import { rememberRoom } from '@/entry/current-room';
 import { CODE_UNAVAILABLE, codeUnavailable, errorCode, listedRooms, openedRoom, type ListedRoom } from '@/entry/rooms';
+import { claimLaunchReopen, enterRoom, roomToReopen } from '@/entry/reopen';
 import { APP_LOCALE } from '@/locale';
 
 export default function JoinedRoomsScreen() {
@@ -29,6 +29,15 @@ export default function JoinedRoomsScreen() {
   }, []);
 
   useFocusEffect(load);
+
+  useEffect(() => {
+    const account = currentAccount();
+    if (!account || !claimLaunchReopen()) return;
+    const room = roomToReopen(account.userId, Date.now());
+    if (!room) return;
+    enterRoom(account.userId, room);
+    router.replace('/table' as Href);
+  }, []);
 
   async function createRoom() {
     const nameError = accountNameError(roomName);
@@ -51,7 +60,8 @@ export default function JoinedRoomsScreen() {
       setNotice('未能建立牌局室。');
       return;
     }
-    rememberRoom(opened);
+    const account = currentAccount();
+    if (account) enterRoom(account.userId, opened);
     router.push('/table' as Href);
   }
 
@@ -77,7 +87,8 @@ export default function JoinedRoomsScreen() {
       setNotice('未能進入牌局室。');
       return;
     }
-    rememberRoom(opened);
+    const account = currentAccount();
+    if (account) enterRoom(account.userId, opened);
     router.push('/table' as Href);
   }
 
@@ -97,7 +108,8 @@ export default function JoinedRoomsScreen() {
             key={room.roomId}
             label={`${room.roomName} · ${room.role === 'gm' ? 'GM' : '玩家'}`}
             onPress={() => {
-              rememberRoom(room);
+              const account = currentAccount();
+              if (account) enterRoom(account.userId, room);
               router.push('/table' as Href);
             }}
           />
