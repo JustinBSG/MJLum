@@ -1892,6 +1892,14 @@ export default function SessionScreen() {
                     }}
                     selected={false}
                   />
+                  <Choice
+                    label="牌局紀錄"
+                    onPress={() => {
+                      setMore(false);
+                      router.push("/history" as Href);
+                    }}
+                    selected={false}
+                  />
                   <Choice label="擲骰" onPress={openDice} selected={false} />
                   <Choice label="新牌局" onPress={openFresh} selected={false} />
                 </ThemedView>
