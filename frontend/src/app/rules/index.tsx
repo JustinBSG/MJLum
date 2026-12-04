@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { palette } from "@/components/table-ui";
 import { router, Stack, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
@@ -8,7 +9,7 @@ import { Spacing } from "@/constants/theme";
 import { APP_LOCALE } from "@/locale";
 import { RULE_FAMILIES } from "@/rules/presets";
 
-export default function RulesScreen() {
+function RulesScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "玩法設定" }} />
@@ -55,3 +56,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
 });
+
+export default withRoom(RulesScreen);

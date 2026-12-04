@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
@@ -11,7 +12,7 @@ import { HONG_KONG_PRESETS, presetCaption } from "@/rules/presets";
 import { useRuleRepository } from "@/rules/repository";
 import type { RuleSetup } from "@/rules/types";
 
-export default function HongKongRulesScreen() {
+function HongKongRulesScreen() {
   const repo = useRuleRepository();
   const [saved, setSaved] = useState<RuleSetup[]>([]);
   const [active, setActive] = useState<RuleSetup | null>(null);
@@ -102,3 +103,5 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
 });
+
+export default withRoom(HongKongRulesScreen);

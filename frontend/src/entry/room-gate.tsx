@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode, type ComponentType } from 'react';
 import { router, usePathname } from 'expo-router';
 import { View } from 'react-native';
 import { Action } from '../components/table-ui';
@@ -30,7 +30,7 @@ export function RoomGate({ children }: { children: ReactNode }) {
       if (live) setError(reason instanceof Error ? reason.message : '未能連接牌局室。');
     });
     return () => { live = false; };
-  }, [room?.roomId, required, attempt]);
+  }, [room, required, attempt]);
   if (!required) return children;
   if (!room || !boundRoom()) return <View style={{ padding: 24, gap: 16 }}>
     <ThemedText>{error || '正在開啟牌局室…'}</ThemedText>
@@ -38,4 +38,10 @@ export function RoomGate({ children }: { children: ReactNode }) {
     <Action label="返回牌局室" onPress={() => router.replace('/')} />
   </View>;
   return children;
+}
+
+export function withRoom(Screen: ComponentType) {
+  return function AuthorizedRoomScreen() {
+    return <RoomGate><Screen /></RoomGate>;
+  };
 }

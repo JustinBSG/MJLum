@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { FanRange } from "@/components/fan-range";
 
 import { NumberField as TextInput } from "@/components/number-field";
@@ -38,7 +39,7 @@ import type { RuleSetup } from "@/rules/types";
 
 type Prompt = "save" | "abandon" | "delete" | "duplicate" | null;
 
-export default function EditRuleSetupScreen() {
+function EditRuleSetupScreen() {
   const theme = useTheme();
   const params = useLocalSearchParams<{
     kind?: string | string[];
@@ -617,3 +618,5 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
   },
 });
+
+export default withRoom(EditRuleSetupScreen);

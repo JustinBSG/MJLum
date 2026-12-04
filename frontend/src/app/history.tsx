@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
 import { Action } from "@/components/table-ui";
@@ -19,7 +20,7 @@ import {
 } from "@/session/session";
 import type { Session } from "@/session/types";
 
-export default function HistoryScreen() {
+function HistoryScreen() {
   const repo = useSessionRepository();
   const [open, setOpen] = useState<Session | null>(null);
   const [archived, setArchived] = useState<Session[]>([]);
@@ -148,3 +149,5 @@ const styles = StyleSheet.create({
   },
   detail: { gap: 16, paddingVertical: Spacing.two },
 });
+
+export default withRoom(HistoryScreen);

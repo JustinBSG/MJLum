@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
@@ -19,7 +20,7 @@ import { ui } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
 import { useSessionRepository } from "@/session/repository";
 
-export default function HomeScreen() {
+function HomeScreen() {
   const rules = useRuleRepository();
   const sessions = useSessionRepository();
   const [clearPrompt, setClearPrompt] = useState(false);
@@ -191,3 +192,5 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
 });
+
+export default withRoom(HomeScreen);

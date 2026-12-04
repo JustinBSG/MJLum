@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -13,7 +14,7 @@ import { APP_LOCALE } from '@/locale';
 
 type Member = { userId: string; name: string; role: 'gm' | 'player'; leftAt: string | null };
 
-export default function GameRoomSettingsScreen() {
+function GameRoomSettingsScreen() {
   const room = currentRoom();
   const locked = room ? gmControlsDisabled(room.role) : true;
   const [members, setMembers] = useState<Member[]>([]);
@@ -203,3 +204,5 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 });
+
+export default withRoom(GameRoomSettingsScreen);

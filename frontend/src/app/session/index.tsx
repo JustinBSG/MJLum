@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { DiceRoller } from "@/components/dice-roller";
 import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
@@ -111,7 +112,7 @@ type Panel =
   | null;
 type Payer = "self-draw" | string | null;
 
-export default function SessionScreen() {
+function SessionScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -2311,3 +2312,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
   },
 });
+
+export default withRoom(SessionScreen);

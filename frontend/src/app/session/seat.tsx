@@ -1,3 +1,4 @@
+import { withRoom } from '@/entry/room-gate';
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
@@ -26,7 +27,7 @@ import {
   startSession,
 } from "@/session/session";
 
-export default function SeatScreen() {
+function SeatScreen() {
   const theme = useTheme();
   const rulesRepo = useRuleRepository();
   const sessions = useSessionRepository();
@@ -363,3 +364,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
 });
+
+export default withRoom(SeatScreen);
