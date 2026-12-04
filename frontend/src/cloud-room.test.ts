@@ -24,7 +24,7 @@ describe('cloud repositories', () => {
     const repos = createCloudRepositories({
       client: fakeClient(async (body) => {
         stored = JSON.parse(body.document) as CloudDocument;
-        updatedAt = '2026-12-02T02:00:00.000Z';
+        updatedAt = new Date(Date.parse(updatedAt) + 1).toISOString();
         return { status: 200, body: { updatedAt, document: stored } };
       }),
       roomCode: '222222',
@@ -105,6 +105,31 @@ describe('cloud repositories', () => {
     assert.equal(repos.adoptLive('2026-12-02T03:00:00.000Z', emptyCloud()), true);
     assert.equal(repos.adoptLive('2026-12-02T02:00:00.000Z', emptyCloud()), false);
   });
+
+  for (const status of [200, 409]) {
+    it(`keeps a newer live game when a delayed ${status} response arrives`, async () => {
+      const older = '2026-12-02T01:00:01.000Z';
+      const newer = '2026-12-02T01:00:02.000Z';
+      let respond!: (result: { status: number; body: unknown }) => void;
+      const repos = createCloudRepositories({
+        client: fakeClient(() => new Promise((resolve) => { respond = resolve; })),
+        roomCode: '222222',
+        role: 'gm',
+        initial: { updatedAt: '2026-12-02T01:00:00.000Z', document: emptyCloud() },
+      });
+      const session = startSession({
+        rules: createCustomDraft(), names: ['A', 'B', 'C', 'D'], dealerIndex: 0, startedAt: newer,
+      });
+      const saved = repos.recordDice({ total: 2 });
+      const kept = { ...emptyCloud(), open: session };
+      assert.equal(repos.adoptLive(newer, kept), true);
+      respond({ status, body: { updatedAt: older, document: emptyCloud() } });
+      if (status === 200) await saved;
+      else await assert.rejects(saved, (error: unknown) => error instanceof SaveConflict && error.document === kept);
+      assert.equal((await repos.sessions.getOpen())?.id, session.id);
+      assert.equal(repos.roomVersion(), newer);
+    });
+  }
 });
 
 function emptyCloud(): CloudDocument {

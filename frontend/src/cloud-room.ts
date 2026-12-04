@@ -26,13 +26,21 @@ export class SaveConflict extends Error {
   }
 }
 
+export type CloudRepositories = {
+  sessions: SessionRepository;
+  rules: RuleRepository;
+  recordDice(roll: unknown): Promise<void>;
+  adoptLive(updatedAt: string, document: unknown): boolean;
+  roomVersion(): string;
+};
+
 export function createCloudRepositories(options: {
   client: RoomClient;
   roomId?: string;
   roomCode: string;
   role: Role;
   initial: { updatedAt: string; document: CloudDocument };
-}): { sessions: SessionRepository; rules: RuleRepository; recordDice(roll: unknown): Promise<void>; adoptLive(updatedAt: string, document: unknown): boolean } {
+}): CloudRepositories {
   let updatedAt = options.initial.updatedAt;
   let document = options.initial.document;
 
@@ -45,16 +53,13 @@ export function createCloudRepositories(options: {
       document: JSON.stringify(next),
     });
     const body = isRecord(result.body) ? result.body : {};
-    if (result.status === 409 && isCloudDocument(body.document) && typeof body.updatedAt === 'string') {
-      document = body.document;
-      updatedAt = body.updatedAt;
-      throw new SaveConflict(body.document, null);
-    }
-    if (result.status !== 200 || typeof body.updatedAt !== 'string' || !isCloudDocument(body.document)) {
+    if ((result.status !== 200 && result.status !== 409)
+      || typeof body.updatedAt !== 'string' || !Number.isFinite(Date.parse(body.updatedAt))
+      || !isCloudDocument(body.document)) {
       throw new Error('The room did not save.');
     }
-    document = body.document;
-    updatedAt = body.updatedAt;
+    adoptLive(body.updatedAt, body.document);
+    if (result.status === 409) throw new SaveConflict(document);
   }
 
   const sessions: SessionRepository = {
@@ -132,13 +137,14 @@ export function createCloudRepositories(options: {
   }
 
   function adoptLive(nextUpdatedAt: string, next: unknown): boolean {
-    if (!isCloudDocument(next) || Date.parse(nextUpdatedAt) <= Date.parse(updatedAt)) return false;
+    const nextVersion = Date.parse(nextUpdatedAt);
+    if (!isCloudDocument(next) || !Number.isFinite(nextVersion) || nextVersion <= Date.parse(updatedAt)) return false;
     updatedAt = nextUpdatedAt;
     document = next;
     return true;
   }
 
-  return { sessions, rules, recordDice, adoptLive };
+  return { sessions, rules, recordDice, adoptLive, roomVersion: () => updatedAt };
 }
 
 function isCloudDocument(value: unknown): value is CloudDocument {

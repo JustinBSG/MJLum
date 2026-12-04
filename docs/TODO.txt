@@ -33,7 +33,7 @@ docs/releases/v2.0.0.md and docs/features.md.
     Retest: Delay the first response, attempt two more saves, and verify the
     cover stays active and only one write runs until the response settles.
 
-[ ] R03 (High) Keep newer room data when an earlier save responds late.
+[x] R03 (High) Keep newer room data when an earlier save responds late.
     Expected: Viewers and editing GMs keep the latest accepted room version.
     Observed: After the client adopts live revision 3, the earlier successful
     save for revision 2 can replace it in the repository.
