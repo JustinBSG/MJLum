@@ -1,5 +1,5 @@
 import { DiceRoller } from "@/components/dice-roller";
-import { ShareCapture, ShareResults, type ShareTargets } from "@/components/share-results";
+import { ShareResults } from "@/components/share-results";
 import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
@@ -136,8 +136,6 @@ export default function SessionScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [more, setMore] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [shareReady, setShareReady] = useState(false);
-  const shareTargets = useRef<ShareTargets["current"]>({});
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const repo = useSessionRepository();
@@ -1889,20 +1887,8 @@ export default function SessionScreen() {
         </Popup>
       ) : null}
       {session && shareOpen ? (
-        <ShareCapture
-          session={session}
-          targets={shareTargets}
-          onReady={() => setShareReady(true)}
-        />
-      ) : null}
-      {session && shareOpen ? (
         <Popup onClose={() => setShareOpen(false)}>
-          <ShareResults
-            session={session}
-            targets={shareTargets}
-            ready={shareReady}
-            onClose={() => setShareOpen(false)}
-          />
+          <ShareResults session={session} onClose={() => setShareOpen(false)} />
         </Popup>
       ) : null}
       {session && more ? (
@@ -1955,7 +1941,6 @@ export default function SessionScreen() {
                     label="分享賽果"
                     onPress={() => {
                       setMore(false);
-                      setShareReady(false);
                       setShareOpen(true);
                     }}
                     selected={false}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { captureRef } from "react-native-view-shot";
@@ -20,57 +20,18 @@ import { ThemedText } from "./themed-text";
 
 type CardNode = Parameters<typeof captureRef>[0];
 
-export type ShareTargets = RefObject<Partial<Record<ShareCard["key"], CardNode | null>>>;
-
-export function ShareCapture({
-  session,
-  targets,
-  onReady,
-}: {
-  session: Session;
-  targets: ShareTargets;
-  onReady: () => void;
-}) {
-  return (
-    <View pointerEvents="none" style={styles.capture}>
-      <View
-        onLayout={(event) => {
-          if (event.nativeEvent.layout.height > 0) onReady();
-        }}
-        style={styles.captureSheet}
-      >
-        {shareCards(session).map((card) => (
-          <ShareCardView
-            key={card.key}
-            card={card}
-            cardRef={(node) => {
-              targets.current[card.key] = node;
-            }}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 export function ShareResults({
   session,
-  targets,
-  ready,
   onClose,
 }: {
   session: Session;
-  targets: ShareTargets;
-  ready: boolean;
   onClose: () => void;
 }) {
   const cards = shareCards(session);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [page, setPage] = useState(0);
-  const files = useRef<Partial<Record<ShareCard["key"], File>>>({});
-  const started = useRef(false);
+  const views = useRef<Partial<Record<ShareCard["key"], CardNode | null>>>({});
   const alive = useRef(true);
   const current = cards[page] ?? cards[0];
 
@@ -80,54 +41,32 @@ export function ShareResults({
     };
   }, []);
 
-  useEffect(() => {
-    if (!ready || started.current) return;
-    started.current = true;
-    void capture();
-  }, [ready]);
-
-  async function capture() {
-    setBusy(true);
-    setSaved(false);
-    setError(null);
-    try {
-      const directory = new Directory(Paths.cache, "share");
-      if (!directory.exists) directory.create();
-      for (const card of cards) {
-        const view = targets.current[card.key];
-        if (!view) throw new Error("missing card");
-        const captured = await captureRef(view, {
-          format: "png",
-          quality: 1,
-          result: "tmpfile",
-          useRenderInContext: true,
-        });
-        const source = captured.startsWith("file://") ? captured : `file://${captured}`;
-        const destination = new File(directory, shareFileName(card));
-        if (destination.exists) destination.delete();
-        await new File(source).copy(destination);
-        files.current[card.key] = destination;
-      }
-      if (alive.current) setSaved(true);
-    } catch {
-      if (alive.current) setError("未能輸出這四張圖片。");
-    } finally {
-      if (alive.current) setBusy(false);
-    }
-  }
-
   async function shareCurrent() {
-    const file = current ? files.current[current.key] : undefined;
-    if (!file) {
-      setError("未能輸出這四張圖片。");
+    const view = current ? views.current[current.key] : null;
+    if (!view || !current) {
+      setError("未能輸出這張圖片。");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await File.preview([file]);
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      const captured = await captureRef(view, {
+        format: "png",
+        quality: 1,
+        result: "tmpfile",
+        useRenderInContext: true,
+      });
+      const source = captured.startsWith("file://") ? captured : `file://${captured}`;
+      const directory = new Directory(Paths.cache, "share");
+      if (!directory.exists) directory.create();
+      const destination = new File(directory, shareFileName(current));
+      if (destination.exists) destination.delete();
+      await new File(source).copy(destination);
+      if (!alive.current) return;
+      await File.preview(destination);
     } catch {
-      if (alive.current) setError("未能輸出這四張圖片。");
+      if (alive.current) setError("未能輸出這張圖片。");
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -139,7 +78,14 @@ export function ShareResults({
       <ThemedText type="small" themeColor="textSecondary">
         左右掃換下一張。每張只出現一次。
       </ThemedText>
-      <PhotoStrip cards={cards} page={page} onPage={setPage} />
+      <PhotoStrip
+        cards={cards}
+        page={page}
+        onPage={setPage}
+        onCard={(key, node) => {
+          views.current[key] = node;
+        }}
+      />
       {error ? (
         <ThemedText accessibilityLiveRegion="polite" style={{ color: palette.negative }}>
           {error}
@@ -152,7 +98,7 @@ export function ShareResults({
             primary
             disabled={busy}
             onPress={() => {
-              void capture();
+              void shareCurrent();
             }}
             style={styles.half}
           />
@@ -160,7 +106,7 @@ export function ShareResults({
           <Action
             label="分享"
             primary
-            disabled={busy || !saved}
+            disabled={busy}
             onPress={() => {
               void shareCurrent();
             }}
@@ -180,10 +126,12 @@ function PhotoStrip({
   cards,
   page,
   onPage,
+  onCard,
 }: {
   cards: ShareCard[];
   page: number;
   onPage: (page: number) => void;
+  onCard: (key: ShareCard["key"], node: CardNode | null) => void;
 }) {
   const [pageWidth, setPageWidth] = useState(0);
   const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
@@ -226,7 +174,11 @@ function PhotoStrip({
                 );
               }}
             >
-              <ShareCardView card={card} width={pageWidth} />
+              <ShareCardView
+                card={card}
+                width={pageWidth}
+                cardRef={(node) => onCard(card.key, node)}
+              />
             </View>
           ))}
         </ScrollView>
@@ -399,14 +351,6 @@ const styles = StyleSheet.create({
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.line },
   dotOn: { backgroundColor: palette.primary },
-  capture: {
-    left: -10000,
-    opacity: 1,
-    position: "absolute",
-    top: 0,
-    width: sheetWidth,
-  },
-  captureSheet: { width: sheetWidth },
   sheet: {
     backgroundColor: palette.background,
     borderColor: palette.line,
