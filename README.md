@@ -10,12 +10,12 @@ MJLum runs on one device at the table, stores records locally, and requires no a
 
 | Item | Value |
 |---|---|
-| App version | `1.0.2` |
-| Release / native build | `1` / `3` |
-| Git tag | [`v1.0.2`](https://github.com/JustinBSG/MJLum/tree/v1.0.2) |
+| App version | `1.0.3` |
+| Release / native build | `1` / `4` |
+| Git tag | [`v1.0.3`](https://github.com/JustinBSG/MJLum/tree/v1.0.3) |
 | Target platforms | iOS and Android |
 
-See the [release notes](docs/releases/v1.0.2.md) for the release scope and validation record. This is a source-code release; signed installers and app-store distribution are separate steps.
+See the [release notes](docs/releases/v1.0.3.md) for the release scope and validation record. This is a source-code release; signed installers and app-store distribution are separate steps.
 
 ## Features
 
@@ -84,7 +84,7 @@ iOS and Android persist records locally. The web version is an interface preview
 | Document | Contents |
 |---|---|
 | [Documentation index](docs/README.md) | Product scope and document map |
-| [Release notes](docs/releases/v1.0.2.md) | Version 1.0.2 |
+| [Release notes](docs/releases/v1.0.3.md) | Version 1.0.3 |
 | [Version 2 plan](docs/releases/v2.0.0.md) | Planned web game rooms; not implemented |
 | [Standalone installation](docs/deployment.md) | Android APK, free iPhone signing, EAS distribution, offline checks, and troubleshooting |
 | [Product and scoring guide](docs/guide.md) | Scoring rules, session behavior, and evidence behind decisions |
