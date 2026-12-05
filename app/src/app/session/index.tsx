@@ -158,6 +158,7 @@ export default function SessionScreen() {
     return () => clearTimeout(timer);
   }, [savedNotice]);
   const [reserveName, setReserveName] = useState("");
+  const [reservesOpen, setReservesOpen] = useState(false);
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
   const [billToOriginal, setBillToOriginal] = useState(false);
@@ -822,71 +823,17 @@ export default function SessionScreen() {
                   </View>
                   <View style={styles.compassTall}>{compassCard("east")}</View>
                 </View>
-                <View style={styles.compassEnd}>
+                <View style={styles.compassSouth}>
                   <View style={styles.compassTall}>{compassCard("south")}</View>
+                  <View style={styles.reserveSlot}>
+                    <Action
+                      label="未入座"
+                      onPress={() => setReservesOpen(true)}
+                      style={styles.reserveButton}
+                    />
+                  </View>
                 </View>
               </View>
-              {reserves.length > 0 ? (
-                <View style={styles.reserveSection}>
-                  <View style={styles.heading}>
-                    <ThemedText accessibilityRole="header" type="subtitle">
-                      未入座玩家
-                    </ThemedText>
-                    <ThemedText
-                      type="small"
-                      themeColor="textSecondary"
-                    >{`${reserves.length} 位`}</ThemedText>
-                  </View>
-                  {reserves.map((player) => {
-                    const sign = Score.fromString(player.balance).compare(
-                      Score.fromString("0"),
-                    );
-                    return (
-                      <View
-                        key={player.id}
-                        accessible
-                        accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
-                        style={styles.reserveCard}
-                      >
-                        <View style={{ flex: 1, gap: 8 }}>
-                          <ThemedText style={{ fontWeight: "700" }}>
-                            {player.name}
-                          </ThemedText>
-                          <ThemedText type="small" style={styles.reserveBadge}>
-                            未入座
-                          </ThemedText>
-                        </View>
-                        <View style={styles.reserveBalance}>
-                          <ThemedText type="small" themeColor="textSecondary">
-                            累積分數
-                          </ThemedText>
-                          <ThemedText
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.5}
-                            style={[
-                              styles.score,
-                              {
-                                fontSize: 28,
-                                lineHeight: 36,
-                                textAlign: "right",
-                                color:
-                                  sign < 0
-                                    ? palette.negative
-                                    : sign > 0
-                                      ? palette.positive
-                                      : palette.ink,
-                              },
-                            ]}
-                          >
-                            {formatBalance(player.balance)}
-                          </ThemedText>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
             </>
           ) : null}
 
@@ -1899,6 +1846,39 @@ export default function SessionScreen() {
           </View>
         </Popup>
       ) : null}
+      {session && reservesOpen ? (
+        <Popup onClose={() => setReservesOpen(false)}>
+          <ThemedText type="subtitle">未入座玩家</ThemedText>
+          {reserves.length > 0 ? (
+            reserves.map((player) => {
+              const sign = Score.fromString(player.balance).compare(Score.fromString("0"));
+              return (
+                <View
+                  key={player.id}
+                  accessible
+                  accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
+                  style={styles.reserveCard}
+                >
+                  <ThemedText style={{ flex: 1, fontWeight: "700" }}>{player.name}</ThemedText>
+                  <ThemedText
+                    style={{
+                      fontWeight: "700",
+                      color: sign < 0 ? palette.negative : sign > 0 ? palette.positive : palette.ink,
+                    }}
+                  >
+                    {formatBalance(player.balance)}
+                  </ThemedText>
+                </View>
+              );
+            })
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              未有未入座玩家。
+            </ThemedText>
+          )}
+          <Action label="關閉" onPress={() => setReservesOpen(false)} />
+        </Popup>
+      ) : null}
       {session && shareOpen ? (
         <Popup onClose={() => setShareOpen(false)}>
           <ShareResults session={session} onClose={() => setShareOpen(false)} />
@@ -2199,6 +2179,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   compassEnd: { alignItems: "center" },
+  compassSouth: { alignItems: "center", position: "relative" },
+  reserveSlot: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: "28%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  reserveButton: { width: "100%", minHeight: 48, paddingHorizontal: 8 },
   // A mahjong tile is longer than it is wide, about 26:19. All four seats stand tall.
   compassMiddle: {
     flexDirection: "row",
