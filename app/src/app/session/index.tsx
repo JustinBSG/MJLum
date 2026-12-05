@@ -2025,13 +2025,12 @@ function Popup({
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={styles.overlay}>
         <ScrollView
+          accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
-          style={styles.popupScroll}
-          contentContainerStyle={styles.popupScrollContent}
+          style={styles.popupCard}
+          contentContainerStyle={styles.popupBody}
         >
-          <View accessibilityViewIsModal style={styles.dialog}>
-            {children}
-          </View>
+          {children}
         </ScrollView>
       </View>
     </Modal>
@@ -2079,8 +2078,16 @@ const styles = StyleSheet.create({
     maxWidth: 600,
     alignSelf: "center",
   },
-  popupScroll: { width: "100%", maxHeight: "90%" },
-  popupScrollContent: { flexGrow: 1, justifyContent: "center" },
+  popupCard: {
+    width: "100%",
+    maxWidth: 600,
+    maxHeight: "90%",
+    alignSelf: "center",
+    backgroundColor: palette.surface,
+    borderRadius: 24,
+    overflow: "hidden",
+  },
+  popupBody: { padding: 24, gap: 20 },
   screen: { flex: 1 },
   tableScroll: { flex: 1 },
   tableContent: {
