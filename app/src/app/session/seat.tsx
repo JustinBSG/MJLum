@@ -167,7 +167,7 @@ export default function SeatScreen() {
           keyboardDismissMode="interactive"
           contentContainerStyle={styles.content}
         >
-          <ThemedText type="title">齊人就開枱</ThemedText>
+          <ThemedText type="subtitle">齊人就開枱</ThemedText>
           <ThemedText themeColor="textSecondary">
             輸入玩家名稱，再揀邊位起莊。
           </ThemedText>
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 16,
-    fontSize: 18,
+    fontSize: 16,
   },
   mark: {
     minHeight: 48,

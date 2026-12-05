@@ -614,7 +614,7 @@ export default function SessionScreen() {
           ]}
         >
           {dealer ? (
-            <ThemedText style={[styles.badge, styles.compassBadge]}>
+            <ThemedText type="small" style={[styles.badge, styles.compassBadge]}>
               {formatDealerBadge(session.dealerMark)}
             </ThemedText>
           ) : null}
@@ -665,7 +665,7 @@ export default function SessionScreen() {
         >
           <View style={styles.heading}>
             <View style={{ flex: 1 }}>
-              <ThemedText type={showTable ? undefined : "title"} style={showTable ? styles.tableTitle : undefined}>
+              <ThemedText type="title">
                 {panel === "settle"
                   ? "找數"
                   : panel === "stats"
@@ -678,14 +678,12 @@ export default function SessionScreen() {
             <Action
               label="首頁"
               onPress={() => router.replace("/")}
-              style={showTable ? styles.tableTool : undefined}
             />
             {showTable ? (
               <Action
                 label="更多"
                 icon={Ellipsis}
                 onPress={() => setMore(true)}
-                style={styles.tableTool}
               />
             ) : (
               <Action
@@ -777,9 +775,9 @@ export default function SessionScreen() {
                             ]}
                           >
                             <ThemedText
+                              type="small"
                               style={{
                                 fontWeight: "700",
-                                fontSize: 13,
                                 color:
                                   session.seatWind === wind
                                     ? "#FFFFFF"
@@ -816,10 +814,7 @@ export default function SessionScreen() {
               {reserves.length > 0 ? (
                 <View style={styles.reserveSection}>
                   <View style={styles.heading}>
-                    <ThemedText
-                      accessibilityRole="header"
-                      style={{ fontSize: 18, fontWeight: "700" }}
-                    >
+                    <ThemedText accessibilityRole="header" type="subtitle">
                       未入座玩家
                     </ThemedText>
                     <ThemedText
@@ -839,12 +834,10 @@ export default function SessionScreen() {
                         style={styles.reserveCard}
                       >
                         <View style={{ flex: 1, gap: 8 }}>
-                          <ThemedText
-                            style={{ fontSize: 18, fontWeight: "700" }}
-                          >
+                          <ThemedText style={{ fontWeight: "700" }}>
                             {player.name}
                           </ThemedText>
-                          <ThemedText style={styles.reserveBadge}>
+                          <ThemedText type="small" style={styles.reserveBadge}>
                             未入座
                           </ThemedText>
                         </View>
@@ -1317,15 +1310,10 @@ export default function SessionScreen() {
             <View style={{ gap: 16 }}>
               <View style={styles.panel}>
                 <View style={styles.heading}>
-                  <ThemedText
-                    accessibilityRole="header"
-                    style={styles.zoneTitle}
-                  >
+                  <ThemedText accessibilityRole="header" type="subtitle">
                     在座玩家
                   </ThemedText>
-                  <ThemedText
-                    style={styles.badge}
-                  >{`${session.seats.length} 位`}</ThemedText>
+                  <ThemedText type="small" style={styles.badge}>{`${session.seats.length} 位`}</ThemedText>
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   揀要換出嘅玩家，再按一次可取消。
@@ -1352,15 +1340,10 @@ export default function SessionScreen() {
               </View>
               <View style={styles.panel}>
                 <View style={styles.heading}>
-                  <ThemedText
-                    accessibilityRole="header"
-                    style={styles.zoneTitle}
-                  >
+                  <ThemedText accessibilityRole="header" type="subtitle">
                     未入座玩家
                   </ThemedText>
-                  <ThemedText
-                    style={styles.badge}
-                  >{`${reserves.length} 位`}</ThemedText>
+                  <ThemedText type="small" style={styles.badge}>{`${reserves.length} 位`}</ThemedText>
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   揀要換入嘅玩家，再按一次可取消。
@@ -1957,8 +1940,8 @@ export default function SessionScreen() {
               aria-hidden={true}
             />
             <ThemedText
-              type="small"
               style={{
+                fontWeight: "600",
                 color: panel === tab.key ? palette.primary : palette.muted,
               }}
             >
@@ -2068,10 +2051,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
   },
-  tableTitle: { fontSize: 22, lineHeight: 28, fontWeight: "700" },
-  tableTool: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12 },
   tableShortcuts: { flexDirection: "row", alignItems: "stretch", gap: 8 },
-  tableShortcut: { flex: 1, minHeight: 40, paddingVertical: 6, paddingHorizontal: 8 },
+  tableShortcut: { flex: 1 },
   content: {
     width: "100%",
     maxWidth: 720,
@@ -2109,7 +2090,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.line,
   },
-  zoneTitle: { fontSize: 20, fontWeight: "700", color: palette.primary },
   emptyReserve: {
     padding: 12,
     borderRadius: 12,
@@ -2147,7 +2127,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   centerWind: {
-    fontSize: 18,
+    fontSize: 16,
     lineHeight: 24,
     fontWeight: "700",
     color: palette.primary,
@@ -2180,7 +2160,7 @@ const styles = StyleSheet.create({
   },
   compassCenter: { textAlign: "center", alignSelf: "stretch" },
   compassBadge: { position: "absolute", top: 6, right: 6 },
-  compassName: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
+  compassName: { fontSize: 16, lineHeight: 22, fontWeight: "700" },
   compassScore: { fontSize: 28, lineHeight: 32 },
   reserveSection: { gap: 12, paddingTop: 8 },
   reserveCard: {
@@ -2200,7 +2180,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: palette.background,
     color: palette.muted,
-    fontSize: 13,
   },
   reserveBalance: {
     gap: 4,
@@ -2239,7 +2218,6 @@ const styles = StyleSheet.create({
   badge: {
     backgroundColor: palette.selected,
     color: palette.primary,
-    fontSize: 13,
     paddingHorizontal: 8,
     borderRadius: 6,
   },
@@ -2281,7 +2259,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
-    fontSize: 18,
+    fontSize: 16,
   },
   choice: {
     minHeight: 48,

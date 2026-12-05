@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  count: { fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  count: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   tray: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -282,5 +282,5 @@ const styles = StyleSheet.create({
     color: palette.primary,
     fontVariant: ["tabular-nums"],
   },
-  seat: { fontSize: 20, fontWeight: "600" },
+  seat: { fontSize: 16, fontWeight: "600" },
 });

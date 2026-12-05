@@ -221,7 +221,7 @@ export default function EditRuleSetupScreen() {
         }}
       >
         <Action label="返回" onPress={() => setPrompt("abandon")} />
-        <ThemedText type="subtitle">玩法設定</ThemedText>
+        <ThemedText type="title">玩法設定</ThemedText>
       </ThemedView>
       {missing || !setup ? (
         <ThemedText style={styles.missing}>未有自訂玩法</ThemedText>
@@ -365,34 +365,44 @@ export default function EditRuleSetupScreen() {
           ) : null}
 
           <ThemedView style={styles.tableHead}>
-            <ThemedText type="small">番</ThemedText>
-            <ThemedText type="small">食糊分數</ThemedText>
-            <ThemedText type="small">自摸分數</ThemedText>
+            <View style={styles.fanCol}>
+              <ThemedText type="small">番</ThemedText>
+            </View>
+            <View style={styles.scoreCol}>
+              <ThemedText type="small">食糊分數</ThemedText>
+            </View>
+            <View style={styles.drawCol}>
+              <ThemedText type="small">自摸分數</ThemedText>
+            </View>
           </ThemedView>
           {setup.rows.map((row) => (
             <ThemedView key={row.fan} style={styles.tableRow}>
-              <ThemedText>{row.fan}</ThemedText>
-              <TextInput
-                accessibilityLabel={`${row.fan}番食糊分數`}
-                value={row.ordinary ?? ""}
-                key={row.fan}
-                onBlur={() => {
-                  const text = drafts.current[row.fan];
-                  if (text === undefined) return;
-                  commitOrdinary(row.fan, row.ordinary, text, true);
-                }}
-                onChangeText={(text) => {
-                  drafts.current[row.fan] = text;
-                  commitOrdinary(row.fan, row.ordinary, text, true);
-                }}
-                placeholder="未有紀錄"
-                placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.cell,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
-              />
-              <ThemedView>
+              <View style={styles.fanCol}>
+                <ThemedText>{row.fan}</ThemedText>
+              </View>
+              <View style={styles.scoreCol}>
+                <TextInput
+                  accessibilityLabel={`${row.fan}番食糊分數`}
+                  value={row.ordinary ?? ""}
+                  key={row.fan}
+                  onBlur={() => {
+                    const text = drafts.current[row.fan];
+                    if (text === undefined) return;
+                    commitOrdinary(row.fan, row.ordinary, text, true);
+                  }}
+                  onChangeText={(text) => {
+                    drafts.current[row.fan] = text;
+                    commitOrdinary(row.fan, row.ordinary, text, true);
+                  }}
+                  placeholder="未有紀錄"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.cell,
+                    { color: theme.text, borderColor: theme.textSecondary },
+                  ]}
+                />
+              </View>
+              <ThemedView style={styles.drawCol}>
                 <ThemedText>
                   {formatAmount(selfDrawAmount(setup, row.fan))}
                 </ThemedText>
@@ -570,15 +580,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
-    fontSize: 18,
+    fontSize: 16,
   },
   cell: {
+    alignItems: "center",
     borderRadius: 8,
     minHeight: 48,
-    minWidth: 96,
+    width: 112,
     borderWidth: 1,
     paddingHorizontal: Spacing.two,
-    fontSize: 18,
+    fontSize: 16,
+    textAlign: "center",
   },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   rowButton: {
@@ -593,16 +605,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tableHead: { flexDirection: "row", justifyContent: "space-between" },
+  tableHead: { flexDirection: "row", alignItems: "center" },
   tableRow: {
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderColor: palette.line,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.two,
   },
+  fanCol: { flex: 1, alignItems: "flex-start", justifyContent: "center" },
+  scoreCol: { flex: 1, alignItems: "center", justifyContent: "center" },
+  drawCol: { flex: 1, alignItems: "flex-end", justifyContent: "center" },
   headerButton: {
     minHeight: 44,
     justifyContent: "center",

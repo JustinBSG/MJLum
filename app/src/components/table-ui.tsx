@@ -118,7 +118,7 @@ export function MenuRow({
     >
       <Icon color={palette.primary} size={24} aria-hidden={true} />
       <View style={{ flex: 1, gap: 4 }}>
-        <ThemedText style={{ fontWeight: "700" }}>{title}</ThemedText>
+        <ThemedText style={{ fontWeight: "600" }}>{title}</ThemedText>
         {description ? (
           <ThemedText themeColor="textSecondary" type="small">
             {description}

@@ -33,7 +33,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               router.canGoBack() ? router.back() : router.replace("/")
             }
           />
-          <ThemedText type="subtitle">{titles[path]}</ThemedText>
+          <ThemedText type="title">{titles[path]}</ThemedText>
         </View>
       ) : null}
       {children}

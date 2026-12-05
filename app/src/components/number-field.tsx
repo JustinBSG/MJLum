@@ -57,7 +57,7 @@ export function NumberField(props: TextInputProps) {
       >
         <ThemedText
           style={{
-            fontSize: 20,
+            fontSize: 16,
             fontVariant: ["tabular-nums"],
             color: value ? palette.ink : palette.muted,
           }}
