@@ -1111,17 +1111,19 @@ export default function SessionScreen() {
                   </ThemedText>
                 </View>
               </ThemedView>
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                />
+              <ThemedView style={styles.decision}>
                 <Action
                   label="確認記分"
                   primary
                   disabled={!winPreview || (multi && winnerIds.length < 2)}
                   onPress={confirmWin}
+                  style={styles.half}
+                />
+                <Choice
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  selected={false}
+                  style={styles.half}
                 />
               </ThemedView>
             </ThemedView>
@@ -1170,13 +1172,19 @@ export default function SessionScreen() {
                     selected={splitIds.includes(player.id)}
                   />
                 ))}
-              <ThemedView style={styles.row}>
+              <ThemedView style={styles.decision}>
+                <Choice
+                  label="確定"
+                  onPress={confirmSplit}
+                  selected={false}
+                  style={styles.half}
+                />
                 <Choice
                   label="取消"
                   onPress={() => setPanel(null)}
                   selected={false}
+                  style={styles.half}
                 />
-                <Choice label="確定" onPress={confirmSplit} selected={false} />
               </ThemedView>
             </ThemedView>
             </Popup>
@@ -1276,13 +1284,19 @@ export default function SessionScreen() {
                 ]}
                 value={adjustNote}
               />
-              <ThemedView style={styles.row}>
+              <ThemedView style={styles.decision}>
+                <Choice
+                  label="確定"
+                  onPress={confirmAdjust}
+                  selected={false}
+                  style={styles.half}
+                />
                 <Choice
                   label="取消"
                   onPress={() => setPanel(null)}
                   selected={false}
+                  style={styles.half}
                 />
-                <Choice label="確定" onPress={confirmAdjust} selected={false} />
               </ThemedView>
             </ThemedView>
             </Popup>
@@ -1401,17 +1415,19 @@ export default function SessionScreen() {
                 onPress={() => setBillToOriginal((value) => !value)}
                 selected={billToOriginal}
               />
-              <View style={styles.row}>
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                />
+              <View style={styles.decision}>
                 <Action
                   label="確認換人"
                   primary
                   onPress={confirmSwap}
                   disabled={incomingId === null || seatIndex === null}
+                  style={styles.half}
+                />
+                <Choice
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  selected={false}
+                  style={styles.half}
                 />
               </View>
             </View>
@@ -1515,15 +1531,11 @@ export default function SessionScreen() {
                   {`過莊會到 ${session.players.find((player) => player.id === nextDealerId(swapSeats(session, swapA, swapB)))?.name ?? ""}`}
                 </ThemedText>
               ) : null}
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                />
+              <ThemedView style={styles.decision}>
                 <Choice
                   label="換位"
                   disabled={swapA === null || swapB === null}
+                  style={styles.half}
                   onPress={() => {
                     if (swapA === null || swapB === null) return;
                     const next = swapSeats(session, swapA, swapB);
@@ -1533,6 +1545,12 @@ export default function SessionScreen() {
                     persist(next);
                   }}
                   selected={false}
+                />
+                <Choice
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  selected={false}
+                  style={styles.half}
                 />
               </ThemedView>
             </ThemedView>
@@ -1569,13 +1587,19 @@ export default function SessionScreen() {
                 onPress={() => setRestartWind((value) => !value)}
                 selected={restartWind}
               />
-              <ThemedView style={styles.row}>
+              <ThemedView style={styles.decision}>
+                <Choice
+                  label="確定"
+                  onPress={confirmDealer}
+                  selected={false}
+                  style={styles.half}
+                />
                 <Choice
                   label="取消"
                   onPress={() => setPanel(null)}
                   selected={false}
+                  style={styles.half}
                 />
-                <Choice label="確定" onPress={confirmDealer} selected={false} />
               </ThemedView>
             </ThemedView>
             </Popup>
@@ -1696,13 +1720,19 @@ export default function SessionScreen() {
                 ]}
                 value={reviseFan}
               />
-              <ThemedView style={styles.row}>
+              <ThemedView style={styles.decision}>
+                <Choice
+                  label="確定"
+                  onPress={confirmRevise}
+                  selected={false}
+                  style={styles.half}
+                />
                 <Choice
                   label="取消"
                   onPress={() => setPanel(null)}
                   selected={false}
+                  style={styles.half}
                 />
-                <Choice label="確定" onPress={confirmRevise} selected={false} />
               </ThemedView>
             </ThemedView>
             </Popup>
@@ -1753,16 +1783,18 @@ export default function SessionScreen() {
                 onPress={() => setReuseRules((value) => !value)}
                 selected={reuseRules}
               />
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                />
+              <ThemedView style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={() => confirmFresh(false)}
                   selected={false}
+                  style={styles.half}
+                />
+                <Choice
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  selected={false}
+                  style={styles.half}
                 />
               </ThemedView>
             </ThemedView>
@@ -1817,9 +1849,18 @@ export default function SessionScreen() {
               ? "流局後會過莊。"
               : "流局後會留莊。"}
           </ThemedText>
-          <View style={styles.row}>
-            <Action label="取消" onPress={() => setPanel(null)} />
-            <Action label="確認流局" primary onPress={confirmDraw} />
+          <View style={styles.decision}>
+            <Action
+              label="確認流局"
+              primary
+              onPress={confirmDraw}
+              style={styles.half}
+            />
+            <Action
+              label="取消"
+              onPress={() => setPanel(null)}
+              style={styles.half}
+            />
           </View>
         </Popup>
       ) : null}
@@ -1827,13 +1868,18 @@ export default function SessionScreen() {
         <Popup onClose={() => setPanel(null)}>
           <ThemedText type="subtitle">還原上一筆？</ThemedText>
           <ThemedText>分數、彩池及牌局進度會回到上一筆記錄之前。</ThemedText>
-          <View style={styles.row}>
-            <Action label="取消" onPress={() => setPanel(null)} />
+          <View style={styles.decision}>
             <Action
               label="確定還原"
               primary
               onPress={confirmUndo}
               disabled={!session?.ledger.length}
+              style={styles.half}
+            />
+            <Action
+              label="取消"
+              onPress={() => setPanel(null)}
+              style={styles.half}
             />
           </View>
         </Popup>
@@ -2070,6 +2116,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
+  half: { flex: 1 },
   handActions: {
     flexDirection: "row",
     alignItems: "stretch",

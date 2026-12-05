@@ -139,17 +139,23 @@ export default function HomeScreen() {
             <ThemedText>
               目前牌局及彩池將會移除，不能還原。過往紀錄不受影響。
             </ThemedText>
-            <Action label="取消" onPress={() => setClearPrompt(false)} />
-            <Action
-              label="清除並開新局"
-              primary
-              onPress={async () => {
-                await sessions.clearOpen();
-                setClearPrompt(false);
-                setHasSession(false);
-                router.push("/rules/hong-kong");
-              }}
-            />
+            <View style={{ flexDirection: "row", alignItems: "stretch", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Action
+                  label="清除並開新局"
+                  primary
+                  onPress={async () => {
+                    await sessions.clearOpen();
+                    setClearPrompt(false);
+                    setHasSession(false);
+                    router.push("/rules/hong-kong");
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Action label="取消" onPress={() => setClearPrompt(false)} />
+              </View>
+            </View>
           </View>
         </View>
       </Modal>

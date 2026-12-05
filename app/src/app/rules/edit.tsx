@@ -445,9 +445,9 @@ export default function EditRuleSetupScreen() {
           onCancel={() => setPrompt(null)}
           title="儲存此玩法嗎？"
           actions={[
-            { label: "取消", onPress: () => setPrompt(null) },
-            { label: "直接使用", onPress: useOnce },
             { label: "儲存", onPress: () => save() },
+            { label: "直接使用", onPress: useOnce },
+            { label: "取消", onPress: () => setPrompt(null) },
           ]}
         />
       ) : null}
@@ -456,7 +456,6 @@ export default function EditRuleSetupScreen() {
           onCancel={() => setPrompt(null)}
           title="放棄設定並返回？"
           actions={[
-            { label: "取消", onPress: () => setPrompt(null) },
             {
               label: "確定",
               onPress: () =>
@@ -464,6 +463,7 @@ export default function EditRuleSetupScreen() {
                   ? router.back()
                   : router.replace("/rules/hong-kong"),
             },
+            { label: "取消", onPress: () => setPrompt(null) },
           ]}
         />
       ) : null}
@@ -472,7 +472,7 @@ export default function EditRuleSetupScreen() {
           onCancel={() => setPrompt(null)}
           title="已有同名玩法。覆寫原玩法，定係另存？"
           actions={[
-            { label: "取消", onPress: () => setPrompt(null) },
+            { label: "覆寫", onPress: () => save(duplicateId ?? undefined) },
             {
               label: "另存",
               onPress: () => {
@@ -480,7 +480,7 @@ export default function EditRuleSetupScreen() {
                 setError("請改一個未用過嘅名稱");
               },
             },
-            { label: "覆寫", onPress: () => save(duplicateId ?? undefined) },
+            { label: "取消", onPress: () => setPrompt(null) },
           ]}
         />
       ) : null}
@@ -489,8 +489,8 @@ export default function EditRuleSetupScreen() {
           onCancel={() => setPrompt(null)}
           title="確定刪除嗎?"
           actions={[
-            { label: "取消", onPress: () => setPrompt(null) },
             { label: "確定", onPress: remove },
+            { label: "取消", onPress: () => setPrompt(null) },
           ]}
         />
       ) : null}
@@ -524,13 +524,14 @@ function PromptBar({
       <View style={styles.overlay}>
         <View accessibilityViewIsModal style={styles.dialog}>
           <ThemedText type="subtitle">{title}</ThemedText>
-          <View style={styles.choices}>
+          <View style={styles.decision}>
             {actions.map((action, index) => (
               <Action
                 key={action.label}
                 label={action.label}
                 onPress={action.onPress}
-                primary={index === actions.length - 1}
+                primary={index === 0}
+                style={{ flex: 1 }}
               />
             ))}
           </View>
@@ -593,6 +594,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
   rowButton: {
     minHeight: 48,
     justifyContent: "center",
