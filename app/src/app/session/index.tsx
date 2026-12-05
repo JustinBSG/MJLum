@@ -635,8 +635,10 @@ export default function SessionScreen() {
       {session ? (
         <ScrollView
           ref={scroll}
-          style={styles.tableScroll}
+          bounces={!showTable}
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={!showTable}
+          style={styles.tableScroll}
           contentContainerStyle={
             showTable ? styles.tableContent : [styles.content, { paddingTop: 24 }]
           }
@@ -686,6 +688,27 @@ export default function SessionScreen() {
               />
             )}
           </View>
+          {showTable ? (
+            <View style={styles.tableShortcuts}>
+              <Action
+                label="換人"
+                onPress={() => setPanel("swap")}
+                style={styles.tableShortcut}
+              />
+              {session.rules.trackDealer ? (
+                <Action
+                  label="莊家設定"
+                  onPress={openDealer}
+                  style={styles.tableShortcut}
+                />
+              ) : null}
+              <Action
+                label="新牌局"
+                onPress={openFresh}
+                style={styles.tableShortcut}
+              />
+            </View>
+          ) : null}
           {showTable ? (
             <ThemedText type="small" themeColor="textSecondary">
               {`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}
@@ -1841,22 +1864,10 @@ export default function SessionScreen() {
                     selected={false}
                   />
                   <Choice
-                    label="換人"
-                    onPress={() => setPanel("swap")}
-                    selected={false}
-                  />
-                  <Choice
                     label="玩家"
                     onPress={() => setPanel("roster")}
                     selected={false}
                   />
-                  {session.rules.trackDealer ? (
-                    <Choice
-                      label="莊家設定"
-                      onPress={openDealer}
-                      selected={false}
-                    />
-                  ) : null}
                   <Choice
                     label="還原分數"
                     onPress={() => setPanel("undo")}
@@ -1884,7 +1895,6 @@ export default function SessionScreen() {
                     selected={false}
                   />
                   <Choice label="擲骰" onPress={openDice} selected={false} />
-                  <Choice label="新牌局" onPress={openFresh} selected={false} />
                 </ThemedView>
                 <Action label="關閉" onPress={() => setMore(false)} />
               </View>
@@ -2021,6 +2031,8 @@ const styles = StyleSheet.create({
   },
   tableTitle: { fontSize: 22, lineHeight: 28, fontWeight: "700" },
   tableTool: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12 },
+  tableShortcuts: { flexDirection: "row", alignItems: "stretch", gap: 8 },
+  tableShortcut: { flex: 1, minHeight: 40, paddingVertical: 6, paddingHorizontal: 8 },
   content: {
     width: "100%",
     maxWidth: 720,
