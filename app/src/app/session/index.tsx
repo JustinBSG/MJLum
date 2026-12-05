@@ -15,6 +15,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
@@ -1830,68 +1831,39 @@ export default function SessionScreen() {
           ) : null}
         </ScrollView>
       ) : null}
-      <Modal
-        visible={panel === "draw"}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPanel(null)}
-      >
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={styles.dialog}>
-            <ThemedText type="subtitle">確認這手流局？</ThemedText>
-            <ThemedText>
-              {session?.rules.passDealerOnDraw
-                ? "流局後會過莊。"
-                : "流局後會留莊。"}
-            </ThemedText>
-            <View style={styles.row}>
-              <Action label="取消" onPress={() => setPanel(null)} />
-              <Action label="確認流局" primary onPress={confirmDraw} />
-            </View>
+      {panel === "draw" ? (
+        <Popup onClose={() => setPanel(null)}>
+          <ThemedText type="subtitle">確認這手流局？</ThemedText>
+          <ThemedText>
+            {session?.rules.passDealerOnDraw
+              ? "流局後會過莊。"
+              : "流局後會留莊。"}
+          </ThemedText>
+          <View style={styles.row}>
+            <Action label="取消" onPress={() => setPanel(null)} />
+            <Action label="確認流局" primary onPress={confirmDraw} />
           </View>
-        </View>
-      </Modal>
-      <Modal
-        visible={panel === "undo"}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPanel(null)}
-      >
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={styles.dialog}>
-            <ThemedText type="subtitle">還原上一筆？</ThemedText>
-            <ThemedText>分數、彩池及牌局進度會回到上一筆記錄之前。</ThemedText>
-            <View style={styles.row}>
-              <Action label="取消" onPress={() => setPanel(null)} />
-              <Action
-                label="確定還原"
-                primary
-                onPress={confirmUndo}
-                disabled={!session?.ledger.length}
-              />
-            </View>
+        </Popup>
+      ) : null}
+      {panel === "undo" ? (
+        <Popup onClose={() => setPanel(null)}>
+          <ThemedText type="subtitle">還原上一筆？</ThemedText>
+          <ThemedText>分數、彩池及牌局進度會回到上一筆記錄之前。</ThemedText>
+          <View style={styles.row}>
+            <Action label="取消" onPress={() => setPanel(null)} />
+            <Action
+              label="確定還原"
+              primary
+              onPress={confirmUndo}
+              disabled={!session?.ledger.length}
+            />
           </View>
-        </View>
-      </Modal>
-      {session ? (
-        <Modal
-          visible={more}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setMore(false)}
-        >
-          <View style={styles.overlay}>
-            <ScrollView
-              style={{ width: "100%", maxHeight: "90%" }}
-              contentContainerStyle={{
-                padding: 8,
-                flexGrow: 1,
-                justifyContent: "center",
-              }}
-            >
-              <View style={styles.dialog}>
-                <ThemedText type="subtitle">牌桌工具</ThemedText>
-                <ThemedView style={styles.row}>
+        </Popup>
+      ) : null}
+      {session && more ? (
+        <Popup onClose={() => setMore(false)}>
+          <ThemedText type="subtitle">牌桌工具</ThemedText>
+          <ThemedView style={styles.row}>
                   <Choice
                     label="牌局設定"
                     onPress={() => setPanel("rules")}
@@ -1935,11 +1907,8 @@ export default function SessionScreen() {
                   />
                   <Choice label="擲骰" onPress={openDice} selected={false} />
                 </ThemedView>
-                <Action label="關閉" onPress={() => setMore(false)} />
-              </View>
-            </ScrollView>
-          </View>
-        </Modal>
+          <Action label="關閉" onPress={() => setMore(false)} />
+        </Popup>
       ) : null}
       {session && showTable && session.status === "playing" ? (
         <View style={styles.handActions}>
@@ -2021,6 +1990,11 @@ function Popup({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const maxWidth = Math.min(600, Math.round(windowWidth * 0.92));
+  const maxHeight = Math.round(windowHeight * 0.85);
+  const [contentHeight, setContentHeight] = useState(0);
+  const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <View style={styles.popupOverlay}>
@@ -2033,8 +2007,13 @@ function Popup({
         <ScrollView
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
-          style={styles.popupCard}
+          bounces={false}
+          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, height }]}
           contentContainerStyle={styles.popupBody}
+          onContentSizeChange={(_width, nextHeight) => {
+            const next = Math.ceil(nextHeight);
+            setContentHeight((current) => (current === next ? current : next));
+          }}
         >
           {children}
         </ScrollView>
@@ -2069,31 +2048,14 @@ function Choice({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.5)",
-    justifyContent: "center",
-    padding: 24,
-  },
-  dialog: {
-    backgroundColor: palette.surface,
-    borderRadius: 20,
-    padding: 24,
-    gap: 20,
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-  },
   popupOverlay: {
     flex: 1,
     justifyContent: "center",
     backgroundColor: "rgba(15,23,42,0.5)",
   },
   popupCard: {
-    width: "92%",
-    maxWidth: 600,
-    maxHeight: "90%",
     alignSelf: "center",
+    flexGrow: 0,
     backgroundColor: palette.surface,
     borderRadius: 24,
     overflow: "hidden",
