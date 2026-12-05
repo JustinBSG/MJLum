@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
-import { captureRef } from "react-native-view-shot";
+import { captureRef, releaseCapture } from "react-native-view-shot";
 
 import { ui } from "@/locale";
 import {
@@ -13,8 +13,7 @@ import {
   type ShareStat,
   type ShareTransfer,
 } from "@/session/share-cards";
-import type { Session } from "@/session/types";
-import type { Wind } from "@/session/types";
+import type { Session, Wind } from "@/session/types";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -50,19 +49,26 @@ export function ShareResults({
     setBusy(true);
     setError(null);
     try {
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
+      );
+      // Use drawViewHierarchyInRect (default) on iOS; CALayer.renderInContext ignores
+      // zPosition and paints Fabric's negative-zPosition background layer over children.
       const captured = await captureRef(view, {
         format: "png",
         quality: 1,
         result: "tmpfile",
-        useRenderInContext: true,
       });
       const source = captured.startsWith("file://") ? captured : `file://${captured}`;
       const directory = new Directory(Paths.cache, "share");
       if (!directory.exists) directory.create();
       const destination = new File(directory, shareFileName(current));
       if (destination.exists) destination.delete();
-      await new File(source).copy(destination);
+      try {
+        await new File(source).copy(destination);
+      } finally {
+        releaseCapture(captured);
+      }
       if (!alive.current) return;
       await File.preview(destination);
     } catch {
@@ -138,6 +144,11 @@ function PhotoStrip({
   const current = cards[page];
   const frameHeight = current ? (heights[current.key] ?? 0) : 0;
 
+  function syncPage(offsetX: number) {
+    const next = Math.round(offsetX / pageWidth);
+    onPage(Math.max(0, Math.min(cards.length - 1, next)));
+  }
+
   return (
     <View
       onLayout={(event) => {
@@ -158,9 +169,13 @@ function PhotoStrip({
           snapToAlignment="start"
           contentContainerStyle={styles.pageRow}
           style={frameHeight > 0 ? { height: frameHeight, flexGrow: 0 } : { flexGrow: 0 }}
+          onScrollEndDrag={(event) => {
+            if (Math.abs(event.nativeEvent.velocity?.x ?? 0) === 0) {
+              syncPage(event.nativeEvent.contentOffset.x);
+            }
+          }}
           onMomentumScrollEnd={(event) => {
-            const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
-            onPage(Math.max(0, Math.min(cards.length - 1, next)));
+            syncPage(event.nativeEvent.contentOffset.x);
           }}
         >
           {cards.map((card) => (
