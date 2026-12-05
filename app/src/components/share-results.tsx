@@ -32,22 +32,23 @@ export function ShareCapture({
   onReady: () => void;
 }) {
   return (
-    <View
-      pointerEvents="none"
-      onLayout={(event) => {
-        if (event.nativeEvent.layout.height > 0) onReady();
-      }}
-      style={styles.capture}
-    >
-      {shareCards(session).map((card) => (
-        <ShareCardView
-          key={card.key}
-          card={card}
-          cardRef={(node) => {
-            targets.current[card.key] = node;
-          }}
-        />
-      ))}
+    <View pointerEvents="none" style={styles.capture}>
+      <View
+        onLayout={(event) => {
+          if (event.nativeEvent.layout.height > 0) onReady();
+        }}
+        style={styles.captureSheet}
+      >
+        {shareCards(session).map((card) => (
+          <ShareCardView
+            key={card.key}
+            card={card}
+            cardRef={(node) => {
+              targets.current[card.key] = node;
+            }}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -186,10 +187,8 @@ function PhotoStrip({
 }) {
   const [pageWidth, setPageWidth] = useState(0);
   const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
-  const scale = pageWidth > 0 ? pageWidth / sheetWidth : 1;
   const current = cards[page];
-  const currentHeight = current ? (heights[current.key] ?? 0) : 0;
-  const frameHeight = currentHeight > 0 ? Math.ceil(currentHeight * scale) : undefined;
+  const frameHeight = current ? (heights[current.key] ?? 0) : 0;
 
   return (
     <View
@@ -209,7 +208,8 @@ function PhotoStrip({
           decelerationRate="fast"
           snapToInterval={pageWidth}
           snapToAlignment="start"
-          style={frameHeight ? { height: frameHeight, overflow: "hidden" } : { overflow: "hidden" }}
+          contentContainerStyle={styles.pageRow}
+          style={frameHeight > 0 ? { height: frameHeight, flexGrow: 0 } : { flexGrow: 0 }}
           onMomentumScrollEnd={(event) => {
             const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
             onPage(Math.max(0, Math.min(cards.length - 1, next)));
@@ -218,25 +218,15 @@ function PhotoStrip({
           {cards.map((card) => (
             <View
               key={card.key}
-              style={[
-                styles.page,
-                {
-                  width: pageWidth,
-                  height: heights[card.key] ? Math.ceil(heights[card.key] * scale) : frameHeight,
-                },
-              ]}
+              style={[styles.page, { width: pageWidth }]}
+              onLayout={(event) => {
+                const next = Math.ceil(event.nativeEvent.layout.height);
+                setHeights((currentHeights) =>
+                  currentHeights[card.key] === next ? currentHeights : { ...currentHeights, [card.key]: next },
+                );
+              }}
             >
-              <View
-                style={{ width: sheetWidth, transform: [{ scale }], transformOrigin: "top center" }}
-                onLayout={(event) => {
-                  const next = Math.ceil(event.nativeEvent.layout.height);
-                  setHeights((currentHeights) =>
-                    currentHeights[card.key] === next ? currentHeights : { ...currentHeights, [card.key]: next },
-                  );
-                }}
-              >
-                <ShareCardView card={card} />
-              </View>
+              <ShareCardView card={card} width={pageWidth} />
             </View>
           ))}
         </ScrollView>
@@ -258,12 +248,14 @@ function PhotoStrip({
 function ShareCardView({
   card,
   cardRef,
+  width = sheetWidth,
 }: {
   card: ShareCard;
   cardRef?: (node: CardNode | null) => void;
+  width?: number;
 }) {
   return (
-    <View ref={cardRef as never} collapsable={false} style={styles.sheet}>
+    <View ref={cardRef as never} collapsable={false} style={[styles.sheet, { width }]}>
       {card.key === "scores" ? <CompassSheet seats={card.seats} /> : null}
       {card.key === "rank" ? <RankSheet rows={card.rows} /> : null}
       {card.key === "stats" ? <StatsSheet players={card.players} /> : null}
@@ -401,19 +393,20 @@ const styles = StyleSheet.create({
   stackTight: { gap: 10 },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
   half: { flex: 1 },
-  page: { overflow: "hidden", alignItems: "center" },
+  page: { alignItems: "center" },
+  pageRow: { alignItems: "flex-start" },
   pageLabel: { color: palette.primary, fontWeight: "700", textAlign: "center" },
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.line },
   dotOn: { backgroundColor: palette.primary },
   capture: {
-    left: 0,
-    opacity: 0,
+    left: -10000,
+    opacity: 1,
     position: "absolute",
     top: 0,
-    width: 360,
-    zIndex: -1,
+    width: sheetWidth,
   },
+  captureSheet: { width: sheetWidth },
   sheet: {
     backgroundColor: palette.background,
     borderColor: palette.line,
@@ -423,7 +416,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 16,
     padding: 20,
-    width: 360,
   },
   brand: { alignSelf: "flex-end", color: palette.primary, fontWeight: "700" },
   compass: { alignItems: "center", gap: 12 },

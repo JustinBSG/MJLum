@@ -2050,6 +2050,7 @@ function Popup({
   const [contentHeight, setContentHeight] = useState(0);
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const overflows = contentHeight > maxHeight;
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -2065,8 +2066,8 @@ function Popup({
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
           bounces={false}
-          scrollEnabled={contentHeight > maxHeight}
-          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, height, flexGrow: 0 }]}
+          scrollEnabled={overflows}
+          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, flexGrow: 0, height }]}
         >
           <View
             style={styles.popupBody}
