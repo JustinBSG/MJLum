@@ -14,6 +14,7 @@ import {
   type ShareTransfer,
 } from "@/session/share-cards";
 import type { Session, Wind } from "@/session/types";
+import { BrandMark } from "./brand-mark";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -229,9 +230,12 @@ function ShareCardView({
       {card.key === "settlement" ? (
         <TransferSheet transfers={card.transfers} empty={card.empty} />
       ) : null}
-      <ThemedText type="small" style={styles.brand}>
-        {ui.appName}
-      </ThemedText>
+      <View style={styles.brandRow}>
+        <BrandMark size={22} />
+        <ThemedText type="small" style={styles.brand}>
+          {ui.appName}
+        </ThemedText>
+      </View>
     </View>
   );
 }
@@ -376,7 +380,8 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 20,
   },
-  brand: { alignSelf: "flex-end", color: palette.primary, fontWeight: "700" },
+  brandRow: { alignItems: "center", alignSelf: "flex-end", flexDirection: "row", gap: 6 },
+  brand: { color: palette.primary, fontWeight: "700" },
   compass: { alignItems: "center", gap: 12 },
   compassRow: {
     alignItems: "center",
