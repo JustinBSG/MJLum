@@ -587,38 +587,41 @@ export default function SessionScreen() {
     if (!seat || !player) return null;
     const dealer = session.rules.trackDealer && player.id === session.dealerId;
     return (
-      <View
-        accessibilityLabel={`${compassLabel(wind)}，${player.name}，${formatBalance(player.balance)}`}
-        style={[styles.scoreCard, styles.compassCard, dealer && { borderColor: palette.primary }]}
-      >
-        <View style={styles.heading}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {compassLabel(wind)}
-          </ThemedText>
+        <View
+          accessibilityLabel={`${compassLabel(wind)}，${player.name}，${formatBalance(player.balance)}`}
+          style={[
+            styles.scoreCard,
+            styles.compassCard,
+            dealer && { borderColor: palette.primary },
+          ]}
+        >
           {dealer ? (
-            <ThemedText style={styles.badge}>
+            <ThemedText style={[styles.badge, styles.compassBadge]}>
               {formatDealerBadge(session.dealerMark)}
             </ThemedText>
           ) : null}
-        </View>
-        <ThemedText style={styles.compassName}>
-          {player.name}
-        </ThemedText>
-        <ThemedText
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.5}
-          style={[
-            styles.score,
-            styles.compassScore,
-            {
-              color:
-                Score.fromString(player.balance).compare(Score.fromString("0")) < 0
-                  ? palette.negative
-                  : palette.positive,
-            },
-          ]}
-        >
+          <ThemedText type="small" themeColor="textSecondary" style={styles.compassCenter}>
+            {compassLabel(wind)}
+          </ThemedText>
+          <ThemedText style={[styles.compassName, styles.compassCenter]}>
+            {player.name}
+          </ThemedText>
+          <ThemedText
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            style={[
+              styles.score,
+              styles.compassScore,
+              styles.compassCenter,
+              {
+                color:
+                  Score.fromString(player.balance).compare(Score.fromString("0")) < 0
+                    ? palette.negative
+                    : palette.positive,
+              },
+            ]}
+          >
           {formatBalance(player.balance)}
         </ThemedText>
       </View>
@@ -712,116 +715,94 @@ export default function SessionScreen() {
                   {session.title}
                 </ThemedText>
               ) : null}
-              <View style={styles.progressCard}>
-                <View style={styles.heading}>
-                  <ThemedText style={styles.windTitle}>
-                  {session.progressDisplay === "wind" &&
-                  session.rules.trackDealer
-                    ? formatWind(session.roundWind, session.seatWind)
-                    : `已完成 ${session.handCount} 手`}
-                  </ThemedText>
-                  <View style={styles.row}>
-                    <Choice
-                      label="圈風"
-                      selected={session.progressDisplay === "wind"}
-                      onPress={() =>
-                        persist(setProgressDisplay(session, "wind"))
-                      }
-                      style={styles.progressChoice}
-                    />
-                    <Choice
-                      label="局數"
-                      selected={session.progressDisplay === "hand-count"}
-                      onPress={() =>
-                        persist(setProgressDisplay(session, "hand-count"))
-                      }
-                      style={styles.progressChoice}
-                    />
-                  </View>
-                </View>
-                {session.progressDisplay === "wind" &&
-                session.rules.trackDealer ? (
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    {(
-                      [
-                        ["east", "東"],
-                        ["south", "南"],
-                        ["west", "西"],
-                        ["north", "北"],
-                      ] as const
-                    ).map(([wind, label]) => (
-                      <View
-                        key={wind}
-                        style={{
-                          flex: 1,
-                          alignItems: "center",
-                          paddingVertical: 4,
-                          borderRadius: 10,
-                          backgroundColor:
-                            session.seatWind === wind
-                              ? palette.primary
-                              : palette.surface,
-                        }}
-                      >
-                        <ThemedText
-                          style={{
-                            fontWeight: "700",
-                            color:
-                              session.seatWind === wind
-                                ? "#FFFFFF"
-                                : palette.muted,
-                          }}
-                        >
-                          {label}
-                        </ThemedText>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                <View style={styles.heading}>
-                  <ThemedText
-                    type="small"
-                    themeColor="textSecondary"
-                  >{`莊家：${session.players.find((p) => p.id === session.dealerId)?.name ?? "未設定"}`}</ThemedText>
-                  {session.rules.jackpotEnabled ? (
-                    panel === null && seated.size > 0 ? (
-                      <Choice
-                        label={`彩池 ${formatBalance(session.pool)}`}
-                        onPress={openPool}
-                        selected={false}
-                        style={styles.progressChoice}
-                      />
-                    ) : (
-                      <ThemedText
-                        type="small"
-                        accessibilityLanguage={APP_LOCALE}
-                      >{`彩池 ${formatBalance(session.pool)}`}</ThemedText>
-                    )
-                  ) : null}
-                </View>
-              </View>
 
               <View style={styles.compass}>
-                {(["north", "middle", "south"] as const).map((row) => {
-                  if (row === "middle") {
-                    return (
-                      <View key="middle" style={styles.compassMiddle}>
-                        {(["west", "east"] as const).map((wind) => (
-                          <View key={wind} style={styles.compassSide}>
-                            {compassCard(wind)}
+                <View style={styles.compassEnd}>
+                  <View style={styles.compassTall}>{compassCard("north")}</View>
+                </View>
+                <View style={styles.compassMiddle}>
+                  <View style={styles.compassTall}>{compassCard("west")}</View>
+                  <View style={styles.tableCenter}>
+                    <ThemedText style={styles.centerWind}>
+                      {session.progressDisplay === "wind" &&
+                      session.rules.trackDealer
+                        ? formatWind(session.roundWind, session.seatWind)
+                        : `已完成 ${session.handCount} 手`}
+                    </ThemedText>
+                    <View style={styles.centerChoices}>
+                      <Choice
+                        label="圈風"
+                        selected={session.progressDisplay === "wind"}
+                        onPress={() =>
+                          persist(setProgressDisplay(session, "wind"))
+                        }
+                        style={styles.centerChoice}
+                      />
+                      <Choice
+                        label="局數"
+                        selected={session.progressDisplay === "hand-count"}
+                        onPress={() =>
+                          persist(setProgressDisplay(session, "hand-count"))
+                        }
+                        style={styles.centerChoice}
+                      />
+                    </View>
+                    {session.progressDisplay === "wind" &&
+                    session.rules.trackDealer ? (
+                      <View style={styles.centerWinds}>
+                        {(
+                          [
+                            ["east", "東"],
+                            ["south", "南"],
+                            ["west", "西"],
+                            ["north", "北"],
+                          ] as const
+                        ).map(([wind, label]) => (
+                          <View
+                            key={wind}
+                            style={[
+                              styles.centerWindChip,
+                              session.seatWind === wind && {
+                                backgroundColor: palette.primary,
+                              },
+                            ]}
+                          >
+                            <ThemedText
+                              style={{
+                                fontWeight: "700",
+                                fontSize: 13,
+                                color:
+                                  session.seatWind === wind
+                                    ? "#FFFFFF"
+                                    : palette.muted,
+                              }}
+                            >
+                              {label}
+                            </ThemedText>
                           </View>
                         ))}
                       </View>
-                    );
-                  }
-                  const card = compassCard(row);
-                  if (!card) return null;
-                  return (
-                    <View key={row} style={styles.compassEnd}>
-                      <View style={styles.compassEndCard}>{card}</View>
-                    </View>
-                  );
-                })}
+                    ) : null}
+                    {session.rules.jackpotEnabled ? (
+                      panel === null && seated.size > 0 ? (
+                        <Choice
+                          label={`彩池 ${formatBalance(session.pool)}`}
+                          onPress={openPool}
+                          selected={false}
+                          style={styles.centerChoice}
+                        />
+                      ) : (
+                        <ThemedText type="small">
+                          {`彩池 ${formatBalance(session.pool)}`}
+                        </ThemedText>
+                      )
+                    ) : null}
+                  </View>
+                  <View style={styles.compassTall}>{compassCard("east")}</View>
+                </View>
+                <View style={styles.compassEnd}>
+                  <View style={styles.compassTall}>{compassCard("south")}</View>
+                </View>
               </View>
               {session.status === "playing" ? (
                 <View style={styles.handActions}>
@@ -2047,12 +2028,6 @@ const styles = StyleSheet.create({
     maxWidth: 600,
     alignSelf: "center",
   },
-  progressCard: {
-    backgroundColor: palette.selected,
-    borderRadius: 16,
-    padding: 10,
-    gap: 8,
-  },
   screen: { flex: 1 },
   tableScroll: { flex: 1 },
   tableContent: {
@@ -2067,14 +2042,6 @@ const styles = StyleSheet.create({
   },
   tableTitle: { fontSize: 22, lineHeight: 28, fontWeight: "700" },
   tableTool: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12 },
-  windTitle: {
-    flex: 1,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: "700",
-    color: palette.primary,
-  },
-  progressChoice: { minHeight: 36, paddingVertical: 4, paddingHorizontal: 10 },
   content: {
     width: "100%",
     maxWidth: 720,
@@ -2121,12 +2088,60 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  compass: { flexGrow: 1, justifyContent: "center", gap: 8 },
+  compass: {
+    width: "100%",
+    alignSelf: "center",
+    gap: 12,
+  },
   compassEnd: { alignItems: "center" },
-  compassEndCard: { width: "48%" },
-  compassMiddle: { flexDirection: "row", gap: 12 },
-  compassSide: { flex: 1 },
-  compassCard: { width: "100%", padding: 8, gap: 2, borderRadius: 14 },
+  // A mahjong tile is longer than it is wide, about 26:19. All four seats stand tall.
+  compassMiddle: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  tableCenter: {
+    flex: 1,
+    marginHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  centerWind: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: "700",
+    color: palette.primary,
+    textAlign: "center",
+  },
+  centerChoices: { flexDirection: "row", gap: 6 },
+  centerChoice: {
+    minHeight: 32,
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+  },
+  centerWinds: { flexDirection: "row", gap: 4 },
+  centerWindChip: {
+    minWidth: 28,
+    alignItems: "center",
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: palette.surface,
+  },
+  compassTall: { width: "28%", aspectRatio: 19 / 26 },
+  compassCard: {
+    width: "100%",
+    height: "100%",
+    flexGrow: 0,
+    padding: 8,
+    gap: 2,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  compassCenter: { textAlign: "center", alignSelf: "stretch" },
+  compassBadge: { position: "absolute", top: 6, right: 6 },
   compassName: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
   compassScore: { fontSize: 28, lineHeight: 32 },
   reserveSection: { gap: 12, paddingTop: 8 },
