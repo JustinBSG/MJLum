@@ -2023,7 +2023,13 @@ function Popup({
 }) {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View style={styles.popupOverlay}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="關閉"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
         <ScrollView
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
@@ -2078,8 +2084,13 @@ const styles = StyleSheet.create({
     maxWidth: 600,
     alignSelf: "center",
   },
+  popupOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    backgroundColor: "rgba(15,23,42,0.5)",
+  },
   popupCard: {
-    width: "100%",
+    width: "92%",
     maxWidth: 600,
     maxHeight: "90%",
     alignSelf: "center",
