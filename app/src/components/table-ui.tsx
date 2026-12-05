@@ -161,8 +161,8 @@ const s = StyleSheet.create({
     width: "100%",
   },
   menu: {
-    minHeight: 80,
-    padding: 20,
+    minHeight: 68,
+    padding: 14,
     backgroundColor: palette.surface,
     borderRadius: 16,
     borderWidth: 1,
