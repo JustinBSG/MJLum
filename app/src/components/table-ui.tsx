@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Check, ChevronRight, type LucideIcon } from "lucide-react-native";
 import { ThemedText } from "./themed-text";
 
@@ -21,6 +28,7 @@ export function Action({
   disabled = false,
   primary = false,
   icon: Icon,
+  style,
 }: {
   label: string;
   onPress: () => void;
@@ -28,6 +36,7 @@ export function Action({
   disabled?: boolean;
   primary?: boolean;
   icon?: LucideIcon;
+  style?: StyleProp<ViewStyle>;
 }) {
   const [focus, setFocus] = useState(false);
   const toggle = / (開|關|啟用|關閉)$/.test(label);
@@ -65,6 +74,7 @@ export function Action({
         pressed && { opacity: 0.75 },
         disabled && { opacity: 0.4 },
         focus && s.focus,
+        style,
       ]}
     >
       {Icon ? (
@@ -75,6 +85,7 @@ export function Action({
         />
       ) : null}
       <ThemedText
+        numberOfLines={1}
         style={[
           { flexShrink: 1, fontWeight: "600" },
           primary && { color: "white" },

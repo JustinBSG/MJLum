@@ -816,23 +816,25 @@ export default function SessionScreen() {
                 })}
               </View>
               {session.status === "playing" ? (
-                <View style={styles.row}>
-                  <View style={{ flex: 2 }}>
-                    <Action
-                      label="食糊記分"
-                      primary
-                      icon={Plus}
-                      onPress={openWin}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Action label="流局" onPress={() => setPanel("draw")} />
-                  </View>
+                <View style={styles.handActions}>
+                  <Action
+                    label="食糊記分"
+                    primary
+                    icon={Plus}
+                    onPress={openWin}
+                    style={styles.handActionWide}
+                  />
+                  <Action
+                    label="流局"
+                    onPress={() => setPanel("draw")}
+                    style={styles.handAction}
+                  />
                   <Action
                     label="還原"
                     icon={Undo2}
                     disabled={!session.ledger.length}
                     onPress={() => setPanel("undo")}
+                    style={styles.handAction}
                   />
                 </View>
               ) : null}
@@ -2053,6 +2055,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  handActions: { flexDirection: "row", alignItems: "stretch", gap: 12 },
+  handActionWide: { flex: 2, minHeight: 56 },
+  handAction: { flex: 1, minHeight: 56, paddingHorizontal: 8 },
   panel: {
     gap: 16,
     padding: 20,
