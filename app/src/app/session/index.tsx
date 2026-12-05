@@ -665,11 +665,6 @@ export default function SessionScreen() {
         >
           <View style={styles.heading}>
             <View style={{ flex: 1 }}>
-              {showTable ? null : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  麻雀諗
-                </ThemedText>
-              )}
               <ThemedText type={showTable ? undefined : "title"} style={showTable ? styles.tableTitle : undefined}>
                 {panel === "settle"
                   ? "找數"
