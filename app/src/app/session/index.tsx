@@ -1,4 +1,5 @@
 import { DiceRoller } from "@/components/dice-roller";
+import { ShareResults } from "@/components/share-results";
 import { DataTable } from "@/components/data-table";
 import { LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
@@ -134,6 +135,7 @@ export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [more, setMore] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [special, setSpecial] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const repo = useSessionRepository();
@@ -1884,6 +1886,11 @@ export default function SessionScreen() {
           </View>
         </Popup>
       ) : null}
+      {session && shareOpen ? (
+        <Popup onClose={() => setShareOpen(false)}>
+          <ShareResults session={session} onClose={() => setShareOpen(false)} />
+        </Popup>
+      ) : null}
       {session && more ? (
         <Popup onClose={() => setMore(false)}>
           <ThemedText type="subtitle">牌桌工具</ThemedText>
@@ -1930,6 +1937,14 @@ export default function SessionScreen() {
                     selected={false}
                   />
                   <Choice label="擲骰" onPress={openDice} selected={false} />
+                  <Choice
+                    label="分享賽果"
+                    onPress={() => {
+                      setMore(false);
+                      setShareOpen(true);
+                    }}
+                    selected={false}
+                  />
                 </ThemedView>
           <Action label="關閉" onPress={() => setMore(false)} />
         </Popup>
@@ -2018,6 +2033,9 @@ function Popup({
   const maxWidth = Math.min(600, Math.round(windowWidth * 0.92));
   const maxHeight = Math.round(windowHeight * 0.85);
   const [contentHeight, setContentHeight] = useState(0);
+  const contentHeightRef = useRef(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const overflows = contentHeight > maxHeight;
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -2029,17 +2047,24 @@ function Popup({
           onPress={onClose}
         />
         <ScrollView
+          ref={scroll}
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
           bounces={false}
-          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, height }]}
-          contentContainerStyle={styles.popupBody}
-          onContentSizeChange={(_width, nextHeight) => {
-            const next = Math.ceil(nextHeight);
-            setContentHeight((current) => (current === next ? current : next));
-          }}
+          scrollEnabled={overflows}
+          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, flexGrow: 0, height }]}
         >
-          {children}
+          <View
+            style={styles.popupBody}
+            onLayout={(event) => {
+              const next = Math.ceil(event.nativeEvent.layout.height);
+              if (next < contentHeightRef.current) scroll.current?.scrollTo({ y: 0, animated: false });
+              contentHeightRef.current = next;
+              setContentHeight((current) => (current === next ? current : next));
+            }}
+          >
+            {children}
+          </View>
         </ScrollView>
       </View>
     </Modal>
