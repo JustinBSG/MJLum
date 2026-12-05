@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { captureRef } from "react-native-view-shot";
 
@@ -21,9 +21,6 @@ import { ThemedText } from "./themed-text";
 type CardNode = Parameters<typeof captureRef>[0];
 
 export type ShareTargets = RefObject<Partial<Record<ShareCard["key"], CardNode | null>>>;
-
-const paper = "#F6F1E7";
-const cardFace = "#FFFFFF";
 
 export function ShareCapture({
   session,
@@ -69,8 +66,12 @@ export function ShareResults({
   const cards = shareCards(session);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [page, setPage] = useState(0);
+  const files = useRef<Partial<Record<ShareCard["key"], File>>>({});
   const started = useRef(false);
   const alive = useRef(true);
+  const current = cards[page] ?? cards[0];
 
   useEffect(() => {
     return () => {
@@ -81,16 +82,16 @@ export function ShareResults({
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    void share();
+    void capture();
   }, [ready]);
 
-  async function share() {
+  async function capture() {
     setBusy(true);
+    setSaved(false);
     setError(null);
     try {
       const directory = new Directory(Paths.cache, "share");
       if (!directory.exists) directory.create();
-      const files: File[] = [];
       for (const card of cards) {
         const view = targets.current[card.key];
         if (!view) throw new Error("missing card");
@@ -104,11 +105,26 @@ export function ShareResults({
         const destination = new File(directory, shareFileName(card));
         if (destination.exists) destination.delete();
         await new File(source).copy(destination);
-        files.push(destination);
+        files.current[card.key] = destination;
       }
-      if (!alive.current) return;
-      await File.preview(files);
-      if (alive.current) onClose();
+      if (alive.current) setSaved(true);
+    } catch {
+      if (alive.current) setError("未能輸出這四張圖片。");
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+
+  async function shareCurrent() {
+    const file = current ? files.current[current.key] : undefined;
+    if (!file) {
+      setError("未能輸出這四張圖片。");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await File.preview([file]);
     } catch {
       if (alive.current) setError("未能輸出這四張圖片。");
     } finally {
@@ -120,11 +136,9 @@ export function ShareResults({
     <View style={styles.stack}>
       <ThemedText type="subtitle">分享賽果</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        輸出現時賽果、排名、統計數據和找數四張圖片。
+        左右掃換下一張。每張只出現一次。
       </ThemedText>
-      {cards.map((card) => (
-        <ShareCardView key={card.key} card={card} />
-      ))}
+      <PhotoStrip cards={cards} page={page} onPage={setPage} />
       {error ? (
         <ThemedText accessibilityLiveRegion="polite" style={{ color: palette.negative }}>
           {error}
@@ -137,14 +151,97 @@ export function ShareResults({
             primary
             disabled={busy}
             onPress={() => {
-              void share();
+              void capture();
             }}
             style={styles.half}
           />
-        ) : null}
+        ) : (
+          <Action
+            label="分享"
+            primary
+            disabled={busy || !saved}
+            onPress={() => {
+              void shareCurrent();
+            }}
+            style={styles.half}
+          />
+        )}
         <Action label="取消" onPress={onClose} style={styles.half} />
       </View>
       {busy ? <ActivityIndicator color={palette.primary} /> : null}
+    </View>
+  );
+}
+
+const sheetWidth = 360;
+
+function PhotoStrip({
+  cards,
+  page,
+  onPage,
+}: {
+  cards: ShareCard[];
+  page: number;
+  onPage: (page: number) => void;
+}) {
+  const [pageWidth, setPageWidth] = useState(0);
+  const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
+  const scale = pageWidth > 0 ? pageWidth / sheetWidth : 1;
+  const tallest = Math.max(0, ...cards.map((card) => heights[card.key] ?? 0));
+  const frameHeight = tallest > 0 ? Math.ceil(tallest * scale) : undefined;
+  const current = cards[page];
+
+  return (
+    <View
+      onLayout={(event) => {
+        const next = Math.round(event.nativeEvent.layout.width);
+        setPageWidth((width) => (width === next ? width : next));
+      }}
+    >
+      {pageWidth > 0 ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          bounces={false}
+          directionalLockEnabled
+          disableIntervalMomentum
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={pageWidth}
+          snapToAlignment="start"
+          style={frameHeight ? { height: frameHeight } : undefined}
+          onMomentumScrollEnd={(event) => {
+            const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+            onPage(Math.max(0, Math.min(cards.length - 1, next)));
+          }}
+        >
+          {cards.map((card) => (
+            <View key={card.key} style={[styles.page, { width: pageWidth, height: frameHeight }]}>
+              <View
+                style={{ width: sheetWidth, transform: [{ scale }], transformOrigin: "top center" }}
+                onLayout={(event) => {
+                  const next = Math.ceil(event.nativeEvent.layout.height);
+                  setHeights((currentHeights) =>
+                    currentHeights[card.key] === next ? currentHeights : { ...currentHeights, [card.key]: next },
+                  );
+                }}
+              >
+                <ShareCardView card={card} />
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+      {current ? (
+        <ThemedText type="small" style={styles.pageLabel}>
+          {current.title} {page + 1}/{cards.length}
+        </ThemedText>
+      ) : null}
+      <View style={styles.dots}>
+        {cards.map((card, dot) => (
+          <View key={card.key} style={[styles.dot, dot === page && styles.dotOn]} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -201,8 +298,10 @@ function RankSheet({ rows }: { rows: ShareRank[] }) {
   return (
     <View style={styles.stackTight}>
       {rows.map((row) => (
-        <View key={row.name} style={styles.rankRow}>
-          <ThemedText style={styles.place}>{row.crown ? "👑" : row.place}</ThemedText>
+        <View key={row.name} style={styles.rankCard}>
+          <ThemedText style={[styles.place, row.crown && styles.placeFirst]}>
+            {row.crown ? "1" : row.place}
+          </ThemedText>
           <View style={styles.rankBody}>
             <ThemedText style={styles.person}>
               {row.avatar} {row.name}
@@ -240,8 +339,12 @@ function StatsSheet({ players }: { players: ShareStat[] }) {
           <View style={styles.countRow}>
             {player.counts.map((count) => (
               <View key={count.label} style={styles.count}>
-                <ThemedText style={styles.crown}>{count.crowned ? "👑" : " "}</ThemedText>
-                <ThemedText style={styles.countValue}>{count.value}</ThemedText>
+                <ThemedText style={[styles.crown, count.crowned && styles.crownOn]}>
+                  {count.crowned ? "王" : " "}
+                </ThemedText>
+                <ThemedText style={[styles.countValue, count.crowned && styles.countCrowned]}>
+                  {count.value}
+                </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {count.label}
                 </ThemedText>
@@ -277,11 +380,11 @@ function TransferSheet({ transfers, empty }: { transfers: ShareTransfer[]; empty
 }
 
 function TitleMark({ title }: { title: string }) {
-  return <ThemedText style={styles.medal}>🏅 {title}</ThemedText>;
+  return <ThemedText style={styles.chip}>{title}</ThemedText>;
 }
 
 function toneColor(tone: "positive" | "negative") {
-  return tone === "negative" ? "#E15B4A" : "#1F8A4C";
+  return tone === "negative" ? palette.negative : palette.positive;
 }
 
 const styles = StyleSheet.create({
@@ -289,6 +392,11 @@ const styles = StyleSheet.create({
   stackTight: { gap: 10 },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
   half: { flex: 1 },
+  page: { overflow: "hidden", alignItems: "center" },
+  pageLabel: { color: palette.primary, fontWeight: "700", textAlign: "center" },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingTop: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.line },
+  dotOn: { backgroundColor: palette.primary },
   capture: {
     left: 0,
     opacity: 0,
@@ -298,13 +406,17 @@ const styles = StyleSheet.create({
     zIndex: -1,
   },
   sheet: {
-    backgroundColor: paper,
-    borderRadius: 24,
+    backgroundColor: palette.background,
+    borderColor: palette.line,
+    borderRadius: 20,
+    borderTopColor: palette.primary,
+    borderTopWidth: 4,
+    borderWidth: 1,
     gap: 16,
     padding: 20,
     width: 360,
   },
-  brand: { alignSelf: "flex-end", color: "#A89880", fontWeight: "700" },
+  brand: { alignSelf: "flex-end", color: palette.primary, fontWeight: "700" },
   compass: { alignItems: "center", gap: 12 },
   compassRow: {
     alignItems: "center",
@@ -314,8 +426,10 @@ const styles = StyleSheet.create({
   },
   seat: {
     alignItems: "center",
-    backgroundColor: cardFace,
-    borderRadius: 20,
+    backgroundColor: palette.surface,
+    borderColor: palette.line,
+    borderRadius: 14,
+    borderWidth: 1,
     gap: 4,
     minHeight: 148,
     paddingHorizontal: 8,
@@ -326,23 +440,35 @@ const styles = StyleSheet.create({
   avatar: { fontSize: 22, fontWeight: "700" },
   seatName: { color: palette.muted, fontWeight: "600" },
   seatScore: { fontSize: 28, fontWeight: "700", lineHeight: 34 },
-  medal: { color: "#C4A15A", fontSize: 12, fontWeight: "700" },
+  rankCard: {
+    alignItems: "center",
+    backgroundColor: palette.surface,
+    borderColor: palette.line,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    padding: 12,
+  },
   rankRow: { alignItems: "center", flexDirection: "row", gap: 8 },
   rankBody: { flex: 1, gap: 4 },
   place: { color: palette.muted, fontWeight: "700", width: 36 },
+  placeFirst: { color: palette.primary, fontSize: 22 },
   person: { flexShrink: 1, fontWeight: "700" },
   titleRow: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   rankScore: { fontSize: 22, fontWeight: "700" },
   statCard: {
-    backgroundColor: cardFace,
+    backgroundColor: palette.surface,
+    borderColor: palette.line,
     borderRadius: 16,
+    borderWidth: 1,
     gap: 8,
     padding: 12,
   },
   chip: {
-    backgroundColor: "#F3E6C8",
-    borderRadius: 999,
-    color: "#8A6A2F",
+    backgroundColor: palette.selected,
+    borderRadius: 6,
+    color: palette.primary,
     fontSize: 12,
     fontWeight: "700",
     overflow: "hidden",
@@ -351,10 +477,21 @@ const styles = StyleSheet.create({
   },
   countRow: { flexDirection: "row" },
   count: { alignItems: "center", flex: 1, gap: 2 },
-  crown: { fontSize: 12, lineHeight: 16 },
+  crown: { color: palette.surface, fontSize: 12, fontWeight: "700", lineHeight: 16 },
+  crownOn: { color: palette.primary },
   countValue: { fontSize: 22, fontWeight: "700" },
-  transfer: { alignItems: "center", flexDirection: "row", gap: 8 },
-  arrow: { color: palette.muted },
-  transferAmount: { fontWeight: "700", marginLeft: "auto" },
+  countCrowned: { color: palette.primary },
+  transfer: {
+    alignItems: "center",
+    backgroundColor: palette.surface,
+    borderColor: palette.line,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    padding: 12,
+  },
+  arrow: { color: palette.primary, fontWeight: "700" },
+  transferAmount: { color: palette.primary, fontWeight: "700", marginLeft: "auto" },
   empty: { color: palette.muted, textAlign: "center" },
 });
