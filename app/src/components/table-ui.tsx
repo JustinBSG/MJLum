@@ -118,7 +118,7 @@ export function MenuRow({
     >
       <Icon color={palette.primary} size={24} aria-hidden={true} />
       <View style={{ flex: 1, gap: 4 }}>
-        <ThemedText style={{ fontWeight: "700" }}>{title}</ThemedText>
+        <ThemedText style={{ fontWeight: "600" }}>{title}</ThemedText>
         {description ? (
           <ThemedText themeColor="textSecondary" type="small">
             {description}
@@ -161,8 +161,8 @@ const s = StyleSheet.create({
     width: "100%",
   },
   menu: {
-    minHeight: 80,
-    padding: 20,
+    minHeight: 68,
+    padding: 14,
     backgroundColor: palette.surface,
     borderRadius: 16,
     borderWidth: 1,

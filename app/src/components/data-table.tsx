@@ -76,6 +76,6 @@ const s = StyleSheet.create({
     borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: palette.line,
-    fontSize: 15,
+    fontSize: 16,
   },
 });

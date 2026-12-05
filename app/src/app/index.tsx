@@ -1,7 +1,7 @@
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
-import { ScrollView, StyleSheet, View, Modal } from "react-native";
+import { StyleSheet, View, Modal } from "react-native";
 import {
   CirclePlus,
   History,
@@ -46,12 +46,10 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.brand}>
-          <BrandMark size={44} />
-          <ThemedText style={{ fontWeight: "700", fontSize: 20 }}>
-            {ui.appName}
-          </ThemedText>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <BrandMark size={36} />
+          <ThemedText style={styles.name}>{ui.appName}</ThemedText>
         </View>
         <View style={styles.hero}>
           <ThemedText themeColor="textSecondary">香港麻雀・牌桌計分</ThemedText>
@@ -107,12 +105,14 @@ export default function HomeScreen() {
           onPress={() => router.push("/history" as Href)}
         />
         <View style={styles.footer}>
-          <ShieldCheck aria-hidden size={18} color={palette.muted} />
-          <ThemedText type="small" themeColor="textSecondary">
-            毋須登入・紀錄只留在此裝置
-          </ThemedText>
+          <View style={styles.note}>
+            <ShieldCheck aria-hidden size={18} color={palette.muted} />
+            <ThemedText type="small" themeColor="textSecondary">
+              毋須登入・紀錄只留在此裝置
+            </ThemedText>
+          </View>
         </View>
-      </ScrollView>
+      </View>
       <Modal
         visible={clearPrompt}
         transparent
@@ -139,17 +139,23 @@ export default function HomeScreen() {
             <ThemedText>
               目前牌局及彩池將會移除，不能還原。過往紀錄不受影響。
             </ThemedText>
-            <Action label="取消" onPress={() => setClearPrompt(false)} />
-            <Action
-              label="清除並開新局"
-              primary
-              onPress={async () => {
-                await sessions.clearOpen();
-                setClearPrompt(false);
-                setHasSession(false);
-                router.push("/rules/hong-kong");
-              }}
-            />
+            <View style={{ flexDirection: "row", alignItems: "stretch", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Action
+                  label="清除並開新局"
+                  primary
+                  onPress={async () => {
+                    await sessions.clearOpen();
+                    setClearPrompt(false);
+                    setHasSession(false);
+                    router.push("/rules/hong-kong");
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Action label="取消" onPress={() => setClearPrompt(false)} />
+              </View>
+            </View>
           </View>
         </View>
       </Modal>
@@ -159,27 +165,32 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   container: {
+    flex: 1,
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
-    padding: 24,
-    gap: 16,
-    paddingBottom: 48,
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 12,
+  },
+  header: {
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   brand: { flexDirection: "row", gap: 12, alignItems: "center" },
-  hero: { paddingVertical: 32, gap: 16 },
+  name: { fontWeight: "700", fontSize: 20 },
+  hero: { gap: 12 },
   card: {
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
     borderRadius: 20,
-    padding: 24,
-    gap: 20,
+    padding: 16,
+    gap: 12,
   },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    paddingTop: 16,
-  },
+  footer: { alignItems: "center", gap: 8, marginTop: 8 },
+  note: { flexDirection: "row", justifyContent: "center", gap: 8 },
 });

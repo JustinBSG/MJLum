@@ -57,7 +57,7 @@ export function NumberField(props: TextInputProps) {
       >
         <ThemedText
           style={{
-            fontSize: 20,
+            fontSize: 16,
             fontVariant: ["tabular-nums"],
             color: value ? palette.ink : palette.muted,
           }}
@@ -130,17 +130,17 @@ export function NumberField(props: TextInputProps) {
                   </Pressable>
                 ))}
               </View>
-              <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "stretch", gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Action label="取消" onPress={() => setOpen(false)} />
-                </View>
-                <View style={{ flex: 2 }}>
                   <Action
                     label="完成輸入"
                     disabled={!valid}
                     primary
                     onPress={finish}
                   />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Action label="取消" onPress={() => setOpen(false)} />
                 </View>
               </View>
             </View>
