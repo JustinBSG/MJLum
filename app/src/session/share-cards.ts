@@ -1,45 +1,68 @@
 import { ui } from '../locale.ts';
 import { Score } from '../score/score.ts';
-import {
-  compassLabel,
-  compassWindForSeat,
-  formatBalance,
-  formatDealerBadge,
-  formatStartDate,
-  formatWind,
-  ledgerLines,
-  sessionStatusLabel,
-} from './session.ts';
-import { formatSettlementBalance, poolUnallocated, settlementRows } from './settlement.ts';
-import { formatAverage, formatCountRate, rosterStatistics } from './statistics.ts';
+import { compassWindForSeat, formatBalance } from './session.ts';
+import { rosterStatistics } from './statistics.ts';
+import type { StatTitle } from './statistics.ts';
 import type { Session, Wind } from './types.ts';
 
-export type ShareTone = 'positive' | 'negative' | 'muted';
+export type ShareTone = 'positive' | 'negative';
 
-export type ShareLine = {
-  label: string;
-  value?: string;
-  tone?: ShareTone;
+const COMPASS_TITLE_ORDER: StatTitle[] = ['自摸王', '食糊王', '出銃王', '大牌王', '細牌王', '冧莊王', '陪跑員'];
+
+export type ShareSeat = {
+  wind: Wind;
+  name: string;
+  avatar: string;
+  score: string;
+  tone: ShareTone;
+  title?: string;
 };
 
-export type ShareCard = {
-  key: 'scores' | 'ledger' | 'stats' | 'settlement';
-  title: string;
-  subtitle: string;
-  lines: ShareLine[];
-  empty?: string;
+export type ShareRank = {
+  place: string;
+  crown: boolean;
+  name: string;
+  avatar: string;
+  titles: string[];
+  score: string;
+  tone: ShareTone;
 };
 
-const WIND_ORDER: Wind[] = ['east', 'south', 'west', 'north'];
+export type ShareStat = {
+  name: string;
+  avatar: string;
+  titles: string[];
+  counts: { label: string; value: number; crowned: boolean }[];
+};
 
-/** Four share images: 現時賽果, 詳細記錄, 統計數據, 找數. */
+export type ShareTransfer = {
+  fromName: string;
+  fromAvatar: string;
+  toName: string;
+  toAvatar: string;
+  amount: string;
+};
+
+export type ShareCard =
+  | { key: 'scores'; title: '現時賽果'; seats: ShareSeat[] }
+  | { key: 'rank'; title: '排名'; rows: ShareRank[] }
+  | { key: 'stats'; title: '統計數據'; players: ShareStat[] }
+  | { key: 'settlement'; title: '找數'; transfers: ShareTransfer[]; empty?: string };
+
+/** Four share images: compass, ranking, stat cards, and who pays whom. */
 export function shareCards(session: Session): ShareCard[] {
-  const subtitle = caption(session);
+  const stats = rosterStatistics(session);
+  const titles = new Map(stats.map((row) => [row.playerId, row.titles]));
   return [
-    scoreCard(session, subtitle),
-    ledgerCard(session, subtitle),
-    statsCard(session, subtitle),
-    settlementCard(session, subtitle),
+    { key: 'scores', title: '現時賽果', seats: scoreSeats(session, titles) },
+    { key: 'rank', title: '排名', rows: rankRows(session, titles) },
+    { key: 'stats', title: '統計數據', players: statCards(session) },
+    {
+      key: 'settlement',
+      title: '找數',
+      transfers: settlementTransfers(session.players),
+      empty: settlementTransfers(session.players).length === 0 ? '暫時毋須找數' : undefined,
+    },
   ];
 }
 
@@ -47,88 +70,125 @@ export function shareFileName(card: ShareCard): string {
   return `${ui.appName}-${card.title}.png`;
 }
 
-function caption(session: Session): string {
-  const base = `${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`;
-  if (!session.rules.trackDealer) return base;
-  return `${base} · ${formatWind(session.roundWind, session.seatWind)}`;
+/**
+ * Pair each debtor with a creditor until the overlapping nets are paid.
+ * Largest amounts go first. A non-zero 彩池 is left out of these transfers.
+ */
+export function settlementTransfers(
+  players: { name: string; avatar: string; balance: string }[],
+): ShareTransfer[] {
+  const zero = Score.fromString('0');
+  const creditors = players
+    .filter((player) => Score.fromString(player.balance).compare(zero) > 0)
+    .map((player) => ({ ...player, left: Score.fromString(player.balance) }))
+    .sort((a, b) => b.left.compare(a.left) || a.name.localeCompare(b.name, 'zh-Hant-HK'));
+  const debtors = players
+    .filter((player) => Score.fromString(player.balance).compare(zero) < 0)
+    .map((player) => ({
+      ...player,
+      left: Score.fromString(player.balance).multiply(Score.fromString('-1')),
+    }))
+    .sort((a, b) => b.left.compare(a.left) || a.name.localeCompare(b.name, 'zh-Hant-HK'));
+  const transfers: ShareTransfer[] = [];
+  let creditorIndex = 0;
+  let debtorIndex = 0;
+  while (creditorIndex < creditors.length && debtorIndex < debtors.length) {
+    const creditor = creditors[creditorIndex];
+    const debtor = debtors[debtorIndex];
+    if (!creditor || !debtor) break;
+    const pay = creditor.left.compare(debtor.left) <= 0 ? creditor.left : debtor.left;
+    if (pay.compare(zero) > 0) {
+      transfers.push({
+        fromName: debtor.name,
+        fromAvatar: debtor.avatar,
+        toName: creditor.name,
+        toAvatar: creditor.avatar,
+        amount: formatBalance(pay.toExact()),
+      });
+    }
+    creditor.left = creditor.left.subtract(pay);
+    debtor.left = debtor.left.subtract(pay);
+    if (creditor.left.compare(zero) === 0) creditorIndex += 1;
+    if (debtor.left.compare(zero) === 0) debtorIndex += 1;
+  }
+  return transfers;
 }
 
-function scoreCard(session: Session, subtitle: string): ShareCard {
-  const lines: ShareLine[] = [];
-  for (const wind of WIND_ORDER) {
+function scoreSeats(session: Session, titles: Map<string, StatTitle[]>): ShareSeat[] {
+  const winds: Wind[] = ['north', 'west', 'east', 'south'];
+  const seats: ShareSeat[] = [];
+  for (const wind of winds) {
     const seat = session.seats.find((item) => compassWindForSeat(session, item.index) === wind);
     const player = session.players.find((item) => item.id === seat?.playerId);
     if (!seat || !player) continue;
-    const dealer = session.rules.trackDealer && player.id === session.dealerId;
-    const name = dealer ? `${player.name} · ${formatDealerBadge(session.dealerMark)}` : player.name;
-    lines.push({
-      label: `${compassLabel(wind)} · ${name}`,
-      value: formatBalance(player.balance),
+    seats.push({
+      wind,
+      name: player.name,
+      avatar: player.avatar,
+      score: formatBalance(player.balance),
       tone: moneyTone(player.balance),
+      title: compassTitle(titles.get(player.id) ?? []),
     });
   }
-  if (session.rules.jackpotEnabled) {
-    lines.push({ label: '彩池', value: formatBalance(session.pool) });
+  return seats;
+}
+
+function rankRows(session: Session, titles: Map<string, StatTitle[]>): ShareRank[] {
+  const zero = Score.fromString('0');
+  const ordered = [...session.players].sort(
+    (a, b) => Score.fromString(b.balance).compare(Score.fromString(a.balance)) || a.name.localeCompare(b.name, 'zh-Hant-HK'),
+  );
+  const rows: ShareRank[] = [];
+  let index = 0;
+  let place = 1;
+  while (index < ordered.length) {
+    let end = index;
+    const balance = ordered[index]?.balance ?? '0';
+    while (
+      end + 1 < ordered.length &&
+      Score.fromString(ordered[end + 1]?.balance ?? '0').compare(Score.fromString(balance)) === 0
+    ) {
+      end += 1;
+    }
+    for (let cursor = index; cursor <= end; cursor += 1) {
+      const player = ordered[cursor];
+      if (!player) continue;
+      const crown = place === 1;
+      rows.push({
+        place: crown ? '' : `${place}位`,
+        crown,
+        name: player.name,
+        avatar: player.avatar,
+        titles: titles.get(player.id) ?? [],
+        score: formatBalance(player.balance),
+        tone: Score.fromString(player.balance).compare(zero) < 0 ? 'negative' : 'positive',
+      });
+    }
+    place = end + 2;
+    index = end + 1;
   }
-  return { key: 'scores', title: '現時賽果', subtitle, lines };
+  return rows;
 }
 
-function ledgerCard(session: Session, subtitle: string): ShareCard {
-  const lines = ledgerLines(session, 'combined', 'forward').map((line) => ({ label: line.text }));
-  return {
-    key: 'ledger',
-    title: '詳細記錄',
-    subtitle,
-    lines,
-    empty: lines.length === 0 ? '未有記錄' : undefined,
-  };
-}
-
-function statsCard(session: Session, subtitle: string): ShareCard {
-  const rows = rosterStatistics(session);
-  const hands = Math.max(0, ...rows.map((row) => row.hands));
-  const lines: ShareLine[] = [];
-  if (hands === 0) lines.push({ label: '未有有效手數', tone: 'muted' });
-  for (const row of rows) {
-    lines.push({
-      label: row.name,
-      value: row.titles.join('、'),
-    });
-    lines.push({ label: '食糊', value: String(row.wins) });
-    lines.push({ label: '自摸', value: String(row.selfDraws) });
-    lines.push({ label: '出銃', value: String(row.discards) });
-    lines.push({ label: '食糊率', value: formatCountRate(row.winRate, row.wins, row.hands) });
-    lines.push({ label: '自摸率', value: formatCountRate(row.selfDrawRate, row.selfDraws, row.wins) });
-    lines.push({ label: '出銃率', value: formatCountRate(row.discardRate, row.discards, row.hands) });
-    lines.push({ label: '平均番數', value: formatAverage(row.averageFan) });
-    lines.push({ label: '平均出銃番數', value: formatAverage(row.averageDiscardFan) });
-  }
-  return { key: 'stats', title: '統計數據', subtitle, lines };
-}
-
-function settlementCard(session: Session, subtitle: string): ShareCard {
-  const rows = settlementRows(session);
-  const lines: ShareLine[] = rows.map((row) => {
-    const receive = Score.fromString(row.balance).compare(Score.fromString('0')) > 0;
+function statCards(session: Session): ShareStat[] {
+  return rosterStatistics(session).map((row) => {
+    const player = session.players.find((item) => item.id === row.playerId);
+    const held = new Set(row.titles);
     return {
-      label: `${row.name} · ${receive ? '應收' : '應付'}`,
-      value: formatSettlementBalance(row.balance),
-      tone: receive ? 'positive' : 'negative',
+      name: row.name,
+      avatar: player?.avatar ?? '',
+      titles: row.titles,
+      counts: [
+        { label: '食糊', value: row.wins, crowned: held.has('食糊王') },
+        { label: '自摸', value: row.selfDraws, crowned: held.has('自摸王') },
+        { label: '出銃', value: row.discards, crowned: held.has('出銃王') },
+      ],
     };
   });
-  lines.push({ label: '彩池餘額', value: formatBalance(session.pool) });
-  lines.push({
-    label: poolUnallocated(session) ? '尚未分配，請先處理彩池再完成牌局。' : '沒有未分配彩池。',
-    tone: 'muted',
-  });
-  lines.push({ label: '此頁只列淨額，付款安排由玩家自行決定。', tone: 'muted' });
-  return {
-    key: 'settlement',
-    title: '找數',
-    subtitle,
-    lines,
-    empty: rows.length === 0 ? '暫時毋須找數' : undefined,
-  };
+}
+
+function compassTitle(titles: StatTitle[]): string | undefined {
+  return COMPASS_TITLE_ORDER.find((title) => titles.includes(title));
 }
 
 function moneyTone(exact: string): ShareTone {
