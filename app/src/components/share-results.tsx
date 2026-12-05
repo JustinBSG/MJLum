@@ -187,9 +187,9 @@ function PhotoStrip({
   const [pageWidth, setPageWidth] = useState(0);
   const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
   const scale = pageWidth > 0 ? pageWidth / sheetWidth : 1;
-  const tallest = Math.max(0, ...cards.map((card) => heights[card.key] ?? 0));
-  const frameHeight = tallest > 0 ? Math.ceil(tallest * scale) : undefined;
   const current = cards[page];
+  const currentHeight = current ? (heights[current.key] ?? 0) : 0;
+  const frameHeight = currentHeight > 0 ? Math.ceil(currentHeight * scale) : undefined;
 
   return (
     <View
@@ -209,14 +209,23 @@ function PhotoStrip({
           decelerationRate="fast"
           snapToInterval={pageWidth}
           snapToAlignment="start"
-          style={frameHeight ? { height: frameHeight } : undefined}
+          style={frameHeight ? { height: frameHeight, overflow: "hidden" } : { overflow: "hidden" }}
           onMomentumScrollEnd={(event) => {
             const next = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
             onPage(Math.max(0, Math.min(cards.length - 1, next)));
           }}
         >
           {cards.map((card) => (
-            <View key={card.key} style={[styles.page, { width: pageWidth, height: frameHeight }]}>
+            <View
+              key={card.key}
+              style={[
+                styles.page,
+                {
+                  width: pageWidth,
+                  height: heights[card.key] ? Math.ceil(heights[card.key] * scale) : frameHeight,
+                },
+              ]}
+            >
               <View
                 style={{ width: sheetWidth, transform: [{ scale }], transformOrigin: "top center" }}
                 onLayout={(event) => {

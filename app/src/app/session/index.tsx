@@ -2048,6 +2048,8 @@ function Popup({
   const maxWidth = Math.min(600, Math.round(windowWidth * 0.92));
   const maxHeight = Math.round(windowHeight * 0.85);
   const [contentHeight, setContentHeight] = useState(0);
+  const contentHeightRef = useRef(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -2059,17 +2061,24 @@ function Popup({
           onPress={onClose}
         />
         <ScrollView
+          ref={scroll}
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
           bounces={false}
-          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, height }]}
-          contentContainerStyle={styles.popupBody}
-          onContentSizeChange={(_width, nextHeight) => {
-            const next = Math.ceil(nextHeight);
-            setContentHeight((current) => (current === next ? current : next));
-          }}
+          scrollEnabled={contentHeight > maxHeight}
+          style={[styles.popupCard, { width: maxWidth, maxWidth, maxHeight, height, flexGrow: 0 }]}
         >
-          {children}
+          <View
+            style={styles.popupBody}
+            onLayout={(event) => {
+              const next = Math.ceil(event.nativeEvent.layout.height);
+              if (next < contentHeightRef.current) scroll.current?.scrollTo({ y: 0, animated: false });
+              contentHeightRef.current = next;
+              setContentHeight((current) => (current === next ? current : next));
+            }}
+          >
+            {children}
+          </View>
         </ScrollView>
       </View>
     </Modal>
