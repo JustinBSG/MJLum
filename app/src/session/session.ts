@@ -438,6 +438,27 @@ export function seatedPlayerIds(session: Session): string[] {
 
 const WIND_ORDER: Wind[] = ['east', 'south', 'west', 'north'];
 
+/**
+ * Compass side of a chair. East is the dealer's seat during 東風.
+ * The next seats follow 南, 西, 北, and those chairs stay put when 莊 passes.
+ * Screen placement is north up, west left, east right, south down.
+ */
+export function compassWindForSeat(session: Session, seatIndex: number): Wind | null {
+  const seats = session.seats.filter((seat) => seat.playerId).sort((a, b) => a.index - b.index);
+  const place = seats.findIndex((seat) => seat.index === seatIndex);
+  if (place < 0) return null;
+  const count = seats.length;
+  const dealerPlace = seats.findIndex((seat) => seat.playerId === session.dealerId);
+  const windIndex = WIND_ORDER.indexOf(session.seatWind);
+  const eastPlace =
+    dealerPlace >= 0 && windIndex >= 0 ? (dealerPlace - (windIndex % count) + count) % count : 0;
+  return WIND_ORDER[(place - eastPlace + count) % count] ?? null;
+}
+
+export function compassLabel(wind: Wind): string {
+  return WIND_LABEL[wind];
+}
+
 /** One step of 圈風: 東風, 南風, 西風, 北風, then the next round's 東風. */
 export function stepWind(roundWind: Wind, seatWind: Wind): { roundWind: Wind; seatWind: Wind } {
   const seatIndex = WIND_ORDER.indexOf(seatWind);
