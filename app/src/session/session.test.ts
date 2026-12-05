@@ -21,6 +21,7 @@ import {
   selectDealer,
   setProgressDisplay,
   stageRules,
+  compassWindForSeat,
   startSession,
   substitute,
   swapSeats,
@@ -28,6 +29,53 @@ import {
 } from './session.ts';
 
 const startedAt = '2026-11-15T02:00:00.000Z';
+
+describe('compass seats', () => {
+  it('puts 東 on the right, 南 down, 西 on the left, and 北 up', () => {
+    const session = startSession({
+      rules: createCustomDraft(),
+      names: ['甲家', '乙家', '丙家', '丁家'],
+      dealerIndex: 0,
+      startedAt,
+    });
+    assert.equal(compassWindForSeat(session, 0), 'east');
+    assert.equal(compassWindForSeat(session, 1), 'south');
+    assert.equal(compassWindForSeat(session, 2), 'west');
+    assert.equal(compassWindForSeat(session, 3), 'north');
+  });
+
+  it('keeps the same chairs when 莊 passes to the next seat', () => {
+    const started = startSession({
+      rules: createCustomDraft(),
+      names: ['甲家', '乙家', '丙家', '丁家'],
+      dealerIndex: 0,
+      startedAt,
+    });
+    const passed = recordWin(started, {
+      winnerId: started.players[1]?.id ?? '',
+      fan: 3,
+      discarderId: started.players[0]?.id ?? '',
+    });
+    assert.equal(passed.seatWind, 'south');
+    assert.equal(compassWindForSeat(passed, 0), 'east');
+    assert.equal(compassWindForSeat(passed, 1), 'south');
+    assert.equal(compassWindForSeat(passed, 2), 'west');
+    assert.equal(compassWindForSeat(passed, 3), 'north');
+  });
+
+  it('puts the chosen 莊 on 東 and leaves 北 empty for three players', () => {
+    const session = startSession({
+      rules: setPlayerFormat(createCustomDraft(), 'three'),
+      names: ['甲家', '乙家', '丙家'],
+      dealerIndex: 1,
+      startedAt,
+    });
+    assert.equal(compassWindForSeat(session, 1), 'east');
+    assert.equal(compassWindForSeat(session, 2), 'south');
+    assert.equal(compassWindForSeat(session, 0), 'west');
+    assert.equal(compassWindForSeat(session, 3), null);
+  });
+});
 
 describe('starting a session', () => {
   it('seats four named players at 0 with 東圈東風 and a plain 莊', () => {

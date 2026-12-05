@@ -54,6 +54,8 @@ import {
   addReserve,
   adjustScore,
   canRemovePlayer,
+  compassLabel,
+  compassWindForSeat,
   formatBalance,
   formatDealerBadge,
   formatStartDate,
@@ -568,6 +570,52 @@ export default function SessionScreen() {
         })
       : null;
 
+  function compassCard(wind: "east" | "south" | "west" | "north") {
+    if (!session) return null;
+    const seat = session.seats.find(
+      (item) => compassWindForSeat(session, item.index) === wind,
+    );
+    const player = session.players.find((item) => item.id === seat?.playerId);
+    if (!seat || !player) return null;
+    const dealer = session.rules.trackDealer && player.id === session.dealerId;
+    return (
+      <View
+        accessibilityLabel={`${compassLabel(wind)}，${player.name}，${formatBalance(player.balance)}`}
+        style={[styles.scoreCard, styles.compassCard, dealer && { borderColor: palette.primary }]}
+      >
+        <View style={styles.heading}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {compassLabel(wind)}
+          </ThemedText>
+          {dealer ? (
+            <ThemedText style={styles.badge}>
+              {formatDealerBadge(session.dealerMark)}
+            </ThemedText>
+          ) : null}
+        </View>
+        <ThemedText style={{ fontSize: 20, fontWeight: "700" }}>
+          {player.name}
+        </ThemedText>
+        <ThemedText
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.5}
+          style={[
+            styles.score,
+            {
+              color:
+                Score.fromString(player.balance).compare(Score.fromString("0")) < 0
+                  ? palette.negative
+                  : palette.positive,
+            },
+          ]}
+        >
+          {formatBalance(player.balance)}
+        </ThemedText>
+      </View>
+    );
+  }
+
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -745,56 +793,24 @@ export default function SessionScreen() {
                 )
               ) : null}
 
-              <View style={styles.scoreGrid}>
-                {session.seats.map((seat) => {
-                  const player = session.players.find(
-                    (item) => item.id === seat.playerId,
-                  );
-                  if (!player) return null;
-                  const dealer =
-                    session.rules.trackDealer && player.id === session.dealerId;
-                  return (
-                    <View
-                      key={seat.index}
-
-                      accessibilityLabel={`${player.name}，${formatBalance(player.balance)}`}
-                      style={[
-                        styles.scoreCard,
-                        dealer && { borderColor: palette.primary },
-                      ]}
-                    >
-                      <View style={styles.heading}>
-                        <ThemedText
-                          type="small"
-                          themeColor="textSecondary"
-                        >{`座位 ${seat.index + 1}`}</ThemedText>
-                        {dealer ? (
-                          <ThemedText style={styles.badge}>
-                            {formatDealerBadge(session.dealerMark)}
-                          </ThemedText>
-                        ) : null}
+              <View style={styles.compass}>
+                {(["north", "middle", "south"] as const).map((row) => {
+                  if (row === "middle") {
+                    return (
+                      <View key="middle" style={styles.compassMiddle}>
+                        {(["west", "east"] as const).map((wind) => (
+                          <View key={wind} style={styles.compassSide}>
+                            {compassCard(wind)}
+                          </View>
+                        ))}
                       </View>
-                      <ThemedText style={{ fontSize: 20, fontWeight: "700" }}>
-                        {player.name}
-                      </ThemedText>
-                      <ThemedText
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.5}
-                        style={[
-                          styles.score,
-                          {
-                            color:
-                              Score.fromString(player.balance).compare(
-                                Score.fromString("0"),
-                              ) < 0
-                                ? palette.negative
-                                : palette.positive,
-                          },
-                        ]}
-                      >
-                        {formatBalance(player.balance)}
-                      </ThemedText>
+                    );
+                  }
+                  const card = compassCard(row);
+                  if (!card) return null;
+                  return (
+                    <View key={row} style={styles.compassEnd}>
+                      <View style={styles.compassEndCard}>{card}</View>
                     </View>
                   );
                 })}
@@ -2063,7 +2079,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  scoreGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  compass: { gap: 12 },
+  compassEnd: { alignItems: "center" },
+  compassEndCard: { width: "48%" },
+  compassMiddle: { flexDirection: "row", gap: 12 },
+  compassSide: { flex: 1 },
+  compassCard: { width: "100%" },
   reserveSection: { gap: 12, paddingTop: 8 },
   reserveCard: {
     flexDirection: "row",
