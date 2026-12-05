@@ -77,7 +77,6 @@ import {
   seatedPlayerIds,
   selectDealer,
   sessionStatusLabel,
-  setProgressDisplay,
   setSessionTitle,
   substitute,
   swapSeats,
@@ -723,32 +722,12 @@ export default function SessionScreen() {
                 <View style={styles.compassMiddle}>
                   <View style={styles.compassTall}>{compassCard("west")}</View>
                   <View style={styles.tableCenter}>
-                    <ThemedText style={styles.centerWind}>
-                      {session.progressDisplay === "wind" &&
-                      session.rules.trackDealer
-                        ? formatWind(session.roundWind, session.seatWind)
-                        : `已完成 ${session.handCount} 手`}
-                    </ThemedText>
-                    <View style={styles.centerChoices}>
-                      <Choice
-                        label="圈風"
-                        selected={session.progressDisplay === "wind"}
-                        onPress={() =>
-                          persist(setProgressDisplay(session, "wind"))
-                        }
-                        style={styles.centerChoice}
-                      />
-                      <Choice
-                        label="局數"
-                        selected={session.progressDisplay === "hand-count"}
-                        onPress={() =>
-                          persist(setProgressDisplay(session, "hand-count"))
-                        }
-                        style={styles.centerChoice}
-                      />
-                    </View>
-                    {session.progressDisplay === "wind" &&
-                    session.rules.trackDealer ? (
+                    {session.rules.trackDealer ? (
+                      <ThemedText style={styles.centerWind}>
+                        {formatWind(session.roundWind, session.seatWind)}
+                      </ThemedText>
+                    ) : null}
+                    {session.rules.trackDealer ? (
                       <View style={styles.centerWinds}>
                         {(
                           [
@@ -2114,7 +2093,6 @@ const styles = StyleSheet.create({
     color: palette.primary,
     textAlign: "center",
   },
-  centerChoices: { flexDirection: "row", gap: 6 },
   centerChoice: {
     minHeight: 32,
     paddingVertical: 2,
