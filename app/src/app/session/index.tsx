@@ -32,6 +32,7 @@ import {
   Plus,
   Ellipsis,
   Undo2,
+  X,
 } from "lucide-react-native";
 import { Action, palette } from "@/components/table-ui";
 import { NumberField as TextInput } from "@/components/number-field";
@@ -150,6 +151,12 @@ export default function SessionScreen() {
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [panel]);
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const timer = setTimeout(() => setSavedNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [savedNotice]);
   const [reserveName, setReserveName] = useState("");
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
@@ -654,6 +661,21 @@ export default function SessionScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
+      {savedNotice ? (
+        <View style={styles.noticeBar}>
+          <ThemedText accessibilityLiveRegion="polite" style={styles.noticeText}>
+            {savedNotice}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="關閉"
+            hitSlop={8}
+            onPress={() => setSavedNotice(null)}
+          >
+            <X color={palette.primary} size={18} aria-hidden />
+          </Pressable>
+        </View>
+      ) : null}
       {session ? (
         <ScrollView
           ref={scroll}
@@ -723,15 +745,6 @@ export default function SessionScreen() {
           ) : null}
           {panel === null || panel === "draw" || panel === "undo" ? (
             <>
-              {savedNotice ? (
-                <ThemedText
-                  accessibilityLiveRegion="polite"
-                  style={styles.notice}
-                >
-                  {savedNotice}
-                </ThemedText>
-              ) : null}
-
               {session.pendingRules ? (
                 <ThemedText
                   accessibilityLanguage={APP_LOCALE}
@@ -2270,12 +2283,19 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderColor: palette.line,
   },
-  notice: {
-    padding: 12,
+  noticeBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 4,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 12,
     borderRadius: 12,
     backgroundColor: palette.selected,
-    color: palette.primary,
   },
+  noticeText: { flex: 1, color: palette.primary, fontWeight: "600" },
   preview: {
     padding: 16,
     borderRadius: 12,
