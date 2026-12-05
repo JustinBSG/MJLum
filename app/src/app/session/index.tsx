@@ -9,7 +9,15 @@ import {
   useState,
   type ComponentRef,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, View, Modal } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -593,7 +601,7 @@ export default function SessionScreen() {
             </ThemedText>
           ) : null}
         </View>
-        <ThemedText style={{ fontSize: 20, fontWeight: "700" }}>
+        <ThemedText style={styles.compassName}>
           {player.name}
         </ThemedText>
         <ThemedText
@@ -602,6 +610,7 @@ export default function SessionScreen() {
           minimumFontScale={0.5}
           style={[
             styles.score,
+            styles.compassScore,
             {
               color:
                 Score.fromString(player.balance).compare(Score.fromString("0")) < 0
@@ -616,21 +625,28 @@ export default function SessionScreen() {
     );
   }
 
+  const showTable = panel === null || panel === "draw" || panel === "undo";
+
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {session ? (
         <ScrollView
           ref={scroll}
+          style={styles.tableScroll}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingTop: 24 }]}
+          contentContainerStyle={
+            showTable ? styles.tableContent : [styles.content, { paddingTop: 24 }]
+          }
         >
           <View style={styles.heading}>
             <View style={{ flex: 1 }}>
-              <ThemedText type="small" themeColor="textSecondary">
-                麻雀諗
-              </ThemedText>
-              <ThemedText type="title">
+              {showTable ? null : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  麻雀諗
+                </ThemedText>
+              )}
+              <ThemedText type={showTable ? undefined : "title"} style={showTable ? styles.tableTitle : undefined}>
                 {panel === "win"
                   ? "記低這手"
                   : panel === "settle"
@@ -648,7 +664,11 @@ export default function SessionScreen() {
                               : "現時牌局"}
               </ThemedText>
             </View>
-            <Action label="首頁" onPress={() => router.replace("/")} />
+            <Action
+              label="首頁"
+              onPress={() => router.replace("/")}
+              style={showTable ? styles.tableTool : undefined}
+            />
             {panel && panel !== "draw" && panel !== "undo" ? (
               <Action
                 label="返回"
@@ -660,9 +680,15 @@ export default function SessionScreen() {
                 label="更多"
                 icon={Ellipsis}
                 onPress={() => setMore(true)}
+                style={styles.tableTool}
               />
             )}
           </View>
+          {showTable ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}
+            </ThemedText>
+          ) : null}
           {panel === null || panel === "draw" || panel === "undo" ? (
             <>
               {savedNotice ? (
@@ -674,26 +700,12 @@ export default function SessionScreen() {
                 </ThemedText>
               ) : null}
 
-              {panel === null ? (
-                <Choice
-                  label={session.rules.name}
-                  onPress={() => setPanel("rules")}
-                  selected={false}
-                />
-              ) : (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  {session.rules.name}
-                </ThemedText>
-              )}
               {session.pendingRules ? (
                 <ThemedText
                   accessibilityLanguage={APP_LOCALE}
+                  type="small"
                 >{`下一手 ${session.pendingRules.name}`}</ThemedText>
               ) : null}
-              <ThemedText
-                type="small"
-                themeColor="textSecondary"
-              >{`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}</ThemedText>
 
               {session.title ? (
                 <ThemedText accessibilityLanguage={APP_LOCALE}>
@@ -702,8 +714,11 @@ export default function SessionScreen() {
               ) : null}
               <View style={styles.progressCard}>
                 <View style={styles.heading}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    牌局進度
+                  <ThemedText style={styles.windTitle}>
+                  {session.progressDisplay === "wind" &&
+                  session.rules.trackDealer
+                    ? formatWind(session.roundWind, session.seatWind)
+                    : `已完成 ${session.handCount} 手`}
                   </ThemedText>
                   <View style={styles.row}>
                     <Choice
@@ -712,6 +727,7 @@ export default function SessionScreen() {
                       onPress={() =>
                         persist(setProgressDisplay(session, "wind"))
                       }
+                      style={styles.progressChoice}
                     />
                     <Choice
                       label="局數"
@@ -719,22 +735,10 @@ export default function SessionScreen() {
                       onPress={() =>
                         persist(setProgressDisplay(session, "hand-count"))
                       }
+                      style={styles.progressChoice}
                     />
                   </View>
                 </View>
-                <ThemedText
-                  style={{
-                    fontSize: 28,
-                    lineHeight: 38,
-                    fontWeight: "700",
-                    color: palette.primary,
-                  }}
-                >
-                  {session.progressDisplay === "wind" &&
-                  session.rules.trackDealer
-                    ? formatWind(session.roundWind, session.seatWind)
-                    : `已完成 ${session.handCount} 手`}
-                </ThemedText>
                 {session.progressDisplay === "wind" &&
                 session.rules.trackDealer ? (
                   <View style={{ flexDirection: "row", gap: 8 }}>
@@ -751,7 +755,7 @@ export default function SessionScreen() {
                         style={{
                           flex: 1,
                           alignItems: "center",
-                          paddingVertical: 8,
+                          paddingVertical: 4,
                           borderRadius: 10,
                           backgroundColor:
                             session.seatWind === wind
@@ -774,24 +778,28 @@ export default function SessionScreen() {
                     ))}
                   </View>
                 ) : null}
-                <ThemedText
-                  type="small"
-                  themeColor="textSecondary"
-                >{`莊家：${session.players.find((p) => p.id === session.dealerId)?.name ?? "未設定"}`}</ThemedText>
-              </View>
-              {session.rules.jackpotEnabled ? (
-                panel === null && seated.size > 0 ? (
-                  <Choice
-                    label={`彩池 ${formatBalance(session.pool)}`}
-                    onPress={openPool}
-                    selected={false}
-                  />
-                ) : (
+                <View style={styles.heading}>
                   <ThemedText
-                    accessibilityLanguage={APP_LOCALE}
-                  >{`彩池 ${formatBalance(session.pool)}`}</ThemedText>
-                )
-              ) : null}
+                    type="small"
+                    themeColor="textSecondary"
+                  >{`莊家：${session.players.find((p) => p.id === session.dealerId)?.name ?? "未設定"}`}</ThemedText>
+                  {session.rules.jackpotEnabled ? (
+                    panel === null && seated.size > 0 ? (
+                      <Choice
+                        label={`彩池 ${formatBalance(session.pool)}`}
+                        onPress={openPool}
+                        selected={false}
+                        style={styles.progressChoice}
+                      />
+                    ) : (
+                      <ThemedText
+                        type="small"
+                        accessibilityLanguage={APP_LOCALE}
+                      >{`彩池 ${formatBalance(session.pool)}`}</ThemedText>
+                    )
+                  ) : null}
+                </View>
+              </View>
 
               <View style={styles.compass}>
                 {(["north", "middle", "south"] as const).map((row) => {
@@ -1863,6 +1871,11 @@ export default function SessionScreen() {
                 <ThemedText type="subtitle">牌桌工具</ThemedText>
                 <ThemedView style={styles.row}>
                   <Choice
+                    label="牌局設定"
+                    onPress={() => setPanel("rules")}
+                    selected={false}
+                  />
+                  <Choice
                     label="調分"
                     onPress={() => setPanel("adjust")}
                     selected={false}
@@ -1998,11 +2011,13 @@ function Choice({
   selected,
   disabled = false,
   onPress,
+  style,
 }: {
   label: string;
   selected: boolean;
   disabled?: boolean;
   onPress: () => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
     <Action
@@ -2011,6 +2026,7 @@ function Choice({
       disabled={disabled}
       onPress={onPress}
       primary={label === "確定" || label === "確認記分" || label === "食糊!"}
+      style={style}
     />
   );
 }
@@ -2034,10 +2050,31 @@ const styles = StyleSheet.create({
   progressCard: {
     backgroundColor: palette.selected,
     borderRadius: 16,
-    padding: 16,
-    gap: 12,
+    padding: 10,
+    gap: 8,
   },
   screen: { flex: 1 },
+  tableScroll: { flex: 1 },
+  tableContent: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+    paddingTop: 4,
+    paddingBottom: 8,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  tableTitle: { fontSize: 22, lineHeight: 28, fontWeight: "700" },
+  tableTool: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12 },
+  windTitle: {
+    flex: 1,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: "700",
+    color: palette.primary,
+  },
+  progressChoice: { minHeight: 36, paddingVertical: 4, paddingHorizontal: 10 },
   content: {
     width: "100%",
     maxWidth: 720,
@@ -2084,12 +2121,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  compass: { gap: 12 },
+  compass: { flexGrow: 1, justifyContent: "center", gap: 8 },
   compassEnd: { alignItems: "center" },
   compassEndCard: { width: "48%" },
   compassMiddle: { flexDirection: "row", gap: 12 },
   compassSide: { flex: 1 },
-  compassCard: { width: "100%" },
+  compassCard: { width: "100%", padding: 8, gap: 2, borderRadius: 14 },
+  compassName: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
+  compassScore: { fontSize: 28, lineHeight: 32 },
   reserveSection: { gap: 12, paddingTop: 8 },
   reserveCard: {
     flexDirection: "row",
@@ -2120,8 +2159,8 @@ const styles = StyleSheet.create({
     width: "47%",
     flexGrow: 1,
     borderRadius: 18,
-    padding: 16,
-    gap: 12,
+    padding: 10,
+    gap: 4,
     borderWidth: 1,
     backgroundColor: palette.surface,
     borderColor: palette.line,
