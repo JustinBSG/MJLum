@@ -5,6 +5,7 @@ import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
   useCallback,
+  useMemo,
   useRef,
   useEffect,
   useState,
@@ -12,7 +13,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AccessibilityInfo,
+  LayoutAnimation,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,14 +30,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Grid2X2,
   History,
+  Home,
   Wallet,
   ChartNoAxesColumn,
-  ArrowLeft,
   Plus,
   Ellipsis,
   Undo2,
   X,
 } from "lucide-react-native";
+import {
+  GlassBackButton,
+  GlassPillButton,
+  GlassSurface,
+} from "@/components/glass-surface";
 import { Action, palette } from "@/components/table-ui";
 import { NumberField as TextInput } from "@/components/number-field";
 import {
@@ -135,6 +144,9 @@ export default function SessionScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastScrollY = useRef(0);
+  const [barMinimized, setBarMinimized] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const [more, setMore] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [special, setSpecial] = useState(false);
@@ -145,11 +157,31 @@ export default function SessionScreen() {
   const [panel, setPanelState] = useState<Panel>(null);
   function setPanel(next: Panel) {
     setMore(false);
+    setBarMinimized(false);
+    lastScrollY.current = 0;
     setPanelState(next);
   }
 
   useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (live) setReduceMotion(enabled);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (enabled) => setReduceMotion(enabled),
+    );
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
+    lastScrollY.current = 0;
   }, [panel]);
 
   useEffect(() => {
@@ -681,41 +713,89 @@ export default function SessionScreen() {
         <ScrollView
           ref={scroll}
           bounces={!showTable}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           scrollEnabled={!showTable}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            if (showTable) return;
+            const y = event.nativeEvent.contentOffset.y;
+            const delta = y - lastScrollY.current;
+            lastScrollY.current = y;
+            if ((y <= 16 || delta < -10) && barMinimized) {
+              if (!reduceMotion) {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              }
+              setBarMinimized(false);
+            } else if (y > 40 && delta > 10 && !barMinimized) {
+              if (!reduceMotion) {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              }
+              setBarMinimized(true);
+            }
+          }}
           style={styles.tableScroll}
           contentContainerStyle={
-            showTable ? styles.tableContent : [styles.content, { paddingTop: 24 }]
+            showTable
+              ? styles.tableContent
+              : [
+                  styles.content,
+                  { paddingTop: 20, paddingBottom: 112 + insets.bottom },
+                ]
           }
         >
           <View style={styles.heading}>
-            <View style={{ flex: 1 }}>
-              <ThemedText type="title">
-                {panel === "settle"
-                  ? "找數"
-                  : panel === "stats"
-                    ? "統計數據"
-                    : panel === "ledger"
-                      ? "詳細記錄"
-                      : "現時牌局"}
-              </ThemedText>
-            </View>
-            <Action
-              label="首頁"
-              onPress={() => router.replace("/")}
-            />
             {showTable ? (
-              <Action
-                label="更多"
-                icon={Ellipsis}
-                onPress={() => setMore(true)}
-              />
+              <>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="title">現時牌局</ThemedText>
+                </View>
+                <GlassSurface style={styles.topGlassGroup}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="首頁"
+                    onPress={() => router.replace("/")}
+                    style={({ pressed }) => [
+                      styles.topGlassItem,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Home size={18} color={palette.primary} aria-hidden />
+                    <ThemedText style={styles.topGlassText}>首頁</ThemedText>
+                  </Pressable>
+                  <View style={styles.topGlassDivider} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="更多"
+                    onPress={() => setMore(true)}
+                    style={({ pressed }) => [
+                      styles.topGlassItem,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Ellipsis size={18} color={palette.primary} aria-hidden />
+                    <ThemedText style={styles.topGlassText}>更多</ThemedText>
+                  </Pressable>
+                </GlassSurface>
+              </>
             ) : (
-              <Action
-                label="返回"
-                icon={ArrowLeft}
-                onPress={() => setPanel(null)}
-              />
+              <>
+                <GlassBackButton label="牌桌" onPress={() => setPanel(null)} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="title">
+                    {panel === "settle"
+                      ? "找數"
+                      : panel === "stats"
+                        ? "統計數據"
+                        : "詳細記錄"}
+                  </ThemedText>
+                </View>
+                <GlassPillButton
+                  label="首頁"
+                  icon={Home}
+                  onPress={() => router.replace("/")}
+                />
+              </>
             )}
           </View>
           {showTable ? (
@@ -1926,7 +2006,12 @@ export default function SessionScreen() {
         </Popup>
       ) : null}
       {session && showTable && session.status === "playing" ? (
-        <View style={styles.handActions}>
+        <View
+          style={[
+            styles.handActions,
+            { paddingBottom: 84 + Math.max(10, insets.bottom) },
+          ]}
+        >
           <Action
             label="食糊記分"
             primary
@@ -1948,45 +2033,19 @@ export default function SessionScreen() {
           />
         </View>
       ) : null}
-      <View
-        style={[styles.tabs, { paddingBottom: Math.max(12, insets.bottom) }]}
-      >
-        {(
-          [
-            { key: null, label: "牌桌", icon: Grid2X2 },
-            { key: "ledger", label: "記錄", icon: History },
-            { key: "settle", label: "找數", icon: Wallet },
-            { key: "stats", label: "統計", icon: ChartNoAxesColumn },
-          ] as const
-        ).map((tab) => (
-          <Pressable
-            key={tab.label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: panel === tab.key }}
-            onPress={() => setPanel(tab.key)}
-            style={({ pressed }) => [
-              styles.tab,
-              (panel === tab.key || pressed) && {
-                backgroundColor: palette.selected,
-              },
-            ]}
-          >
-            <tab.icon
-              size={22}
-              color={panel === tab.key ? palette.primary : palette.muted}
-              aria-hidden={true}
-            />
-            <ThemedText
-              style={{
-                fontWeight: "600",
-                color: panel === tab.key ? palette.primary : palette.muted,
-              }}
-            >
-              {tab.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
+      <SessionFloatingTabs
+        panel={panel}
+        showTable={showTable}
+        minimized={barMinimized && !showTable}
+        bottomInset={Math.max(10, insets.bottom)}
+        onSelect={setPanel}
+        onExpand={() => {
+          if (!reduceMotion) {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          }
+          setBarMinimized(false);
+        }}
+      />
     </ThemedView>
   );
 }
@@ -1996,6 +2055,96 @@ function readFan(text: string): number | null {
   if (!/^\d+$/.test(trimmed)) return null;
   const fan = Number(trimmed);
   return Number.isSafeInteger(fan) ? fan : null;
+}
+
+const SESSION_TABS = [
+  { key: null, label: "牌桌", icon: Grid2X2 },
+  { key: "ledger", label: "記錄", icon: History },
+  { key: "settle", label: "找數", icon: Wallet },
+  { key: "stats", label: "統計", icon: ChartNoAxesColumn },
+] as const;
+
+function SessionFloatingTabs({
+  panel,
+  showTable,
+  minimized,
+  bottomInset,
+  onSelect,
+  onExpand,
+}: {
+  panel: Panel;
+  showTable: boolean;
+  minimized: boolean;
+  bottomInset: number;
+  onSelect: (next: Panel) => void;
+  onExpand: () => void;
+}) {
+  const activeTab =
+    SESSION_TABS.find((tab) => (showTable ? tab.key === null : tab.key === panel)) ??
+    SESSION_TABS[0];
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.floatingTabWrap, { bottom: bottomInset }]}
+    >
+      {minimized ? (
+        <GlassSurface isInteractive style={styles.minimizedTabPill}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`展開分頁列，現為${activeTab.label}`}
+            onPress={onExpand}
+            style={({ pressed }) => [
+              styles.minimizedTabButton,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <activeTab.icon size={20} color={palette.primary} aria-hidden />
+            <ThemedText style={styles.minimizedTabText}>
+              {activeTab.label}
+            </ThemedText>
+          </Pressable>
+        </GlassSurface>
+      ) : (
+        <GlassSurface style={styles.floatingTabBar}>
+          {SESSION_TABS.map((tab) => {
+            const selected = showTable ? tab.key === null : panel === tab.key;
+            return (
+              <Pressable
+                key={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(tab.key)}
+                style={({ pressed }) => [
+                  styles.floatingTab,
+                  (selected || pressed) && {
+                    backgroundColor: palette.selected,
+                  },
+                ]}
+              >
+                <tab.icon
+                  size={20}
+                  color={selected ? palette.primary : palette.muted}
+                  aria-hidden
+                />
+                <ThemedText
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontWeight: selected ? "700" : "600",
+                    color: selected ? palette.primary : palette.muted,
+                  }}
+                >
+                  {tab.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </GlassSurface>
+      )}
+    </View>
+  );
 }
 
 function Popup({
@@ -2011,6 +2160,20 @@ function Popup({
   const [contentHeight, setContentHeight] = useState(0);
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 60 || gesture.vy > 0.6) {
+            onClose();
+          }
+        },
+      }),
+    [onClose],
+  );
   const overflows = contentHeight > maxHeight;
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
@@ -2039,6 +2202,9 @@ function Popup({
               setContentHeight((current) => (current === next ? current : next));
             }}
           >
+            <View {...panResponder.panHandlers} style={styles.popupGrabberZone}>
+              <View style={styles.popupGrabber} />
+            </View>
             {children}
           </View>
         </ScrollView>
@@ -2082,10 +2248,49 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexGrow: 0,
     backgroundColor: palette.surface,
-    borderRadius: 24,
+    borderRadius: 28,
+    borderCurve: "continuous",
     overflow: "hidden",
   },
-  popupBody: { padding: 24, gap: 20 },
+  popupBody: { paddingHorizontal: 24, paddingBottom: 24, paddingTop: 12, gap: 20 },
+  popupGrabberZone: {
+    alignItems: "center",
+    paddingVertical: 6,
+    marginBottom: -8,
+  },
+  popupGrabber: {
+    width: 36,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: palette.line,
+  },
+  topGlassGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    paddingHorizontal: 4,
+  },
+  topGlassItem: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 999,
+  },
+  topGlassDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: palette.line,
+  },
+  topGlassText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: palette.ink,
+  },
   screen: { flex: 1 },
   tableScroll: { flex: 1 },
   tableContent: {
@@ -2303,21 +2508,46 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
     backgroundColor: palette.surface,
   },
-  tabs: {
-    flexDirection: "row",
-    padding: 12,
-    gap: 8,
-    borderTopWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: palette.surface,
+  floatingTabWrap: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    alignItems: "center",
   },
-  tab: {
+  floatingTabBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 460,
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
+  },
+  floatingTab: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    borderRadius: 12,
+    gap: 2,
+    borderRadius: 999,
+  },
+  minimizedTabPill: {
+    borderRadius: 999,
+  },
+  minimizedTabButton: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 999,
+  },
+  minimizedTabText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
+    color: palette.primary,
   },
   fanHelpMark: {
     width: 48,

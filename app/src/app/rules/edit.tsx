@@ -1,6 +1,7 @@
 import { FanRange } from "@/components/fan-range";
 
 import { NumberField as TextInput } from "@/components/number-field";
+import { GlassBackButton } from "@/components/glass-surface";
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -201,6 +202,7 @@ export default function EditRuleSetupScreen() {
       <Stack.Screen
         options={{
           title: "玩法設定",
+          gestureEnabled: false,
           headerLeft: () => (
             <Pressable
               accessibilityRole="button"
@@ -214,19 +216,23 @@ export default function EditRuleSetupScreen() {
       />
       <ThemedView
         style={{
-          padding: 20,
+          paddingHorizontal: 20,
+          paddingVertical: 12,
           flexDirection: "row",
-          gap: 16,
+          gap: 12,
           alignItems: "center",
         }}
       >
-        <Action label="返回" onPress={() => setPrompt("abandon")} />
+        <GlassBackButton onPress={() => setPrompt("abandon")} />
         <ThemedText type="title">玩法設定</ThemedText>
       </ThemedView>
       {missing || !setup ? (
         <ThemedText style={styles.missing}>未有自訂玩法</ThemedText>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+        >
           <ThemedText type="subtitle">揀好玩法，準備開枱</ThemedText>
           <ThemedText themeColor="textSecondary">
             按分數格可直接輸入；確認後再安排玩家入座。

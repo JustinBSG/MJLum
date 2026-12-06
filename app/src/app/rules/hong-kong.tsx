@@ -1,7 +1,8 @@
+import { ChevronRight } from "lucide-react-native";
 import { palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -35,7 +36,10 @@ export default function HongKongRulesScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "香港" }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
         <ThemedText accessibilityLanguage={APP_LOCALE} type="small">
           {active ? `現時玩法 ${active.name}` : "未選擇"}
         </ThemedText>
@@ -48,10 +52,18 @@ export default function HongKongRulesScreen() {
             onPress={() =>
               router.push(`/rules/edit?kind=preset&id=${preset.id}` as Href)
             }
-            style={styles.row}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: palette.selected },
+            ]}
           >
-            <ThemedText>{preset.name}</ThemedText>
-            <ThemedText type="small">{presetCaption(preset)} · 全銃</ThemedText>
+            <View style={{ flex: 1, gap: Spacing.one }}>
+              <ThemedText style={{ fontWeight: "600" }}>{preset.name}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {presetCaption(preset)} · 全銃
+              </ThemedText>
+            </View>
+            <ChevronRight color={palette.muted} size={20} aria-hidden />
           </Pressable>
         ))}
 
@@ -64,17 +76,27 @@ export default function HongKongRulesScreen() {
             onPress={() =>
               router.push(`/rules/edit?kind=saved&id=${setup.id}` as Href)
             }
-            style={styles.row}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: palette.selected },
+            ]}
           >
-            <ThemedText>{setup.name}</ThemedText>
+            <ThemedText style={{ flex: 1, fontWeight: "600" }}>
+              {setup.name}
+            </ThemedText>
+            <ChevronRight color={palette.muted} size={20} aria-hidden />
           </Pressable>
         ))}
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/rules/edit?kind=custom" as Href)}
-          style={styles.row}
+          style={({ pressed }) => [
+            styles.row,
+            pressed && { backgroundColor: palette.selected },
+          ]}
         >
-          <ThemedText>增加玩法</ThemedText>
+          <ThemedText style={{ flex: 1, fontWeight: "600" }}>增加玩法</ThemedText>
+          <ChevronRight color={palette.muted} size={20} aria-hidden />
         </Pressable>
       </ScrollView>
     </ThemedView>
@@ -94,11 +116,13 @@ const styles = StyleSheet.create({
     minHeight: 64,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    gap: Spacing.one,
+    gap: Spacing.two,
   },
 });

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, usePathname } from "expo-router";
-import { Action, palette } from "./table-ui";
+import { GlassBackButton } from "./glass-surface";
+import { palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 export function AppFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -15,20 +16,19 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
-      style={{ flex: 1, backgroundColor: palette.background, paddingTop: 16 }}
+      style={{ flex: 1, backgroundColor: palette.background, paddingTop: 12 }}
     >
       {titles[path] ? (
         <View
           style={{
-            paddingHorizontal: 24,
-            paddingBottom: 16,
+            paddingHorizontal: 20,
+            paddingBottom: 12,
             flexDirection: "row",
             alignItems: "center",
-            gap: 16,
+            gap: 12,
           }}
         >
-          <Action
-            label="返回"
+          <GlassBackButton
             onPress={() =>
               router.canGoBack() ? router.back() : router.replace("/")
             }

@@ -131,7 +131,8 @@ export default function HomeScreen() {
             style={{
               padding: 24,
               gap: 20,
-              borderRadius: 20,
+              borderRadius: 28,
+              borderCurve: "continuous",
               backgroundColor: palette.surface,
             }}
           >
@@ -187,7 +188,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 20,
+    borderRadius: 24,
+    borderCurve: "continuous",
     padding: 16,
     gap: 12,
   },

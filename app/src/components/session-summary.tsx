@@ -214,7 +214,8 @@ const s = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 20,
+    borderRadius: 24,
+    borderCurve: "continuous",
     padding: 20,
     backgroundColor: palette.surface,
     gap: 16,
@@ -245,7 +246,8 @@ const s = StyleSheet.create({
   counts: {
     flexDirection: "row",
     backgroundColor: palette.background,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     paddingVertical: 16,
   },
   count: { flex: 1, alignItems: "center", gap: 4 },

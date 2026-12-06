@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react-native";
 import { palette } from "@/components/table-ui";
 import { router, Stack, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
@@ -12,7 +13,10 @@ export default function RulesScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "玩法設定" }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
         {RULE_FAMILIES.map((family) => (
           <Pressable
             accessibilityLanguage={APP_LOCALE}
@@ -25,9 +29,15 @@ export default function RulesScreen() {
                   : `/rules/family?id=${family.id}`) as Href,
               )
             }
-            style={styles.row}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: palette.selected },
+            ]}
           >
-            <ThemedText>{family.label}</ThemedText>
+            <ThemedText style={{ flex: 1, fontWeight: "600" }}>
+              {family.label}
+            </ThemedText>
+            <ChevronRight color={palette.muted} size={20} aria-hidden />
           </Pressable>
         ))}
       </ScrollView>
@@ -48,10 +58,13 @@ const styles = StyleSheet.create({
     minHeight: 64,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
+    gap: Spacing.two,
   },
 });

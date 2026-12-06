@@ -15,7 +15,14 @@ export default function RootLayout() {
       <View style={{ flex: 1 }}>
         <LocalStoreRoot>
           <AppFrame>
-            <Stack screenOptions={{ headerShown: false, title: ui.appName }} />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                title: ui.appName,
+                gestureEnabled: true,
+                fullScreenGestureEnabled: true,
+              }}
+            />
           </AppFrame>
           <StartupCover />
         </LocalStoreRoot>
