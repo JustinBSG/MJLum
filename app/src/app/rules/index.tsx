@@ -1,11 +1,10 @@
 import { ChevronRight } from "lucide-react-native";
-import { palette } from "@/components/table-ui";
+import { GroupedCard, palette, SectionHeader } from "@/components/table-ui";
 import { router, Stack, type Href } from "expo-router";
-import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
 import { APP_LOCALE } from "@/locale";
 import { RULE_FAMILIES } from "@/rules/presets";
 
@@ -17,29 +16,34 @@ export default function RulesScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        {RULE_FAMILIES.map((family) => (
-          <Pressable
-            accessibilityLanguage={APP_LOCALE}
-            accessibilityRole="button"
-            key={family.id}
-            onPress={() =>
-              router.push(
-                (family.id === "hong-kong"
-                  ? "/rules/hong-kong"
-                  : `/rules/family?id=${family.id}`) as Href,
-              )
-            }
-            style={({ pressed }) => [
-              styles.row,
-              pressed && { backgroundColor: palette.selected },
-            ]}
-          >
-            <ThemedText style={{ flex: 1, fontWeight: "600" }}>
-              {family.label}
-            </ThemedText>
-            <ChevronRight color={palette.muted} size={20} aria-hidden />
-          </Pressable>
-        ))}
+        <SectionHeader title="麻雀地區" />
+        <GroupedCard>
+          {RULE_FAMILIES.map((family, idx) => (
+            <View key={family.id}>
+              <Pressable
+                accessibilityLanguage={APP_LOCALE}
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push(
+                    (family.id === "hong-kong"
+                      ? "/rules/hong-kong"
+                      : `/rules/family?id=${family.id}`) as Href,
+                  )
+                }
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && styles.rowPressed,
+                ]}
+              >
+                <ThemedText style={{ flex: 1, fontWeight: "600" }}>
+                  {family.label}
+                </ThemedText>
+                <ChevronRight color={palette.tertiary} size={18} aria-hidden />
+              </Pressable>
+              {idx < RULE_FAMILIES.length - 1 ? <View style={styles.divider} /> : null}
+            </View>
+          ))}
+        </GroupedCard>
       </ScrollView>
     </ThemedView>
   );
@@ -51,20 +55,24 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    padding: 24,
-    gap: 16,
+    padding: 20,
+    gap: 12,
   },
   row: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 18,
-    borderCurve: "continuous",
+    minHeight: 56,
     backgroundColor: palette.surface,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    gap: Spacing.two,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  rowPressed: {
+    backgroundColor: "rgba(0, 0, 0, 0.05)",
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.line,
+    marginLeft: 16,
   },
 });

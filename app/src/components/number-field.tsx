@@ -118,7 +118,7 @@ export function NumberField(props: TextInputProps) {
                     onPress={() => key(k === "−" ? "-" : k)}
                     style={({ pressed }) => [
                       s.key,
-                      pressed && { backgroundColor: palette.selected },
+                      pressed && { backgroundColor: palette.fillStrong },
                     ]}
                   >
                     {k === "刪除" ? (
@@ -153,25 +153,23 @@ export function NumberField(props: TextInputProps) {
 }
 const s = StyleSheet.create({
   field: {
-    minHeight: 52,
+    minHeight: 48,
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 14,
+    borderRadius: 12,
     borderCurve: "continuous",
-    paddingHorizontal: 16,
-    backgroundColor: palette.surface,
+    paddingHorizontal: 14,
+    backgroundColor: palette.grouped,
   },
   scrim: {
     flex: 1,
-    backgroundColor: "rgba(15,23,42,0.48)",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
     justifyContent: "flex-end",
   },
   sheet: {
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 24,
     gap: 16,
@@ -185,7 +183,7 @@ const s = StyleSheet.create({
     width: 36,
     height: 5,
     borderRadius: 999,
-    backgroundColor: palette.line,
+    backgroundColor: "#C7C7CC",
   },
   display: {
     fontSize: 36,
@@ -200,11 +198,11 @@ const s = StyleSheet.create({
   key: {
     width: "31%",
     flexGrow: 1,
-    minHeight: 56,
-    borderRadius: 14,
+    minHeight: 54,
+    borderRadius: 12,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
-    boxShadow: "0 1px 2px rgba(23, 36, 59, 0.12)",
+    boxShadow: "0 1px 0 rgba(0, 0, 0, 0.16)",
     alignItems: "center",
     justifyContent: "center",
   },

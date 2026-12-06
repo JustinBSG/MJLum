@@ -64,12 +64,11 @@ export function DataTable({
 
 const s = StyleSheet.create({
   table: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
-    borderRadius: 22,
+    borderRadius: 16,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
-    boxShadow: "0 2px 12px rgba(23, 36, 59, 0.05)",
     overflow: "hidden",
   },
   row: {
@@ -81,7 +80,7 @@ const s = StyleSheet.create({
     borderColor: palette.line,
   },
   head: {
-    backgroundColor: palette.background,
+    backgroundColor: palette.grouped,
   },
   cell: {
     paddingHorizontal: 14,
@@ -94,7 +93,7 @@ const s = StyleSheet.create({
   headCell: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "700",
+    fontWeight: "600",
     color: palette.muted,
     minHeight: 40,
     paddingVertical: 10,

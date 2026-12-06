@@ -43,7 +43,10 @@ export function LedgerControls({
 }) {
   return (
     <View style={styles.controlsRow}>
-      <GlassSurface style={[styles.segmentTrack, { flex: 3 }]}>
+      <GlassSurface
+        style={[styles.segmentTrack, { flex: 3 }]}
+        fallbackStyle={styles.segmentTrackFallback}
+      >
         {MODES.map((item) => (
           <SegmentButton
             key={item.value}
@@ -53,7 +56,10 @@ export function LedgerControls({
           />
         ))}
       </GlassSurface>
-      <GlassSurface style={[styles.segmentTrack, { flex: 2 }]}>
+      <GlassSurface
+        style={[styles.segmentTrack, { flex: 2 }]}
+        fallbackStyle={styles.segmentTrackFallback}
+      >
         {DIRECTIONS.map((item) => (
           <SegmentButton
             key={item.label}
@@ -373,18 +379,11 @@ function pillLook(tone: LedgerPillTone): {
     case "win":
       return { box: { backgroundColor: palette.positive }, fg: "#FFFFFF" };
     case "loss":
-      return { box: { backgroundColor: palette.negative }, fg: "#FFFFFF" };
+      return { box: { backgroundColor: palette.destructive }, fg: "#FFFFFF" };
     case "draw":
-      return {
-        box: {
-          backgroundColor: palette.surface,
-          borderWidth: 1,
-          borderColor: palette.line,
-        },
-        fg: palette.muted,
-      };
+      return { box: { backgroundColor: palette.fill }, fg: palette.muted };
     case "dealer":
-      return { box: { backgroundColor: palette.selected }, fg: palette.primary };
+      return { box: { backgroundColor: palette.orangeTint }, fg: palette.orangeText };
     case "info":
       return { box: { backgroundColor: palette.primary }, fg: "#FFFFFF" };
   }
@@ -400,9 +399,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 999,
-    padding: 4,
-    minHeight: 46,
+    padding: 3,
+    minHeight: 44,
     gap: 2,
+  },
+  segmentTrackFallback: {
+    backgroundColor: palette.fill,
+    borderWidth: 0,
+    boxShadow: "none",
   },
   segmentItem: {
     flex: 1,
@@ -413,7 +417,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   segmentItemActive: {
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.12)",
   },
   segmentFocus: {
     outlineWidth: 3,
@@ -423,20 +428,18 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: "600",
+    fontWeight: "500",
     color: palette.muted,
   },
   segmentTextActive: {
-    color: "#FFFFFF",
+    color: palette.ink,
     fontWeight: "700",
   },
   card: {
     backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
     borderRadius: 24,
     borderCurve: "continuous",
-    boxShadow: "0 2px 12px rgba(23, 36, 59, 0.05)",
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
     paddingVertical: 14,
     paddingHorizontal: 8,
   },
@@ -467,16 +470,14 @@ const styles = StyleSheet.create({
     width: SCROLL_COL_WIDTH,
   },
   stripeColumn: {
-    backgroundColor: palette.background,
+    backgroundColor: "rgba(120, 120, 128, 0.05)",
     borderRadius: 14,
     borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.selected,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "stretch",
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: palette.line,
     marginBottom: 4,
   },
@@ -505,7 +506,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 5,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: palette.line,
+    borderColor: palette.fillStrong,
     backgroundColor: palette.surface,
   },
   headerCell: {
@@ -519,9 +520,8 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
+    borderCurve: "continuous",
     backgroundColor: palette.selected,
-    borderWidth: 1,
-    borderColor: palette.line,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 2,
-    backgroundColor: palette.line,
+    backgroundColor: palette.fillStrong,
     pointerEvents: "none",
   },
   railCell: {
@@ -596,8 +596,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surface,
-    borderColor: palette.line,
-    borderWidth: 1,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.09)",
     borderRadius: 999,
     paddingHorizontal: 6,
     paddingVertical: 4,
@@ -650,10 +649,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   dealerPill: {
-    backgroundColor: palette.selected,
+    backgroundColor: palette.orangeTint,
   },
   dealerPillText: {
-    color: palette.primary,
+    color: palette.orangeText,
   },
   dash: {
     fontSize: 14,
@@ -670,9 +669,7 @@ const styles = StyleSheet.create({
   },
   eventPill: {
     backgroundColor: palette.selected,
-    borderColor: palette.line,
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },

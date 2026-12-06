@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -13,15 +13,28 @@ import { GlassSurface } from "./glass-surface";
 import { ThemedText } from "./themed-text";
 
 export const palette = {
-  ink: "#17243B",
-  muted: "#475569",
-  primary: "#1E3A8A",
-  background: "#F8FAFC",
+  ink: "#000000",
+  muted: "#6C6C70",
+  tertiary: "#AEAEB2",
+  primary: "#007AFF",
+  background: "#F2F2F7",
   surface: "#FFFFFF",
-  line: "#CBD5E1",
-  selected: "#E8EEF9",
-  positive: "#166534",
-  negative: "#B42318",
+  grouped: "#F2F2F7",
+  fill: "rgba(120, 120, 128, 0.12)",
+  fillStrong: "#E5E5EA",
+  line: "rgba(60, 60, 67, 0.14)",
+  selected: "rgba(0, 122, 255, 0.12)",
+  positive: "#248A3D",
+  positiveTint: "rgba(52, 199, 89, 0.14)",
+  switchOn: "#34C759",
+  negative: "#D70015",
+  destructive: "#FF3B30",
+  negativeTint: "rgba(255, 59, 48, 0.12)",
+  orange: "#FF9500",
+  orangeText: "#C96A00",
+  orangeTint: "rgba(255, 149, 0, 0.14)",
+  indigo: "#5856D6",
+  grayTile: "#8E8E93",
 };
 
 const OUTER_STYLE_KEYS = new Set<string>([
@@ -70,6 +83,7 @@ export function Action({
   selected = false,
   disabled = false,
   primary = false,
+  destructive = false,
   icon: Icon,
   style,
 }: {
@@ -78,6 +92,7 @@ export function Action({
   selected?: boolean;
   disabled?: boolean;
   primary?: boolean;
+  destructive?: boolean;
   icon?: LucideIcon;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -89,28 +104,55 @@ export function Action({
   if (toggle)
     return (
       <View style={s.toggle}>
-        <ThemedText style={{ flex: 1 }}>{title}</ThemedText>
+        <ThemedText style={{ flex: 1, fontWeight: "500" }}>{title}</ThemedText>
         <Switch
           accessibilityLabel={title}
           disabled={disabled}
           value={selected}
           onValueChange={onPress}
-          thumbColor={palette.surface}
+          thumbColor="#FFFFFF"
+          ios_backgroundColor="#E9E9EA"
           hitSlop={8}
-          trackColor={{ false: "#94A3B8", true: palette.primary }}
+          trackColor={{ false: "#E9E9EA", true: palette.switchOn }}
         />
       </View>
     );
   const { outerStyle, innerStyle } = splitActionStyle(style);
-  const iconColor = primary ? "#FFFFFF" : palette.primary;
+  const tintColor = primary
+    ? destructive
+      ? palette.destructive
+      : palette.primary
+    : destructive
+      ? palette.negativeTint
+      : selected
+        ? palette.selected
+        : undefined;
+  const fgColor = primary
+    ? "#FFFFFF"
+    : destructive
+      ? palette.negative
+      : selected
+        ? palette.primary
+        : palette.ink;
+  const iconColor = primary
+    ? "#FFFFFF"
+    : destructive
+      ? palette.negative
+      : palette.primary;
+
   return (
     <GlassSurface
       isInteractive={!disabled}
-      tintColor={primary ? palette.primary : selected ? palette.selected : undefined}
+      tintColor={tintColor}
+      fallbackStyle={
+        tintColor === undefined
+          ? s.secondaryFallback
+          : primary
+            ? s.primaryFallback
+            : s.tintedFallback
+      }
       style={[
         s.glassBase,
-        selected && s.selectedSurface,
-        primary && s.primarySurface,
         disabled && { opacity: 0.4 },
         outerStyle,
       ]}
@@ -135,9 +177,11 @@ export function Action({
         <ThemedText
           numberOfLines={1}
           style={[
-            { flexShrink: 1, fontWeight: "600", color: palette.ink },
-            selected && { color: palette.primary, fontWeight: "700" },
-            primary && { color: "#FFFFFF", fontWeight: "700" },
+            {
+              flexShrink: 1,
+              fontWeight: primary || selected ? "700" : "600",
+              color: fgColor,
+            },
           ]}
         >
           {title}
@@ -150,39 +194,73 @@ export function Action({
   );
 }
 
+export function GroupedCard({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[s.groupedCard, style]}>{children}</View>;
+}
+
+export function SectionHeader({
+  title,
+  style,
+}: {
+  title: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[s.sectionHeaderWrap, style]}>
+      <ThemedText style={s.sectionHeader}>{title}</ThemedText>
+    </View>
+  );
+}
+
 export function MenuRow({
   title,
   description,
   onPress,
   icon: Icon,
+  iconBg = palette.primary,
+  grouped = false,
+  showDivider = false,
 }: {
   title: string;
   description?: string;
   onPress: () => void;
   icon: LucideIcon;
+  iconBg?: string;
+  grouped?: boolean;
+  showDivider?: boolean;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.menu,
-        pressed && { backgroundColor: palette.selected, borderColor: palette.primary },
-      ]}
-    >
-      <View style={s.menuIconBadge}>
-        <Icon color={palette.primary} size={22} aria-hidden />
-      </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <ThemedText style={{ fontWeight: "600" }}>{title}</ThemedText>
-        {description ? (
-          <ThemedText themeColor="textSecondary" type="small">
-            {description}
-          </ThemedText>
-        ) : null}
-      </View>
-      <ChevronRight color={palette.muted} size={20} aria-hidden />
-    </Pressable>
+    <View style={grouped ? undefined : s.menuWrap}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [
+          s.menu,
+          grouped && s.menuGrouped,
+          pressed && s.menuPressed,
+        ]}
+      >
+        <View style={[s.menuIconTile, { backgroundColor: iconBg }]}>
+          <Icon color="#FFFFFF" size={18} aria-hidden />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText style={{ fontWeight: "600" }}>{title}</ThemedText>
+          {description ? (
+            <ThemedText themeColor="textSecondary" type="small">
+              {description}
+            </ThemedText>
+          ) : null}
+        </View>
+        <ChevronRight color={palette.tertiary} size={18} aria-hidden />
+      </Pressable>
+      {grouped && showDivider ? <View style={s.menuDivider} /> : null}
+    </View>
   );
 }
 
@@ -190,11 +268,18 @@ const s = StyleSheet.create({
   glassBase: {
     borderRadius: 999,
   },
-  selectedSurface: {
-    borderColor: palette.primary,
+  secondaryFallback: {
+    backgroundColor: palette.fill,
+    borderWidth: 0,
+    boxShadow: "none",
   },
-  primarySurface: {
-    borderColor: palette.primary,
+  tintedFallback: {
+    borderWidth: 0,
+    boxShadow: "none",
+  },
+  primaryFallback: {
+    borderWidth: 0,
+    boxShadow: "0 2px 8px rgba(0, 122, 255, 0.22)",
   },
   action: {
     minHeight: 48,
@@ -207,11 +292,11 @@ const s = StyleSheet.create({
     gap: 6,
   },
   primaryInner: {
-    minHeight: 56,
+    minHeight: 54,
   },
   focus: { outlineWidth: 3, outlineColor: palette.primary, outlineOffset: 3 },
   toggle: {
-    minHeight: 56,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
@@ -220,26 +305,56 @@ const s = StyleSheet.create({
     borderColor: palette.line,
     width: "100%",
   },
-  menu: {
-    minHeight: 68,
-    padding: 14,
+  groupedCard: {
     backgroundColor: palette.surface,
     borderRadius: 22,
     borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
+    overflow: "hidden",
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
+  },
+  sectionHeaderWrap: {
+    paddingHorizontal: 16,
+    marginBottom: -4,
+  },
+  sectionHeader: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  menuWrap: {
+    backgroundColor: palette.surface,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
+  },
+  menu: {
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: palette.surface,
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
   },
-  menuIconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  menuGrouped: {
+    borderRadius: 0,
+  },
+  menuPressed: {
+    backgroundColor: "rgba(0, 0, 0, 0.05)",
+  },
+  menuIconTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     borderCurve: "continuous",
-    backgroundColor: palette.selected,
     alignItems: "center",
     justifyContent: "center",
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.line,
+    marginLeft: 64,
   },
 });

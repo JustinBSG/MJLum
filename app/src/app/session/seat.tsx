@@ -1,7 +1,7 @@
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, TextInput } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -172,16 +172,23 @@ export default function SeatScreen() {
           <ThemedText themeColor="textSecondary">
             輸入玩家名稱，再揀邊位起莊。
           </ThemedText>
-          <ThemedText accessibilityLanguage={APP_LOCALE}>
-            {rules.name}
-          </ThemedText>
+          <View style={styles.ruleBadge}>
+            <ThemedText
+              accessibilityLanguage={APP_LOCALE}
+              type="smallBold"
+              style={styles.ruleBadgeText}
+            >
+              {rules.name}
+            </ThemedText>
+          </View>
           {missingHighFans(rules).length > 0 ? (
             <ThemedText
               accessibilityLanguage={APP_LOCALE}
+              style={{ color: palette.negative }}
             >{`請先填 ${missingHighFans(rules).join("、")} 番嘅食糊分數`}</ThemedText>
           ) : null}
           {roster && !matching ? (
-            <ThemedText accessibilityLanguage={APP_LOCALE}>
+            <ThemedText accessibilityLanguage={APP_LOCALE} themeColor="textSecondary">
               請選出今局入座嘅人。未入座者留作後備。
             </ThemedText>
           ) : null}
@@ -189,7 +196,7 @@ export default function SeatScreen() {
             ? roster.players.map((player) => {
                 const seat = chosen.indexOf(player.id);
                 return (
-                  <ThemedView key={player.id} style={styles.seat}>
+                  <View key={player.id} style={styles.seat}>
                     <Action
                       label={`入座 ${player.name}`}
                       selected={seat >= 0}
@@ -202,7 +209,7 @@ export default function SeatScreen() {
                         onPress={() => setDealerIndex(seat)}
                       />
                     ) : null}
-                  </ThemedView>
+                  </View>
                 );
               })
             : null}
@@ -264,7 +271,7 @@ function SeatField({
   themeSecondary: string;
 }) {
   return (
-    <ThemedView style={styles.seat}>
+    <View style={styles.seat}>
       <ThemedText
         type="small"
         themeColor="textSecondary"
@@ -275,10 +282,7 @@ function SeatField({
         onChangeText={onName}
         placeholder="玩家名稱"
         placeholderTextColor={themeSecondary}
-        style={[
-          styles.input,
-          { color: themeText, borderColor: palette.line },
-        ]}
+        style={[styles.input, { color: themeText }]}
         value={name}
       />
       {showDealer ? (
@@ -288,7 +292,7 @@ function SeatField({
           onPress={() => onDealer(index)}
         />
       ) : null}
-    </ThemedView>
+    </View>
   );
 }
 
@@ -298,27 +302,34 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    padding: 24,
-    gap: 16,
+    padding: 20,
+    gap: 14,
     paddingBottom: Spacing.six,
+  },
+  ruleBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: palette.selected,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  ruleBadgeText: {
+    color: palette.primary,
   },
   seat: {
     gap: 12,
     padding: 16,
-    borderWidth: 1,
-    borderColor: palette.line,
     borderRadius: 22,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
-    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
+    boxShadow: "0 1px 6px rgba(0, 0, 0, 0.04)",
   },
   input: {
-    minHeight: 52,
-    borderRadius: 14,
+    minHeight: 48,
+    borderRadius: 12,
     borderCurve: "continuous",
-    borderWidth: 1,
-    backgroundColor: palette.background,
-    paddingHorizontal: 16,
-    fontSize: 16,
+    backgroundColor: palette.grouped,
+    paddingHorizontal: 14,
+    fontSize: 17,
   },
 });

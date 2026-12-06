@@ -50,11 +50,13 @@ export function useGlassAvailability() {
 export function GlassSurface({
   children,
   style,
+  fallbackStyle,
   isInteractive = false,
   tintColor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  fallbackStyle?: StyleProp<ViewStyle>;
   isInteractive?: boolean;
   tintColor?: ColorValue;
 }) {
@@ -81,6 +83,7 @@ export function GlassSurface({
         tintColor !== undefined && { backgroundColor: tintColor },
         reduceTransparency && tintColor === undefined && styles.fallbackSolid,
         style,
+        fallbackStyle,
       ]}
     >
       {children}
@@ -161,21 +164,20 @@ export function GlassBackButton({
 
 const styles = StyleSheet.create({
   fallback: {
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    borderWidth: 1,
-    borderColor: palette.line,
+    backgroundColor: "rgba(255, 255, 255, 0.88)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(0, 0, 0, 0.06)",
     borderCurve: "continuous",
-    boxShadow: "0 6px 20px rgba(23, 36, 59, 0.08)",
+    boxShadow: "0 4px 16px rgba(0, 0, 0, 0.08)",
   },
   fallbackSolid: {
-    backgroundColor: palette.surface,
+    backgroundColor: "#FFFFFF",
   },
   pillSurface: {
     borderRadius: 999,
   },
   pillPrimary: {
-    backgroundColor: palette.primary,
-    borderColor: palette.primary,
+    backgroundColor: "#007AFF",
   },
   pillPressable: {
     minHeight: 44,
@@ -194,11 +196,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     fontWeight: "600",
-    color: palette.ink,
+    color: "#000000",
   },
   pillFocus: {
     outlineWidth: 3,
-    outlineColor: palette.primary,
+    outlineColor: "#007AFF",
     outlineOffset: 2,
   },
 });

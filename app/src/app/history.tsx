@@ -122,8 +122,8 @@ export default function HistoryScreen() {
           </View>
         ))}
         {selected ? (
-          <ThemedView style={styles.detail}>
-            <ThemedText accessibilityLanguage={APP_LOCALE}>
+          <View style={styles.detail}>
+            <ThemedText accessibilityLanguage={APP_LOCALE} type="subtitle">
               {heading(selected)}
             </ThemedText>
             <LedgerControls
@@ -144,8 +144,8 @@ export default function HistoryScreen() {
                 onPress={() => resume(selected)}
               />
             )}
-            <Action label="刪除" onPress={() => remove(selected)} />
-          </ThemedView>
+            <Action label="刪除" destructive onPress={() => remove(selected)} />
+          </View>
         ) : null}
       </ScrollView>
     </ThemedView>
@@ -178,10 +178,9 @@ const styles = StyleSheet.create({
   sessionCard: {
     gap: 12,
     padding: 18,
-    borderWidth: 1,
-    borderColor: palette.line,
     borderRadius: 24,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
   },
 });

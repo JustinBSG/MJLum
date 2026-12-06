@@ -152,12 +152,10 @@ const s = StyleSheet.create({
   box: {
     gap: 8,
     padding: 16,
-    borderWidth: 1,
-    borderColor: palette.line,
     borderRadius: 22,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
-    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
+    boxShadow: "0 1px 6px rgba(0, 0, 0, 0.04)",
   },
   labels: { flexDirection: "row", justifyContent: "space-between" },
   label: { fontWeight: "700", color: palette.primary },
@@ -165,7 +163,7 @@ const s = StyleSheet.create({
     position: "absolute",
     top: 29,
     height: 6,
-    backgroundColor: palette.line,
+    backgroundColor: palette.fillStrong,
     borderRadius: 999,
   },
   fill: {
@@ -188,9 +186,7 @@ const s = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
-    boxShadow: "0 3px 10px rgba(23, 36, 59, 0.22)",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.20)",
   },
   moreButton: {
     minHeight: 44,

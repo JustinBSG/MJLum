@@ -1,12 +1,11 @@
-import { ChevronRight } from "lucide-react-native";
-import { palette } from "@/components/table-ui";
+import { ChevronRight, Plus } from "lucide-react-native";
+import { GroupedCard, palette, SectionHeader } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
 import { APP_LOCALE } from "@/locale";
 import { HONG_KONG_PRESETS, presetCaption } from "@/rules/presets";
 import { useRuleRepository } from "@/rules/repository";
@@ -40,64 +39,112 @@ export default function HongKongRulesScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        <ThemedText accessibilityLanguage={APP_LOCALE} type="small">
-          {active ? `現時玩法 ${active.name}` : "未選擇"}
-        </ThemedText>
-
-        <ThemedText type="subtitle">預設玩法</ThemedText>
-        {HONG_KONG_PRESETS.map((preset) => (
-          <Pressable
-            accessibilityRole="button"
-            key={preset.id}
-            onPress={() =>
-              router.push(`/rules/edit?kind=preset&id=${preset.id}` as Href)
-            }
-            style={({ pressed }) => [
-              styles.row,
-              pressed && { backgroundColor: palette.selected },
-            ]}
-          >
-            <View style={{ flex: 1, gap: Spacing.one }}>
-              <ThemedText style={{ fontWeight: "600" }}>{preset.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {presetCaption(preset)} · 全銃
-              </ThemedText>
-            </View>
-            <ChevronRight color={palette.muted} size={20} aria-hidden />
-          </Pressable>
-        ))}
-
-        <ThemedText type="subtitle">自訂玩法</ThemedText>
-        {saved.length === 0 ? <ThemedText>未有自訂玩法</ThemedText> : null}
-        {saved.map((setup) => (
-          <Pressable
-            accessibilityRole="button"
-            key={setup.id}
-            onPress={() =>
-              router.push(`/rules/edit?kind=saved&id=${setup.id}` as Href)
-            }
-            style={({ pressed }) => [
-              styles.row,
-              pressed && { backgroundColor: palette.selected },
-            ]}
-          >
-            <ThemedText style={{ flex: 1, fontWeight: "600" }}>
-              {setup.name}
+        <View style={styles.statusRow}>
+          <ThemedText accessibilityLanguage={APP_LOCALE} type="small" themeColor="textSecondary">
+            現時玩法
+          </ThemedText>
+          <View style={styles.activeBadge}>
+            <ThemedText type="smallBold" style={styles.activeBadgeText}>
+              {active ? active.name : "未選擇"}
             </ThemedText>
-            <ChevronRight color={palette.muted} size={20} aria-hidden />
+          </View>
+        </View>
+
+        <SectionHeader title="預設玩法" />
+        <GroupedCard>
+          {HONG_KONG_PRESETS.map((preset, idx) => {
+            const isCurrent = active?.name === preset.name;
+            return (
+              <View key={preset.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push(`/rules/edit?kind=preset&id=${preset.id}` as Href)
+                  }
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed && styles.rowPressed,
+                  ]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <ThemedText style={{ fontWeight: "600" }}>{preset.name}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {presetCaption(preset)} · 全銃
+                    </ThemedText>
+                  </View>
+                  {isCurrent ? (
+                    <View style={styles.activeBadge}>
+                      <ThemedText type="smallBold" style={styles.activeBadgeText}>
+                        使用中
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                  <ChevronRight color={palette.tertiary} size={18} aria-hidden />
+                </Pressable>
+                {idx < HONG_KONG_PRESETS.length - 1 ? <View style={styles.divider} /> : null}
+              </View>
+            );
+          })}
+        </GroupedCard>
+
+        <SectionHeader title="自訂玩法" style={{ marginTop: 8 }} />
+        <GroupedCard>
+          {saved.length === 0 ? (
+            <View>
+              <View style={styles.emptyRow}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  未有自訂玩法
+                </ThemedText>
+              </View>
+              <View style={styles.divider} />
+            </View>
+          ) : (
+            saved.map((setup) => {
+              const isCurrent = active?.id === setup.id;
+              return (
+                <View key={setup.id}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push(`/rules/edit?kind=saved&id=${setup.id}` as Href)
+                    }
+                    style={({ pressed }) => [
+                      styles.row,
+                      pressed && styles.rowPressed,
+                    ]}
+                  >
+                    <ThemedText style={{ flex: 1, fontWeight: "600" }}>
+                      {setup.name}
+                    </ThemedText>
+                    {isCurrent ? (
+                      <View style={styles.activeBadge}>
+                        <ThemedText type="smallBold" style={styles.activeBadgeText}>
+                          使用中
+                        </ThemedText>
+                      </View>
+                    ) : null}
+                    <ChevronRight color={palette.tertiary} size={18} aria-hidden />
+                  </Pressable>
+                  <View style={styles.divider} />
+                </View>
+              );
+            })
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/rules/edit?kind=custom" as Href)}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && styles.rowPressed,
+            ]}
+          >
+            <Plus color={palette.primary} size={18} aria-hidden />
+            <ThemedText style={{ flex: 1, fontWeight: "600", color: palette.primary }}>
+              增加玩法
+            </ThemedText>
+            <ChevronRight color={palette.tertiary} size={18} aria-hidden />
           </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/rules/edit?kind=custom" as Href)}
-          style={({ pressed }) => [
-            styles.row,
-            pressed && { backgroundColor: palette.selected },
-          ]}
-        >
-          <ThemedText style={{ flex: 1, fontWeight: "600" }}>增加玩法</ThemedText>
-          <ChevronRight color={palette.muted} size={20} aria-hidden />
-        </Pressable>
+        </GroupedCard>
       </ScrollView>
     </ThemedView>
   );
@@ -109,20 +156,45 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    padding: 24,
-    gap: 16,
+    padding: 20,
+    gap: 12,
+  },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  activeBadge: {
+    backgroundColor: palette.selected,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  activeBadgeText: {
+    color: palette.primary,
   },
   row: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 18,
-    borderCurve: "continuous",
+    minHeight: 58,
     backgroundColor: palette.surface,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    gap: Spacing.two,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  emptyRow: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    backgroundColor: palette.surface,
+  },
+  rowPressed: {
+    backgroundColor: "rgba(0, 0, 0, 0.05)",
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.line,
+    marginLeft: 16,
   },
 });

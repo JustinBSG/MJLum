@@ -2,7 +2,7 @@ import { FanRange } from "@/components/fan-range";
 
 import { NumberField as TextInput } from "@/components/number-field";
 import { GlassBackButton } from "@/components/glass-surface";
-import { Action, palette } from "@/components/table-ui";
+import { GroupedCard, Action, palette, SectionHeader } from "@/components/table-ui";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -214,7 +214,7 @@ export default function EditRuleSetupScreen() {
           ),
         }}
       />
-      <ThemedView
+      <View
         style={{
           paddingHorizontal: 20,
           paddingVertical: 12,
@@ -225,7 +225,7 @@ export default function EditRuleSetupScreen() {
       >
         <GlassBackButton onPress={() => setPrompt("abandon")} />
         <ThemedText type="title">玩法設定</ThemedText>
-      </ThemedView>
+      </View>
       {missing || !setup ? (
         <ThemedText style={styles.missing}>未有自訂玩法</ThemedText>
       ) : (
@@ -233,145 +233,161 @@ export default function EditRuleSetupScreen() {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
         >
-          <ThemedText type="subtitle">揀好玩法，準備開枱</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            按分數格可直接輸入；確認後再安排玩家入座。
-          </ThemedText>
-          <ThemedText type="small">玩法名稱</ThemedText>
-          <TextInput
-            accessibilityLabel="玩法名稱"
-            defaultValue={setup.name}
-            key={setup.id}
-            onChangeText={(text) => setSetup(setName(setup, text))}
-            style={[
-              styles.input,
-              { color: theme.text, borderColor: theme.textSecondary },
-            ]}
-          />
+          <View style={styles.intro}>
+            <ThemedText type="subtitle">揀好玩法，準備開枱</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              按分數格可直接輸入；確認後再安排玩家入座。
+            </ThemedText>
+          </View>
 
-          <ThemedText type="small">人數</ThemedText>
-          <ThemedView style={styles.choices}>
-            <Choice
-              label="四人麻雀"
-              selected={setup.playerFormat === "four"}
-              onPress={() => setSetup(setPlayerFormat(setup, "four"))}
-            />
-            <Choice
-              label="三人麻雀"
-              selected={setup.playerFormat === "three"}
-              onPress={() => setSetup(setPlayerFormat(setup, "three"))}
-            />
-          </ThemedView>
+          <SectionHeader title="基本設定" />
+          <GroupedCard style={styles.groupBody}>
+            <View style={styles.fieldBlock}>
+              <ThemedText type="small" themeColor="textSecondary">
+                玩法名稱
+              </ThemedText>
+              <TextInput
+                accessibilityLabel="玩法名稱"
+                defaultValue={setup.name}
+                key={setup.id}
+                onChangeText={(text) => setSetup(setName(setup, text))}
+                style={[styles.input, { color: theme.text }]}
+              />
+            </View>
+            <View style={styles.choices}>
+              <Choice
+                label="四人麻雀"
+                selected={setup.playerFormat === "four"}
+                onPress={() => setSetup(setPlayerFormat(setup, "four"))}
+              />
+              <Choice
+                label="三人麻雀"
+                selected={setup.playerFormat === "three"}
+                onPress={() => setSetup(setPlayerFormat(setup, "three"))}
+              />
+            </View>
+            <View style={styles.choices}>
+              <Choice
+                label="全銃"
+                selected={setup.paymentMode === "full-discard"}
+                onPress={() => setSetup(setPaymentMode(setup, "full-discard"))}
+              />
+              <Choice
+                label="半銃"
+                selected={setup.paymentMode === "half-discard"}
+                onPress={() => setSetup(setPaymentMode(setup, "half-discard"))}
+              />
+            </View>
+          </GroupedCard>
 
-          <ThemedView style={styles.choices}>
-            <Choice
-              label="全銃"
-              selected={setup.paymentMode === "full-discard"}
-              onPress={() => setSetup(setPaymentMode(setup, "full-discard"))}
-            />
-            <Choice
-              label="半銃"
-              selected={setup.paymentMode === "half-discard"}
-              onPress={() => setSetup(setPaymentMode(setup, "half-discard"))}
-            />
-          </ThemedView>
-
+          <SectionHeader title="番數範圍" />
           <FanRange
             min={setup.minFan}
             max={setup.maxFan}
             onChange={(min, max) => setSetup(setFanRange(setup, min, max))}
           />
-          <ThemedText type="small">自摸倍數</ThemedText>
-          <TextInput
-            accessibilityLabel="自摸倍數"
-            value={setup.multiplier}
-            key="multiplier"
-            onBlur={() => {
-              const text = drafts.current.multiplier;
-              if (text === undefined) return;
-              commitExact(
-                text,
-                true,
-                (next) => setSetup(setMultiplier(setup, next)),
-                setup.multiplier,
-              );
-            }}
-            onChangeText={(text) => {
-              drafts.current.multiplier = text;
-              commitExact(
-                text,
-                true,
-                (next) => setSetup(setMultiplier(setup, next)),
-                setup.multiplier,
-              );
-            }}
-            style={[
-              styles.input,
-              { color: theme.text, borderColor: theme.textSecondary },
-            ]}
-          />
-          <ThemedText type="small">{`×${formatMultiplier(setup.multiplier)}`}</ThemedText>
 
-          <Choice
-            label={setup.jackpotEnabled ? "彩池 啟用" : "彩池 關閉"}
-            selected={setup.jackpotEnabled}
-            onPress={() =>
-              setSetup(setJackpotEnabled(setup, !setup.jackpotEnabled))
-            }
-          />
-          {setup.jackpotEnabled ? (
-            <>
-              <ThemedText type="small">流局時每位玩家須付彩池</ThemedText>
+          <SectionHeader title="計分與莊家" />
+          <GroupedCard style={styles.groupBody}>
+            <View style={styles.fieldBlock}>
+              <View style={styles.labelRow}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  自摸倍數
+                </ThemedText>
+                <View style={styles.multiplierBadge}>
+                  <ThemedText type="smallBold" style={{ color: palette.primary }}>
+                    {`×${formatMultiplier(setup.multiplier)}`}
+                  </ThemedText>
+                </View>
+              </View>
               <TextInput
-                accessibilityLabel="流局時每位玩家須付彩池"
-                value={setup.jackpotContribution}
-                key="pool"
+                accessibilityLabel="自摸倍數"
+                value={setup.multiplier}
+                key="multiplier"
                 onBlur={() => {
-                  const text = drafts.current.pool;
+                  const text = drafts.current.multiplier;
                   if (text === undefined) return;
                   commitExact(
                     text,
                     true,
-                    (next) => setSetup(setJackpotContribution(setup, next)),
-                    setup.jackpotContribution,
+                    (next) => setSetup(setMultiplier(setup, next)),
+                    setup.multiplier,
                   );
                 }}
                 onChangeText={(text) => {
-                  drafts.current.pool = text;
+                  drafts.current.multiplier = text;
                   commitExact(
                     text,
                     true,
-                    (next) => setSetup(setJackpotContribution(setup, next)),
-                    setup.jackpotContribution,
+                    (next) => setSetup(setMultiplier(setup, next)),
+                    setup.multiplier,
                   );
                 }}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
               />
-            </>
-          ) : null}
+            </View>
 
-          <Choice
-            label={
-              setup.trackDealer ? "紀錄莊家及圈風 開" : "紀錄莊家及圈風 關"
-            }
-            selected={setup.trackDealer}
-            onPress={() => setSetup(setTrackDealer(setup, !setup.trackDealer))}
-          />
-          {setup.trackDealer ? (
             <Choice
-              label={setup.passDealerOnDraw ? "流局時過莊 開" : "流局時過莊 關"}
-              selected={setup.passDealerOnDraw}
+              label={setup.jackpotEnabled ? "彩池 啟用" : "彩池 關閉"}
+              selected={setup.jackpotEnabled}
               onPress={() =>
-                setSetup(setPassDealerOnDraw(setup, !setup.passDealerOnDraw))
+                setSetup(setJackpotEnabled(setup, !setup.jackpotEnabled))
               }
             />
-          ) : null}
+            {setup.jackpotEnabled ? (
+              <View style={styles.fieldBlock}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  流局時每位玩家須付彩池
+                </ThemedText>
+                <TextInput
+                  accessibilityLabel="流局時每位玩家須付彩池"
+                  value={setup.jackpotContribution}
+                  key="pool"
+                  onBlur={() => {
+                    const text = drafts.current.pool;
+                    if (text === undefined) return;
+                    commitExact(
+                      text,
+                      true,
+                      (next) => setSetup(setJackpotContribution(setup, next)),
+                      setup.jackpotContribution,
+                    );
+                  }}
+                  onChangeText={(text) => {
+                    drafts.current.pool = text;
+                    commitExact(
+                      text,
+                      true,
+                      (next) => setSetup(setJackpotContribution(setup, next)),
+                      setup.jackpotContribution,
+                    );
+                  }}
+                  style={[styles.input, { color: theme.text }]}
+                />
+              </View>
+            ) : null}
 
-          <ThemedView style={styles.tableCard}>
-            <ThemedView style={[styles.tableHead, setup.rows.length > 0 && styles.tableHeadDivider]}>
+            <Choice
+              label={
+                setup.trackDealer ? "紀錄莊家及圈風 開" : "紀錄莊家及圈風 關"
+              }
+              selected={setup.trackDealer}
+              onPress={() => setSetup(setTrackDealer(setup, !setup.trackDealer))}
+            />
+            {setup.trackDealer ? (
+              <Choice
+                label={setup.passDealerOnDraw ? "流局時過莊 開" : "流局時過莊 關"}
+                selected={setup.passDealerOnDraw}
+                onPress={() =>
+                  setSetup(setPassDealerOnDraw(setup, !setup.passDealerOnDraw))
+                }
+              />
+            ) : null}
+          </GroupedCard>
+
+          <SectionHeader title="番數分數表" />
+          <View style={styles.tableCard}>
+            <View style={[styles.tableHead, setup.rows.length > 0 && styles.tableHeadDivider]}>
               <View style={styles.fanCol}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.tableHeadText}>
                   番
@@ -387,9 +403,9 @@ export default function EditRuleSetupScreen() {
                   自摸分數
                 </ThemedText>
               </View>
-            </ThemedView>
+            </View>
             {setup.rows.map((row, idx) => (
-              <ThemedView
+              <View
                 key={row.fan}
                 style={[
                   styles.tableRow,
@@ -417,13 +433,10 @@ export default function EditRuleSetupScreen() {
                     }}
                     placeholder="未有紀錄"
                     placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.cell,
-                      { color: theme.text, borderColor: palette.line },
-                    ]}
+                    style={[styles.cell, { color: theme.text }]}
                   />
                 </View>
-                <ThemedView style={styles.drawCol}>
+                <View style={styles.drawCol}>
                   <ThemedText style={{ fontVariant: ["tabular-nums"], fontWeight: "600" }}>
                     {formatAmount(selfDrawAmount(setup, row.fan))}
                   </ThemedText>
@@ -431,24 +444,28 @@ export default function EditRuleSetupScreen() {
                   selfDrawShare(setup, row.fan) ? (
                     <ThemedText type="small">{`每人 ${formatAmount(selfDrawShare(setup, row.fan))}`}</ThemedText>
                   ) : null}
-                </ThemedView>
-              </ThemedView>
+                </View>
+              </View>
             ))}
-          </ThemedView>
+          </View>
 
-          {error ? <ThemedText>{error}</ThemedText> : null}
+          {error ? (
+            <ThemedText style={{ color: palette.negative, paddingHorizontal: 4 }}>
+              {error}
+            </ThemedText>
+          ) : null}
 
           <Action label="放棄設定" onPress={() => setPrompt("abandon")} />
           {kind === "saved" ? (
-            <Action label="刪除" onPress={() => setPrompt("delete")} />
+            <Action label="刪除" destructive onPress={() => setPrompt("delete")} />
           ) : null}
         </ScrollView>
       )}
 
       {setup && !prompt ? (
-        <ThemedView style={styles.prompt}>
+        <View style={styles.prompt}>
           <Action label="確認玩法" primary onPress={() => setPrompt("save")} />
-        </ThemedView>
+        </View>
       ) : null}
       {prompt === "save" ? (
         <PromptBar
@@ -498,6 +515,7 @@ export default function EditRuleSetupScreen() {
         <PromptBar
           onCancel={() => setPrompt(null)}
           title="確定刪除嗎?"
+          destructive
           actions={[
             { label: "確定", onPress: remove },
             { label: "取消", onPress: () => setPrompt(null) },
@@ -524,10 +542,12 @@ function PromptBar({
   title,
   actions,
   onCancel,
+  destructive = false,
 }: {
   onCancel: () => void;
   title: string;
   actions: { label: string; onPress: () => void }[];
+  destructive?: boolean;
 }) {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onCancel}>
@@ -547,6 +567,7 @@ function PromptBar({
                 label={action.label}
                 onPress={action.onPress}
                 primary={index === 0}
+                destructive={destructive && index === 0}
                 style={{ flex: 1 }}
               />
             ))}
@@ -575,43 +596,59 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     padding: 24,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
   },
   dialog: {
     padding: 24,
-    gap: 24,
+    gap: 20,
     borderRadius: 28,
     borderCurve: "continuous",
     backgroundColor: palette.surface,
-    boxShadow: "0 16px 40px rgba(15, 23, 42, 0.18)",
+    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.18)",
   },
   content: {
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
     padding: 20,
-    gap: 16,
+    gap: 14,
     paddingBottom: 64,
+  },
+  intro: { gap: 4, paddingHorizontal: 4 },
+  groupBody: {
+    padding: 16,
+    gap: 12,
+  },
+  fieldBlock: {
+    gap: 6,
+  },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  multiplierBadge: {
+    backgroundColor: palette.selected,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: 999,
   },
   missing: { padding: Spacing.three },
   input: {
-    minHeight: 52,
-    borderRadius: 14,
+    minHeight: 48,
+    borderRadius: 12,
     borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: palette.surface,
-    paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    backgroundColor: palette.grouped,
+    paddingHorizontal: 14,
+    fontSize: 17,
   },
   cell: {
     alignItems: "center",
     borderRadius: 12,
     borderCurve: "continuous",
-    backgroundColor: palette.background,
+    backgroundColor: palette.grouped,
     minHeight: 44,
     width: 112,
-    borderWidth: 1,
     paddingHorizontal: Spacing.two,
     fontSize: 16,
     textAlign: "center",
@@ -628,11 +665,9 @@ const styles = StyleSheet.create({
   tableCard: {
     borderRadius: 22,
     borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: palette.line,
     backgroundColor: palette.surface,
-    boxShadow: "0 2px 12px rgba(23, 36, 59, 0.05)",
-    paddingHorizontal: 14,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
+    paddingHorizontal: 16,
     paddingVertical: 6,
   },
   tableHead: {
@@ -647,7 +682,7 @@ const styles = StyleSheet.create({
   },
   tableHeadText: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   tableRow: {
     paddingVertical: 8,
