@@ -1,5 +1,5 @@
 import { DataTable } from "@/components/data-table";
-import { LedgerTable } from "@/components/ledger-table";
+import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { Action } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
@@ -14,6 +14,7 @@ import {
   formatBalance,
   resumeSession,
   sessionStatusLabel,
+  type LedgerEmphasis,
 } from "@/session/session";
 import type { Session } from "@/session/types";
 
@@ -22,6 +23,8 @@ export default function HistoryScreen() {
   const [open, setOpen] = useState<Session | null>(null);
   const [archived, setArchived] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ledgerMode, setLedgerMode] = useState<LedgerEmphasis>("combined");
+  const [ledgerReverse, setLedgerReverse] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -111,7 +114,17 @@ export default function HistoryScreen() {
             <ThemedText accessibilityLanguage={APP_LOCALE}>
               {heading(selected)}
             </ThemedText>
-            <LedgerTable session={selected} />
+            <LedgerControls
+              mode={ledgerMode}
+              reverse={ledgerReverse}
+              onMode={setLedgerMode}
+              onReverse={setLedgerReverse}
+            />
+            <LedgerTable
+              session={selected}
+              mode={ledgerMode}
+              reverse={ledgerReverse}
+            />
             {selected.status === "void" ? null : (
               <Action
                 label="繼續牌局"
