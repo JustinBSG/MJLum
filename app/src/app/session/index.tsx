@@ -1,7 +1,7 @@
 import { DiceRoller } from "@/components/dice-roller";
 import { ShareResults } from "@/components/share-results";
 import { DataTable } from "@/components/data-table";
-import { LedgerTable } from "@/components/ledger-table";
+import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
   useCallback,
@@ -172,7 +172,7 @@ export default function SessionScreen() {
   const [reusePlayers, setReusePlayers] = useState(false);
   const [reuseRules, setReuseRules] = useState(false);
   const [freshNotice, setFreshNotice] = useState<string | null>(null);
-  const [direction, setDirection] = useState<"forward" | "reverse">("forward");
+  const [direction, setDirection] = useState<"forward" | "reverse">("reverse");
   const [emphasis, setEmphasis] = useState<LedgerEmphasis>("events");
   const [winnerId, setWinnerId] = useState<string | null>(null);
   const [fanText, setFanText] = useState("");
@@ -1765,35 +1765,18 @@ export default function SessionScreen() {
 
           {panel === "ledger" ? (
             <>
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="事件"
-                  onPress={() => setEmphasis("events")}
-                  selected={emphasis === "events"}
-                />
-                <Choice
-                  label="分數"
-                  onPress={() => setEmphasis("scores")}
-                  selected={emphasis === "scores"}
-                />
-                <Choice
-                  label="綜合"
-                  onPress={() => setEmphasis("combined")}
-                  selected={emphasis === "combined"}
-                />
-              </ThemedView>
-              <ThemedView style={styles.row}>
-                <Choice
-                  label="順序"
-                  onPress={() => setDirection("forward")}
-                  selected={direction === "forward"}
-                />
-                <Choice
-                  label="倒序"
-                  onPress={() => setDirection("reverse")}
-                  selected={direction === "reverse"}
-                />
-              </ThemedView>
+              <View style={styles.ledgerIntro}>
+                <ThemedText themeColor="textSecondary">
+                  按手次顯示各人事件與分數變化
+                </ThemedText>
+                <History size={24} color={palette.primary} aria-hidden />
+              </View>
+              <LedgerControls
+                mode={emphasis}
+                reverse={direction === "reverse"}
+                onMode={setEmphasis}
+                onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+              />
               <LedgerTable
                 session={session}
                 mode={emphasis}
@@ -2124,6 +2107,12 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 16,
     paddingBottom: 32,
+  },
+  ledgerIntro: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
   },
   player: {
     gap: 12,
