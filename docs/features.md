@@ -1,6 +1,6 @@
 # Implemented interface features
 
-The current version is **Version 1 · Release 1 (1.0.4)**. See the [release record](releases/v1.0.4.md) for this update and [v1.0.0](releases/v1.0.0.md) for the first release.
+The current version is **Version 1 · Release 1 (1.1.0)**. See the [release record](releases/v1.1.0.md) for this update and [v1.0.0](releases/v1.0.0.md) for the first release.
 
 Product behavior follows [guide.md](guide.md); visual design follows [MASTER.md](../design-system/mjlum/MASTER.md).
 

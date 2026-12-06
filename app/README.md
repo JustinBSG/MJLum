@@ -1,6 +1,6 @@
 # MJLum App
 
-Version 1 · Release 1: app version `1.0.4`, iOS build `5`, Android version code `5`, and Expo extra release `1`. See the [release record](../docs/releases/v1.0.4.md).
+Version 1 · Release 1: app version `1.1.0`, iOS build `6`, Android version code `6`, and Expo extra release `1`. See the [release record](../docs/releases/v1.1.0.md).
 
 ## Environment and development
 
