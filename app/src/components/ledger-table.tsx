@@ -44,6 +44,7 @@ export function LedgerControls({
   return (
     <View style={styles.controlsRow}>
       <GlassSurface
+        elevated={false}
         style={[styles.segmentTrack, { flex: 3 }]}
         fallbackStyle={styles.segmentTrackFallback}
       >
@@ -57,6 +58,7 @@ export function LedgerControls({
         ))}
       </GlassSurface>
       <GlassSurface
+        elevated={false}
         style={[styles.segmentTrack, { flex: 2 }]}
         fallbackStyle={styles.segmentTrackFallback}
       >
@@ -405,8 +407,6 @@ const styles = StyleSheet.create({
   },
   segmentTrackFallback: {
     backgroundColor: palette.fill,
-    borderWidth: 0,
-    boxShadow: "none",
   },
   segmentItem: {
     flex: 1,

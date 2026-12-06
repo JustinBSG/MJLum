@@ -9,33 +9,11 @@ import {
 } from "react-native";
 import { Check, ChevronRight, type LucideIcon } from "lucide-react-native";
 
+import { palette } from "@/constants/theme";
 import { GlassSurface } from "./glass-surface";
 import { ThemedText } from "./themed-text";
 
-export const palette = {
-  ink: "#000000",
-  muted: "#6C6C70",
-  tertiary: "#AEAEB2",
-  primary: "#007AFF",
-  background: "#F2F2F7",
-  surface: "#FFFFFF",
-  grouped: "#F2F2F7",
-  fill: "rgba(120, 120, 128, 0.12)",
-  fillStrong: "#E5E5EA",
-  line: "rgba(60, 60, 67, 0.14)",
-  selected: "rgba(0, 122, 255, 0.12)",
-  positive: "#248A3D",
-  positiveTint: "rgba(52, 199, 89, 0.14)",
-  switchOn: "#34C759",
-  negative: "#D70015",
-  destructive: "#FF3B30",
-  negativeTint: "rgba(255, 59, 48, 0.12)",
-  orange: "#FF9500",
-  orangeText: "#C96A00",
-  orangeTint: "rgba(255, 149, 0, 0.14)",
-  indigo: "#5856D6",
-  grayTile: "#8E8E93",
-};
+export { palette } from "@/constants/theme";
 
 const OUTER_STYLE_KEYS = new Set<string>([
   "flex",
@@ -143,13 +121,14 @@ export function Action({
   return (
     <GlassSurface
       isInteractive={!disabled}
+      elevated={false}
       tintColor={tintColor}
       fallbackStyle={
         tintColor === undefined
           ? s.secondaryFallback
           : primary
             ? s.primaryFallback
-            : s.tintedFallback
+            : undefined
       }
       style={[
         s.glassBase,
@@ -270,15 +249,8 @@ const s = StyleSheet.create({
   },
   secondaryFallback: {
     backgroundColor: palette.fill,
-    borderWidth: 0,
-    boxShadow: "none",
-  },
-  tintedFallback: {
-    borderWidth: 0,
-    boxShadow: "none",
   },
   primaryFallback: {
-    borderWidth: 0,
     boxShadow: "0 2px 8px rgba(0, 122, 255, 0.22)",
   },
   action: {

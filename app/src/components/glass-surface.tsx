@@ -15,7 +15,7 @@ import {
 } from "expo-glass-effect";
 import { ChevronLeft, type LucideIcon } from "lucide-react-native";
 
-import { palette } from "./table-ui";
+import { palette } from "@/constants/theme";
 import { ThemedText } from "./themed-text";
 
 export function useGlassAvailability() {
@@ -52,12 +52,14 @@ export function GlassSurface({
   style,
   fallbackStyle,
   isInteractive = false,
+  elevated = true,
   tintColor,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   fallbackStyle?: StyleProp<ViewStyle>;
   isInteractive?: boolean;
+  elevated?: boolean;
   tintColor?: ColorValue;
 }) {
   const { canUseGlass, reduceTransparency } = useGlassAvailability();
@@ -80,6 +82,7 @@ export function GlassSurface({
     <View
       style={[
         styles.fallback,
+        elevated && styles.fallbackElevated,
         tintColor !== undefined && { backgroundColor: tintColor },
         reduceTransparency && tintColor === undefined && styles.fallbackSolid,
         style,
@@ -165,9 +168,11 @@ export function GlassBackButton({
 const styles = StyleSheet.create({
   fallback: {
     backgroundColor: "rgba(255, 255, 255, 0.88)",
+    borderCurve: "continuous",
+  },
+  fallbackElevated: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(0, 0, 0, 0.06)",
-    borderCurve: "continuous",
     boxShadow: "0 4px 16px rgba(0, 0, 0, 0.08)",
   },
   fallbackSolid: {
