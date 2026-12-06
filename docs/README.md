@@ -1,12 +1,13 @@
 # MJLum documentation
 
-The current release is **Version 1 · Release 1 (1.0.3 / Build 4)**. UAT was accepted on 17 November 2026 (Hong Kong time). The source branch is `main`; release tag `v1.0.3` is the current tag. `v1.0.0` stays on `e50f8ec`.
+The current release is **Version 1 · Release 1 (1.0.4 / Build 5)**. UAT was accepted on 17 November 2026 (Hong Kong time). The source branch is `main`; release tag `v1.0.4` is the current tag. `v1.0.0` stays on `e50f8ec`.
 
 MJLum (麻雀諗) is a scorekeeper for in-person Hong Kong Mahjong. The third character of its Chinese name is 諗 (U+8AD7). Players use physical tiles; the app records their results.
 
 | Document | Purpose |
 |---|---|
-| [releases/v1.0.3.md](releases/v1.0.3.md) | Current Version 1.0.3 share image capture and logo update |
+| [releases/v1.0.4.md](releases/v1.0.4.md) | Current Version 1.0.4 timeline ledger redesign |
+| [releases/v1.0.3.md](releases/v1.0.3.md) | Version 1.0.3 share image capture and logo update |
 | [releases/v1.0.2.md](releases/v1.0.2.md) | Version 1.0.2 share and table update |
 | [releases/v1.0.1.md](releases/v1.0.1.md) | Version 1.0.1 table and home update |
 | [releases/v1.0.0.md](releases/v1.0.0.md) | First-release scope, provenance, versions, and validation record |
