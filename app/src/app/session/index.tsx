@@ -5,6 +5,7 @@ import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
   useCallback,
+  useMemo,
   useRef,
   useEffect,
   useState,
@@ -12,7 +13,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AccessibilityInfo,
+  LayoutAnimation,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,14 +30,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Grid2X2,
   History,
+  Home,
   Wallet,
   ChartNoAxesColumn,
-  ArrowLeft,
   Plus,
   Ellipsis,
   Undo2,
   X,
 } from "lucide-react-native";
+import {
+  GlassBackButton,
+  GlassPillButton,
+  GlassSurface,
+} from "@/components/glass-surface";
 import { Action, palette } from "@/components/table-ui";
 import { NumberField as TextInput } from "@/components/number-field";
 import {
@@ -135,6 +144,9 @@ export default function SessionScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastScrollY = useRef(0);
+  const [barMinimized, setBarMinimized] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const [more, setMore] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [special, setSpecial] = useState(false);
@@ -145,11 +157,31 @@ export default function SessionScreen() {
   const [panel, setPanelState] = useState<Panel>(null);
   function setPanel(next: Panel) {
     setMore(false);
+    setBarMinimized(false);
+    lastScrollY.current = 0;
     setPanelState(next);
   }
 
   useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (live) setReduceMotion(enabled);
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (enabled) => setReduceMotion(enabled),
+    );
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
+    lastScrollY.current = 0;
   }, [panel]);
 
   useEffect(() => {
@@ -614,13 +646,14 @@ export default function SessionScreen() {
     const player = session.players.find((item) => item.id === seat?.playerId);
     if (!seat || !player) return null;
     const dealer = session.rules.trackDealer && player.id === session.dealerId;
+    const scoreSign = Score.fromString(player.balance).compare(Score.fromString("0"));
     return (
         <View
           accessibilityLabel={`${compassLabel(wind)}，${player.name}，${formatBalance(player.balance)}`}
           style={[
             styles.scoreCard,
             styles.compassCard,
-            dealer && { borderColor: palette.primary },
+            dealer && styles.compassDealer,
           ]}
         >
           {dealer ? (
@@ -644,9 +677,11 @@ export default function SessionScreen() {
               styles.compassCenter,
               {
                 color:
-                  Score.fromString(player.balance).compare(Score.fromString("0")) < 0
+                  scoreSign < 0
                     ? palette.negative
-                    : palette.positive,
+                    : scoreSign > 0
+                      ? palette.positive
+                      : palette.ink,
               },
             ]}
           >
@@ -663,7 +698,7 @@ export default function SessionScreen() {
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {savedNotice ? (
-        <View style={styles.noticeBar}>
+        <GlassSurface tintColor={palette.positiveTint} style={styles.noticeBar}>
           <ThemedText accessibilityLiveRegion="polite" style={styles.noticeText}>
             {savedNotice}
           </ThemedText>
@@ -673,49 +708,97 @@ export default function SessionScreen() {
             hitSlop={8}
             onPress={() => setSavedNotice(null)}
           >
-            <X color={palette.primary} size={18} aria-hidden />
+            <X color={palette.positive} size={18} aria-hidden />
           </Pressable>
-        </View>
+        </GlassSurface>
       ) : null}
       {session ? (
         <ScrollView
           ref={scroll}
           bounces={!showTable}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           scrollEnabled={!showTable}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            if (showTable) return;
+            const y = event.nativeEvent.contentOffset.y;
+            const delta = y - lastScrollY.current;
+            lastScrollY.current = y;
+            if ((y <= 16 || delta < -10) && barMinimized) {
+              if (!reduceMotion) {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              }
+              setBarMinimized(false);
+            } else if (y > 40 && delta > 10 && !barMinimized) {
+              if (!reduceMotion) {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              }
+              setBarMinimized(true);
+            }
+          }}
           style={styles.tableScroll}
           contentContainerStyle={
-            showTable ? styles.tableContent : [styles.content, { paddingTop: 24 }]
+            showTable
+              ? styles.tableContent
+              : [
+                  styles.content,
+                  { paddingTop: 20, paddingBottom: 112 + insets.bottom },
+                ]
           }
         >
           <View style={styles.heading}>
-            <View style={{ flex: 1 }}>
-              <ThemedText type="title">
-                {panel === "settle"
-                  ? "找數"
-                  : panel === "stats"
-                    ? "統計數據"
-                    : panel === "ledger"
-                      ? "詳細記錄"
-                      : "現時牌局"}
-              </ThemedText>
-            </View>
-            <Action
-              label="首頁"
-              onPress={() => router.replace("/")}
-            />
             {showTable ? (
-              <Action
-                label="更多"
-                icon={Ellipsis}
-                onPress={() => setMore(true)}
-              />
+              <>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="title">現時牌局</ThemedText>
+                </View>
+                <GlassSurface style={styles.topGlassGroup}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="首頁"
+                    onPress={() => router.replace("/")}
+                    style={({ pressed }) => [
+                      styles.topGlassItem,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Home size={18} color={palette.primary} aria-hidden />
+                    <ThemedText style={styles.topGlassText}>首頁</ThemedText>
+                  </Pressable>
+                  <View style={styles.topGlassDivider} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="更多"
+                    onPress={() => setMore(true)}
+                    style={({ pressed }) => [
+                      styles.topGlassItem,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Ellipsis size={18} color={palette.primary} aria-hidden />
+                    <ThemedText style={styles.topGlassText}>更多</ThemedText>
+                  </Pressable>
+                </GlassSurface>
+              </>
             ) : (
-              <Action
-                label="返回"
-                icon={ArrowLeft}
-                onPress={() => setPanel(null)}
-              />
+              <>
+                <GlassBackButton label="牌桌" onPress={() => setPanel(null)} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="title">
+                    {panel === "settle"
+                      ? "找數"
+                      : panel === "stats"
+                        ? "統計數據"
+                        : "詳細記錄"}
+                  </ThemedText>
+                </View>
+                <GlassPillButton
+                  label="首頁"
+                  icon={Home}
+                  onPress={() => router.replace("/")}
+                />
+              </>
             )}
           </View>
           {showTable ? (
@@ -772,7 +855,7 @@ export default function SessionScreen() {
                       </ThemedText>
                     ) : null}
                     {session.rules.trackDealer ? (
-                      <View style={styles.centerWinds}>
+                      <GlassSurface style={styles.centerWindsGlass}>
                         {(
                           [
                             ["east", "東"],
@@ -804,7 +887,7 @@ export default function SessionScreen() {
                             </ThemedText>
                           </View>
                         ))}
-                      </View>
+                      </GlassSurface>
                     ) : null}
                     {session.rules.jackpotEnabled ? (
                       panel === null && seated.size > 0 ? (
@@ -839,7 +922,7 @@ export default function SessionScreen() {
 
           {panel === "win" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
+            <View style={styles.panel}>
               <ThemedText type="subtitle">邊位食糊？</ThemedText>
               <ThemedText themeColor="textSecondary">
                 揀玩家、選番數，再揀自摸或出銃者。
@@ -1057,7 +1140,7 @@ export default function SessionScreen() {
                   </View>
                 ))}
               </View>
-              <ThemedView style={styles.row}>
+              <View style={styles.row}>
                 <View style={{ flex: 1 }}>
                   <ThemedText type="small" themeColor="textSecondary">
                     {falseWin ? "罰則總額" : "本手淨變動"}
@@ -1072,8 +1155,8 @@ export default function SessionScreen() {
                     {winPreview ? formatBalance(winPreview.total) : "—"}
                   </ThemedText>
                 </View>
-              </ThemedView>
-              <ThemedView style={styles.decision}>
+              </View>
+              <View style={styles.decision}>
                 <Action
                   label="確認記分"
                   primary
@@ -1087,14 +1170,14 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
           {panel === "pool" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
+            <View style={styles.panel}>
               <ThemedText accessibilityLanguage={APP_LOCALE}>請選擇</ThemedText>
               <Choice
                 label="平分彩池"
@@ -1106,13 +1189,13 @@ export default function SessionScreen() {
                 onPress={() => setPanel(null)}
                 selected={false}
               />
-            </ThemedView>
+            </View>
             </Popup>
           ) : null}
 
           {panel === "split" && session ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
+            <View style={styles.panel}>
               <ThemedText accessibilityLanguage={APP_LOCALE}>
                 平分給哪些玩家？
               </ThemedText>
@@ -1134,7 +1217,7 @@ export default function SessionScreen() {
                     selected={splitIds.includes(player.id)}
                   />
                 ))}
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={confirmSplit}
@@ -1147,8 +1230,8 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
@@ -1209,9 +1292,9 @@ export default function SessionScreen() {
           ) : null}
           {panel === "adjust" && session ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>調分</ThemedText>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>調分</ThemedText>
+              <ThemedText themeColor="textSecondary" accessibilityLanguage={APP_LOCALE}>
                 只改這個人的分數，不改食糊、莊家或彩池。這是獨立更正，不是相沖結算。
               </ThemedText>
               {session.players.map((player) => (
@@ -1228,10 +1311,7 @@ export default function SessionScreen() {
                 onChangeText={setAdjustText}
                 placeholder="金額，例如 -4 或 3/2"
                 placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
                 value={adjustText}
               />
               <TextInput
@@ -1240,13 +1320,10 @@ export default function SessionScreen() {
                 onChangeText={setAdjustNote}
                 placeholder="原因"
                 placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
                 value={adjustNote}
               />
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={confirmAdjust}
@@ -1259,8 +1336,8 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
@@ -1358,10 +1435,7 @@ export default function SessionScreen() {
                     onChangeText={setReserveName}
                     placeholder="玩家名稱"
                     placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      { color: theme.text, borderColor: theme.textSecondary },
-                    ]}
+                    style={[styles.input, { color: theme.text }]}
                     value={reserveName}
                   />
                   <Choice
@@ -1398,8 +1472,8 @@ export default function SessionScreen() {
 
           {panel === "roster" && session ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>玩家</ThemedText>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>玩家</ThemedText>
               {session.players.map((player) => (
                 <Choice
                   key={player.id}
@@ -1418,13 +1492,10 @@ export default function SessionScreen() {
                 onChangeText={setRosterName}
                 placeholder="玩家名稱"
                 placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
                 value={rosterName}
               />
-              <ThemedView style={styles.row}>
+              <View style={styles.row}>
                 <Choice
                   label="改名"
                   disabled={rosterPlayerId === null || rosterName.trim() === ""}
@@ -1439,8 +1510,9 @@ export default function SessionScreen() {
                   }}
                   selected={false}
                 />
-                <Choice
+                <Action
                   label="移除"
+                  destructive
                   disabled={
                     rosterPlayerId === null ||
                     !canRemovePlayer(session, rosterPlayerId)
@@ -1452,10 +1524,9 @@ export default function SessionScreen() {
                     setRosterPlayerId(null);
                     persist(next);
                   }}
-                  selected={false}
                 />
-              </ThemedView>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>換位</ThemedText>
+              </View>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>換位</ThemedText>
               {session.seats.map((seat) => {
                 const player = session.players.find(
                   (item) => item.id === seat.playerId,
@@ -1493,7 +1564,7 @@ export default function SessionScreen() {
                   {`過莊會到 ${session.players.find((player) => player.id === nextDealerId(swapSeats(session, swapA, swapB)))?.name ?? ""}`}
                 </ThemedText>
               ) : null}
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="換位"
                   disabled={swapA === null || swapB === null}
@@ -1514,15 +1585,15 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
           {panel === "dealer" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
                 莊家設定
               </ThemedText>
               {session.seats.map((seat) => {
@@ -1549,7 +1620,7 @@ export default function SessionScreen() {
                 onPress={() => setRestartWind((value) => !value)}
                 selected={restartWind}
               />
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={confirmDealer}
@@ -1562,8 +1633,8 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
@@ -1577,10 +1648,10 @@ export default function SessionScreen() {
 
           {panel === "life" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>牌局</ThemedText>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>牌局</ThemedText>
               {lifeError ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
+                <ThemedText style={{ color: palette.negative }} accessibilityLanguage={APP_LOCALE}>
                   {lifeError}
                 </ThemedText>
               ) : null}
@@ -1590,10 +1661,7 @@ export default function SessionScreen() {
                 onChangeText={setSessionTitleText}
                 placeholder="牌局名稱"
                 placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
                 value={sessionTitle}
               />
               <Choice
@@ -1623,33 +1691,33 @@ export default function SessionScreen() {
                 }}
                 selected={false}
               />
-              <Choice
+              <Action
                 label="作廢"
+                destructive
                 onPress={async () => {
                   await repo.saveOpen(voidSession(session));
                   await repo.archiveOpen();
                   setSession(null);
                   router.replace("/history" as Href);
                 }}
-                selected={false}
               />
               <Choice
                 label="取消"
                 onPress={() => setPanel(null)}
                 selected={false}
               />
-            </ThemedView>
+            </View>
             </Popup>
           ) : null}
 
           {panel === "revise" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
                 修改記錄
               </ThemedText>
               {lifeError ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
+                <ThemedText style={{ color: palette.negative }} accessibilityLanguage={APP_LOCALE}>
                   {lifeError}
                 </ThemedText>
               ) : null}
@@ -1676,13 +1744,10 @@ export default function SessionScreen() {
                 onChangeText={setReviseFan}
                 placeholder="番數"
                 placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.textSecondary },
-                ]}
+                style={[styles.input, { color: theme.text }]}
                 value={reviseFan}
               />
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={confirmRevise}
@@ -1695,22 +1760,22 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
           {panel === "fresh" ? (
             <Popup onClose={() => setPanel(null)}>
-            <ThemedView style={styles.panel}>
-              <ThemedText accessibilityLanguage={APP_LOCALE}>新牌局</ThemedText>
+            <View style={styles.panel}>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>新牌局</ThemedText>
               {freshNotice ? (
                 <ThemedText accessibilityLanguage={APP_LOCALE}>
                   {freshNotice}
                 </ThemedText>
               ) : null}
               {freshNotice ? (
-                <ThemedView style={styles.row}>
+                <View style={styles.row}>
                   <Choice
                     label="分配"
                     onPress={() => {
@@ -1733,7 +1798,7 @@ export default function SessionScreen() {
                     }}
                     selected={false}
                   />
-                </ThemedView>
+                </View>
               ) : null}
               <Choice
                 label={`沿用現有玩家 ${reusePlayers ? "開" : "關"}`}
@@ -1745,7 +1810,7 @@ export default function SessionScreen() {
                 onPress={() => setReuseRules((value) => !value)}
                 selected={reuseRules}
               />
-              <ThemedView style={styles.decision}>
+              <View style={styles.decision}>
                 <Choice
                   label="確定"
                   onPress={() => confirmFresh(false)}
@@ -1758,8 +1823,8 @@ export default function SessionScreen() {
                   selected={false}
                   style={styles.half}
                 />
-              </ThemedView>
-            </ThemedView>
+              </View>
+            </View>
             </Popup>
           ) : null}
 
@@ -1870,7 +1935,7 @@ export default function SessionScreen() {
       {session && more ? (
         <Popup onClose={() => setMore(false)}>
           <ThemedText type="subtitle">牌桌工具</ThemedText>
-          <ThemedView style={styles.row}>
+          <View style={styles.row}>
                   <Choice
                     label="牌局設定"
                     onPress={() => setPanel("rules")}
@@ -1921,12 +1986,17 @@ export default function SessionScreen() {
                     }}
                     selected={false}
                   />
-                </ThemedView>
+                </View>
           <Action label="關閉" onPress={() => setMore(false)} />
         </Popup>
       ) : null}
       {session && showTable && session.status === "playing" ? (
-        <View style={styles.handActions}>
+        <View
+          style={[
+            styles.handActions,
+            { paddingBottom: 84 + Math.max(10, insets.bottom) },
+          ]}
+        >
           <Action
             label="食糊記分"
             primary
@@ -1948,45 +2018,19 @@ export default function SessionScreen() {
           />
         </View>
       ) : null}
-      <View
-        style={[styles.tabs, { paddingBottom: Math.max(12, insets.bottom) }]}
-      >
-        {(
-          [
-            { key: null, label: "牌桌", icon: Grid2X2 },
-            { key: "ledger", label: "記錄", icon: History },
-            { key: "settle", label: "找數", icon: Wallet },
-            { key: "stats", label: "統計", icon: ChartNoAxesColumn },
-          ] as const
-        ).map((tab) => (
-          <Pressable
-            key={tab.label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: panel === tab.key }}
-            onPress={() => setPanel(tab.key)}
-            style={({ pressed }) => [
-              styles.tab,
-              (panel === tab.key || pressed) && {
-                backgroundColor: palette.selected,
-              },
-            ]}
-          >
-            <tab.icon
-              size={22}
-              color={panel === tab.key ? palette.primary : palette.muted}
-              aria-hidden={true}
-            />
-            <ThemedText
-              style={{
-                fontWeight: "600",
-                color: panel === tab.key ? palette.primary : palette.muted,
-              }}
-            >
-              {tab.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
+      <SessionFloatingTabs
+        panel={panel}
+        showTable={showTable}
+        minimized={barMinimized && !showTable}
+        bottomInset={Math.max(10, insets.bottom)}
+        onSelect={setPanel}
+        onExpand={() => {
+          if (!reduceMotion) {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          }
+          setBarMinimized(false);
+        }}
+      />
     </ThemedView>
   );
 }
@@ -1996,6 +2040,96 @@ function readFan(text: string): number | null {
   if (!/^\d+$/.test(trimmed)) return null;
   const fan = Number(trimmed);
   return Number.isSafeInteger(fan) ? fan : null;
+}
+
+const SESSION_TABS = [
+  { key: null, label: "牌桌", icon: Grid2X2 },
+  { key: "ledger", label: "記錄", icon: History },
+  { key: "settle", label: "找數", icon: Wallet },
+  { key: "stats", label: "統計", icon: ChartNoAxesColumn },
+] as const;
+
+function SessionFloatingTabs({
+  panel,
+  showTable,
+  minimized,
+  bottomInset,
+  onSelect,
+  onExpand,
+}: {
+  panel: Panel;
+  showTable: boolean;
+  minimized: boolean;
+  bottomInset: number;
+  onSelect: (next: Panel) => void;
+  onExpand: () => void;
+}) {
+  const activeTab =
+    SESSION_TABS.find((tab) => (showTable ? tab.key === null : tab.key === panel)) ??
+    SESSION_TABS[0];
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.floatingTabWrap, { bottom: bottomInset }]}
+    >
+      {minimized ? (
+        <GlassSurface isInteractive style={styles.minimizedTabPill}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`展開分頁列，現為${activeTab.label}`}
+            onPress={onExpand}
+            style={({ pressed }) => [
+              styles.minimizedTabButton,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <activeTab.icon size={20} color={palette.primary} aria-hidden />
+            <ThemedText style={styles.minimizedTabText}>
+              {activeTab.label}
+            </ThemedText>
+          </Pressable>
+        </GlassSurface>
+      ) : (
+        <GlassSurface style={styles.floatingTabBar}>
+          {SESSION_TABS.map((tab) => {
+            const selected = showTable ? tab.key === null : panel === tab.key;
+            return (
+              <Pressable
+                key={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(tab.key)}
+                style={({ pressed }) => [
+                  styles.floatingTab,
+                  (selected || pressed) && {
+                    backgroundColor: palette.selected,
+                  },
+                ]}
+              >
+                <tab.icon
+                  size={20}
+                  color={selected ? palette.primary : palette.muted}
+                  aria-hidden
+                />
+                <ThemedText
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontWeight: selected ? "700" : "600",
+                    color: selected ? palette.primary : palette.muted,
+                  }}
+                >
+                  {tab.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </GlassSurface>
+      )}
+    </View>
+  );
 }
 
 function Popup({
@@ -2011,6 +2145,20 @@ function Popup({
   const [contentHeight, setContentHeight] = useState(0);
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dy > 60 || gesture.vy > 0.6) {
+            onClose();
+          }
+        },
+      }),
+    [onClose],
+  );
   const overflows = contentHeight > maxHeight;
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
@@ -2039,6 +2187,9 @@ function Popup({
               setContentHeight((current) => (current === next ? current : next));
             }}
           >
+            <View {...panResponder.panHandlers} style={styles.popupGrabberZone}>
+              <View style={styles.popupGrabber} />
+            </View>
             {children}
           </View>
         </ScrollView>
@@ -2076,16 +2227,56 @@ const styles = StyleSheet.create({
   popupOverlay: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "rgba(15,23,42,0.5)",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
   },
   popupCard: {
     alignSelf: "center",
     flexGrow: 0,
-    backgroundColor: palette.surface,
-    borderRadius: 24,
+    backgroundColor: palette.background,
+    borderRadius: 30,
+    borderCurve: "continuous",
+    boxShadow: "0 20px 50px rgba(0, 0, 0, 0.22)",
     overflow: "hidden",
   },
-  popupBody: { padding: 24, gap: 20 },
+  popupBody: { paddingHorizontal: 20, paddingBottom: 24, paddingTop: 12, gap: 16 },
+  popupGrabberZone: {
+    alignItems: "center",
+    paddingVertical: 6,
+    marginBottom: -8,
+  },
+  popupGrabber: {
+    width: 36,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: "#C7C7CC",
+  },
+  topGlassGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    paddingHorizontal: 4,
+  },
+  topGlassItem: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 999,
+  },
+  topGlassDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 20,
+    backgroundColor: palette.line,
+  },
+  topGlassText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: palette.ink,
+  },
   screen: { flex: 1 },
   tableScroll: { flex: 1 },
   tableContent: {
@@ -2117,10 +2308,10 @@ const styles = StyleSheet.create({
   player: {
     gap: 12,
     padding: 20,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
@@ -2138,22 +2329,23 @@ const styles = StyleSheet.create({
   handActionWide: { flex: 2, minHeight: 56 },
   handAction: { flex: 1, minHeight: 56, paddingHorizontal: 8 },
   panel: {
-    gap: 16,
-    padding: 20,
-    borderRadius: 20,
+    gap: 14,
+    padding: 18,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
   },
   emptyReserve: {
     padding: 12,
-    borderRadius: 12,
-    backgroundColor: palette.background,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
   },
   addReserve: {
     gap: 12,
     paddingTop: 16,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
   },
   heading: {
@@ -2196,7 +2388,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     fontWeight: "700",
-    color: palette.primary,
+    color: palette.ink,
     textAlign: "center",
   },
   centerChoice: {
@@ -2204,14 +2396,18 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 8,
   },
-  centerWinds: { flexDirection: "row", gap: 4 },
+  centerWindsGlass: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    borderRadius: 999,
+  },
   centerWindChip: {
-    minWidth: 28,
+    minWidth: 26,
     alignItems: "center",
     paddingVertical: 2,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    backgroundColor: palette.surface,
+    paddingHorizontal: 5,
+    borderRadius: 999,
   },
   compassTall: { width: "28%", aspectRatio: 19 / 26 },
   compassCard: {
@@ -2220,9 +2416,16 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     padding: 8,
     gap: 2,
-    borderRadius: 14,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    boxShadow: "0 4px 16px rgba(0, 0, 0, 0.06)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  compassDealer: {
+    borderWidth: 2,
+    borderColor: palette.orange,
+    boxShadow: "0 6px 20px rgba(255, 149, 0, 0.16)",
   },
   compassCenter: { textAlign: "center", alignSelf: "stretch" },
   compassBadge: { position: "absolute", top: 6, right: 6 },
@@ -2234,17 +2437,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 16,
     padding: 16,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.04)",
   },
   reserveBadge: {
     alignSelf: "flex-start",
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: palette.background,
+    borderRadius: 999,
+    overflow: "hidden",
+    backgroundColor: palette.fill,
     color: palette.muted,
   },
   reserveBalance: {
@@ -2256,12 +2460,12 @@ const styles = StyleSheet.create({
   scoreCard: {
     width: "47%",
     flexGrow: 1,
-    borderRadius: 18,
+    borderRadius: 22,
+    borderCurve: "continuous",
     padding: 10,
     gap: 4,
-    borderWidth: 1,
     backgroundColor: palette.surface,
-    borderColor: palette.line,
+    boxShadow: "0 4px 16px rgba(0, 0, 0, 0.06)",
   },
   noticeBar: {
     flexDirection: "row",
@@ -2272,13 +2476,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingLeft: 16,
     paddingRight: 12,
-    borderRadius: 12,
-    backgroundColor: palette.selected,
+    borderRadius: 999,
   },
-  noticeText: { flex: 1, color: palette.primary, fontWeight: "600" },
+  noticeText: { flex: 1, color: palette.positive, fontWeight: "600" },
   preview: {
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderCurve: "continuous",
     backgroundColor: palette.selected,
     gap: 8,
   },
@@ -2289,50 +2493,79 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   badge: {
-    backgroundColor: palette.selected,
-    color: palette.primary,
+    backgroundColor: palette.orangeTint,
+    color: palette.orangeText,
+    fontWeight: "700",
     paddingHorizontal: 8,
-    borderRadius: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: "hidden",
   },
   commitBar: {
     flexDirection: "row",
     gap: 16,
     alignItems: "center",
     padding: 16,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
     backgroundColor: palette.surface,
   },
-  tabs: {
+  floatingTabWrap: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    alignItems: "center",
+  },
+  floatingTabBar: {
     flexDirection: "row",
-    padding: 12,
-    gap: 8,
-    borderTopWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: palette.surface,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 460,
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
   },
-  tab: {
+  floatingTab: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    borderRadius: 12,
+    gap: 2,
+    borderRadius: 999,
+  },
+  minimizedTabPill: {
+    borderRadius: 999,
+  },
+  minimizedTabButton: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 999,
+  },
+  minimizedTabText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
+    color: palette.primary,
   },
   fanHelpMark: {
     width: 48,
     height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 999,
+    backgroundColor: palette.selected,
     alignItems: "center",
     justifyContent: "center",
   },
   input: {
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    paddingHorizontal: 14,
+    fontSize: 17,
   },
   choice: {
     minHeight: 48,

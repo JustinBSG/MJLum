@@ -1,6 +1,8 @@
+import { ChevronRight } from "lucide-react-native";
 import { DataTable } from "@/components/data-table";
+import { GlassBackButton } from "@/components/glass-surface";
 import { LedgerControls, LedgerTable } from "@/components/ledger-table";
-import { Action } from "@/components/table-ui";
+import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -76,11 +78,20 @@ export default function HistoryScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "牌局紀錄" }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Action label="返回首頁" onPress={() => router.replace("/")} />
-        <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
-          牌局紀錄
-        </ThemedText>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+      >
+        <View style={styles.headerRow}>
+          <GlassBackButton
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace("/")
+            }
+          />
+          <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
+            牌局紀錄
+          </ThemedText>
+        </View>
         {notice ? (
           <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText>
         ) : null}
@@ -88,7 +99,7 @@ export default function HistoryScreen() {
           <ThemedText accessibilityLanguage={APP_LOCALE}>未有牌局</ThemedText>
         ) : null}
         {rows.map((session) => (
-          <View key={session.id} style={{ gap: 12, paddingVertical: 12 }}>
+          <View key={session.id} style={styles.sessionCard}>
             <ThemedText type="subtitle">{heading(session)}</ThemedText>
             <DataTable
               headers={["玩法", "狀態"]}
@@ -104,14 +115,15 @@ export default function HistoryScreen() {
               ])}
             />
             <Action
+              icon={ChevronRight}
               label="查看牌局明細"
               onPress={() => setSelectedId(session.id)}
             />
           </View>
         ))}
         {selected ? (
-          <ThemedView style={styles.detail}>
-            <ThemedText accessibilityLanguage={APP_LOCALE}>
+          <View style={styles.detail}>
+            <ThemedText accessibilityLanguage={APP_LOCALE} type="subtitle">
               {heading(selected)}
             </ThemedText>
             <LedgerControls
@@ -132,15 +144,9 @@ export default function HistoryScreen() {
                 onPress={() => resume(selected)}
               />
             )}
-            <Action label="刪除" onPress={() => remove(selected)} />
-          </ThemedView>
+            <Action label="刪除" destructive onPress={() => remove(selected)} />
+          </View>
         ) : null}
-        <Action
-          label="返回"
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/")
-          }
-        />
       </ScrollView>
     </ThemedView>
   );
@@ -164,4 +170,17 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   detail: { gap: 16, paddingVertical: Spacing.two },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  sessionCard: {
+    gap: 12,
+    padding: 18,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: palette.surface,
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
+  },
 });

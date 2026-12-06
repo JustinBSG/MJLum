@@ -44,17 +44,31 @@ export function SettlementSummary({
             </ThemedText>
           </View>
         ) : (
-          rows.map((row) => {
+          rows.map((row, idx) => {
             const receive =
               Score.fromString(row.balance).compare(Score.fromString("0")) > 0;
             const Icon = receive ? ArrowDownLeft : ArrowUpRight;
             return (
-              <View key={row.playerId} style={s.netRow}>
-                <Icon
-                  color={receive ? palette.positive : palette.negative}
-                  size={24}
-                  aria-hidden
-                />
+              <View
+                key={row.playerId}
+                style={[s.netRow, idx < rows.length - 1 && s.netRowDivider]}
+              >
+                <View
+                  style={[
+                    s.netIconBadge,
+                    {
+                      backgroundColor: receive
+                        ? palette.positiveTint
+                        : palette.negativeTint,
+                    },
+                  ]}
+                >
+                  <Icon
+                    color={receive ? palette.positive : palette.negative}
+                    size={20}
+                    aria-hidden
+                  />
+                </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <ThemedText style={{ fontWeight: "700" }}>
                     {row.name}
@@ -198,7 +212,7 @@ export function StatisticsSummary({ session }: { session: Session }) {
                   strength={row.strength}
                   defense={row.defense}
                   color={palette.primary}
-                  track={palette.line}
+                  track="rgba(0, 122, 255, 0.06)"
                 />
               </View>
             </>
@@ -212,11 +226,11 @@ export function StatisticsSummary({ session }: { session: Session }) {
 const s = StyleSheet.create({
   stack: { gap: 16 },
   card: {
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 20,
+    borderRadius: 24,
+    borderCurve: "continuous",
     padding: 20,
     backgroundColor: palette.surface,
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
     gap: 16,
   },
   line: {
@@ -227,13 +241,22 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   netRow: {
-    minHeight: 88,
+    minHeight: 76,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    borderBottomWidth: 1,
+    gap: 14,
+    paddingVertical: 10,
+  },
+  netRowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
-    paddingVertical: 12,
+  },
+  netIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
   },
   net: {
     fontSize: 28,
@@ -244,8 +267,9 @@ const s = StyleSheet.create({
   empty: { alignItems: "center", paddingVertical: 24, gap: 12 },
   counts: {
     flexDirection: "row",
-    backgroundColor: palette.background,
-    borderRadius: 12,
+    backgroundColor: palette.grouped,
+    borderRadius: 16,
+    borderCurve: "continuous",
     paddingVertical: 16,
   },
   count: { flex: 1, alignItems: "center", gap: 4 },
@@ -257,11 +281,13 @@ const s = StyleSheet.create({
   },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tag: {
-    backgroundColor: palette.selected,
-    color: palette.primary,
+    backgroundColor: palette.orangeTint,
+    color: palette.orangeText,
+    fontWeight: "600",
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 8,
-    fontSize: 14,
+    borderRadius: 999,
+    overflow: "hidden",
+    fontSize: 13,
   },
 });
