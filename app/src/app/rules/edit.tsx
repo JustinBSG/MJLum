@@ -370,73 +370,77 @@ export default function EditRuleSetupScreen() {
             />
           ) : null}
 
-          <ThemedView style={styles.tableHead}>
-            <View style={styles.fanCol}>
-              <ThemedText type="small">番</ThemedText>
-            </View>
-            <View style={styles.scoreCol}>
-              <ThemedText type="small">食糊分數</ThemedText>
-            </View>
-            <View style={styles.drawCol}>
-              <ThemedText type="small">自摸分數</ThemedText>
-            </View>
-          </ThemedView>
-          {setup.rows.map((row) => (
-            <ThemedView key={row.fan} style={styles.tableRow}>
+          <ThemedView style={styles.tableCard}>
+            <ThemedView style={[styles.tableHead, setup.rows.length > 0 && styles.tableHeadDivider]}>
               <View style={styles.fanCol}>
-                <ThemedText>{row.fan}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.tableHeadText}>
+                  番
+                </ThemedText>
               </View>
               <View style={styles.scoreCol}>
-                <TextInput
-                  accessibilityLabel={`${row.fan}番食糊分數`}
-                  value={row.ordinary ?? ""}
-                  key={row.fan}
-                  onBlur={() => {
-                    const text = drafts.current[row.fan];
-                    if (text === undefined) return;
-                    commitOrdinary(row.fan, row.ordinary, text, true);
-                  }}
-                  onChangeText={(text) => {
-                    drafts.current[row.fan] = text;
-                    commitOrdinary(row.fan, row.ordinary, text, true);
-                  }}
-                  placeholder="未有紀錄"
-                  placeholderTextColor={theme.textSecondary}
-                  style={[
-                    styles.cell,
-                    { color: theme.text, borderColor: theme.textSecondary },
-                  ]}
-                />
-              </View>
-              <ThemedView style={styles.drawCol}>
-                <ThemedText>
-                  {formatAmount(selfDrawAmount(setup, row.fan))}
+                <ThemedText type="small" themeColor="textSecondary" style={styles.tableHeadText}>
+                  食糊分數
                 </ThemedText>
-                {setup.playerFormat === "three" &&
-                selfDrawShare(setup, row.fan) ? (
-                  <ThemedText type="small">{`每人 ${formatAmount(selfDrawShare(setup, row.fan))}`}</ThemedText>
-                ) : null}
-              </ThemedView>
+              </View>
+              <View style={styles.drawCol}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.tableHeadText}>
+                  自摸分數
+                </ThemedText>
+              </View>
             </ThemedView>
-          ))}
+            {setup.rows.map((row, idx) => (
+              <ThemedView
+                key={row.fan}
+                style={[
+                  styles.tableRow,
+                  idx < setup.rows.length - 1 && styles.tableRowDivider,
+                ]}
+              >
+                <View style={styles.fanCol}>
+                  <ThemedText style={{ fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    {row.fan}
+                  </ThemedText>
+                </View>
+                <View style={styles.scoreCol}>
+                  <TextInput
+                    accessibilityLabel={`${row.fan}番食糊分數`}
+                    value={row.ordinary ?? ""}
+                    key={row.fan}
+                    onBlur={() => {
+                      const text = drafts.current[row.fan];
+                      if (text === undefined) return;
+                      commitOrdinary(row.fan, row.ordinary, text, true);
+                    }}
+                    onChangeText={(text) => {
+                      drafts.current[row.fan] = text;
+                      commitOrdinary(row.fan, row.ordinary, text, true);
+                    }}
+                    placeholder="未有紀錄"
+                    placeholderTextColor={theme.textSecondary}
+                    style={[
+                      styles.cell,
+                      { color: theme.text, borderColor: palette.line },
+                    ]}
+                  />
+                </View>
+                <ThemedView style={styles.drawCol}>
+                  <ThemedText style={{ fontVariant: ["tabular-nums"], fontWeight: "600" }}>
+                    {formatAmount(selfDrawAmount(setup, row.fan))}
+                  </ThemedText>
+                  {setup.playerFormat === "three" &&
+                  selfDrawShare(setup, row.fan) ? (
+                    <ThemedText type="small">{`每人 ${formatAmount(selfDrawShare(setup, row.fan))}`}</ThemedText>
+                  ) : null}
+                </ThemedView>
+              </ThemedView>
+            ))}
+          </ThemedView>
 
           {error ? <ThemedText>{error}</ThemedText> : null}
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setPrompt("abandon")}
-            style={styles.rowButton}
-          >
-            <ThemedText>放棄設定</ThemedText>
-          </Pressable>
+          <Action label="放棄設定" onPress={() => setPrompt("abandon")} />
           {kind === "saved" ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPrompt("delete")}
-              style={styles.rowButton}
-            >
-              <ThemedText>刪除</ThemedText>
-            </Pressable>
+            <Action label="刪除" onPress={() => setPrompt("delete")} />
           ) : null}
         </ScrollView>
       )}
@@ -528,6 +532,12 @@ function PromptBar({
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onCancel}>
       <View style={styles.overlay}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="關閉"
+          style={StyleSheet.absoluteFill}
+          onPress={onCancel}
+        />
         <View accessibilityViewIsModal style={styles.dialog}>
           <ThemedText type="subtitle">{title}</ThemedText>
           <View style={styles.decision}>
@@ -570,8 +580,10 @@ const styles = StyleSheet.create({
   dialog: {
     padding: 24,
     gap: 24,
-    borderRadius: 20,
+    borderRadius: 28,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 16px 40px rgba(15, 23, 42, 0.18)",
   },
   content: {
     width: "100%",
@@ -584,15 +596,20 @@ const styles = StyleSheet.create({
   missing: { padding: Spacing.three },
   input: {
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
     paddingHorizontal: Spacing.three,
     fontSize: 16,
   },
   cell: {
     alignItems: "center",
-    borderRadius: 8,
-    minHeight: 48,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    backgroundColor: palette.background,
+    minHeight: 44,
     width: 112,
     borderWidth: 1,
     paddingHorizontal: Spacing.two,
@@ -601,11 +618,6 @@ const styles = StyleSheet.create({
   },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
-  rowButton: {
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: Spacing.two,
-  },
   stepper: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   step: {
     minWidth: 48,
@@ -613,13 +625,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tableHead: { flexDirection: "row", alignItems: "center" },
-  tableRow: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+  tableCard: {
+    borderRadius: 22,
+    borderCurve: "continuous",
+    borderWidth: 1,
     borderColor: palette.line,
+    backgroundColor: palette.surface,
+    boxShadow: "0 2px 12px rgba(23, 36, 59, 0.05)",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  tableHead: {
     flexDirection: "row",
     alignItems: "center",
+    paddingVertical: 10,
+    backgroundColor: palette.surface,
+  },
+  tableHeadDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+  },
+  tableHeadText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  tableRow: {
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: palette.surface,
+  },
+  tableRowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
   },
   fanCol: { flex: 1, alignItems: "flex-start", justifyContent: "center" },
   scoreCol: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -630,11 +668,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
   },
   prompt: {
-    padding: 24,
-    paddingBottom: 32,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 28,
     gap: 16,
-    backgroundColor: palette.surface,
-    borderTopWidth: 1,
+    backgroundColor: palette.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
   },
 });

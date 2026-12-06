@@ -8,6 +8,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Check, ChevronRight, type LucideIcon } from "lucide-react-native";
+
+import { GlassSurface } from "./glass-surface";
 import { ThemedText } from "./themed-text";
 
 export const palette = {
@@ -21,6 +23,47 @@ export const palette = {
   positive: "#166534",
   negative: "#B42318",
 };
+
+const OUTER_STYLE_KEYS = new Set<string>([
+  "flex",
+  "flexGrow",
+  "flexShrink",
+  "flexBasis",
+  "width",
+  "minWidth",
+  "maxWidth",
+  "alignSelf",
+  "margin",
+  "marginTop",
+  "marginBottom",
+  "marginLeft",
+  "marginRight",
+  "marginHorizontal",
+  "marginVertical",
+]);
+
+function splitActionStyle(style: StyleProp<ViewStyle>): {
+  outerStyle: ViewStyle;
+  innerStyle: ViewStyle;
+} {
+  const flat = StyleSheet.flatten(style);
+  if (!flat) return { outerStyle: {}, innerStyle: {} };
+  const outerStyle: Record<string, unknown> = {};
+  const innerStyle: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(flat)) {
+    if (value === undefined) continue;
+    if (OUTER_STYLE_KEYS.has(key)) {
+      outerStyle[key] = value;
+    } else {
+      innerStyle[key] = value;
+    }
+  }
+  return {
+    outerStyle: outerStyle as ViewStyle,
+    innerStyle: innerStyle as ViewStyle,
+  };
+}
+
 export function Action({
   label,
   onPress,
@@ -58,47 +101,55 @@ export function Action({
         />
       </View>
     );
+  const { outerStyle, innerStyle } = splitActionStyle(style);
+  const iconColor = primary ? "#FFFFFF" : palette.primary;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      onFocus={() => setFocus(true)}
-      onBlur={() => setFocus(false)}
-      style={({ pressed }) => [
-        s.action,
-        selected && s.selected,
-        primary && s.primary,
-        pressed && { opacity: 0.75 },
+    <GlassSurface
+      isInteractive={!disabled}
+      tintColor={primary ? palette.primary : selected ? palette.selected : undefined}
+      style={[
+        s.glassBase,
+        selected && s.selectedSurface,
+        primary && s.primarySurface,
         disabled && { opacity: 0.4 },
-        focus && s.focus,
-        style,
+        outerStyle,
       ]}
     >
-      {Icon ? (
-        <Icon
-          size={20}
-          color={primary ? "white" : palette.primary}
-          aria-hidden={true}
-        />
-      ) : null}
-      <ThemedText
-        numberOfLines={1}
-        style={[
-          { flexShrink: 1, fontWeight: "600" },
-          primary && { color: "white" },
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ selected, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        style={({ pressed }) => [
+          s.action,
+          primary && s.primaryInner,
+          pressed && { opacity: 0.72 },
+          focus && s.focus,
+          innerStyle,
         ]}
       >
-        {title}
-      </ThemedText>
-      {selected ? (
-        <Check size={18} color={palette.primary} aria-hidden={true} />
-      ) : null}
-    </Pressable>
+        {Icon ? <Icon size={20} color={iconColor} aria-hidden /> : null}
+        <ThemedText
+          numberOfLines={1}
+          style={[
+            { flexShrink: 1, fontWeight: "600", color: palette.ink },
+            selected && { color: palette.primary, fontWeight: "700" },
+            primary && { color: "#FFFFFF", fontWeight: "700" },
+          ]}
+        >
+          {title}
+        </ThemedText>
+        {selected ? (
+          <Check size={18} color={primary ? "#FFFFFF" : palette.primary} aria-hidden />
+        ) : null}
+      </Pressable>
+    </GlassSurface>
   );
 }
+
 export function MenuRow({
   title,
   description,
@@ -114,9 +165,14 @@ export function MenuRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [s.menu, pressed && s.selected]}
+      style={({ pressed }) => [
+        s.menu,
+        pressed && { backgroundColor: palette.selected, borderColor: palette.primary },
+      ]}
     >
-      <Icon color={palette.primary} size={24} aria-hidden={true} />
+      <View style={s.menuIconBadge}>
+        <Icon color={palette.primary} size={22} aria-hidden />
+      </View>
       <View style={{ flex: 1, gap: 4 }}>
         <ThemedText style={{ fontWeight: "600" }}>{title}</ThemedText>
         {description ? (
@@ -125,31 +181,32 @@ export function MenuRow({
           </ThemedText>
         ) : null}
       </View>
-      <ChevronRight color={palette.muted} size={20} aria-hidden={true} />
+      <ChevronRight color={palette.muted} size={20} aria-hidden />
     </Pressable>
   );
 }
+
 const s = StyleSheet.create({
+  glassBase: {
+    borderRadius: 999,
+  },
+  selectedSurface: {
+    borderColor: palette.primary,
+  },
+  primarySurface: {
+    borderColor: palette.primary,
+  },
   action: {
     minHeight: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: palette.muted,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    backgroundColor: palette.surface,
+    borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
   },
-  selected: { backgroundColor: palette.selected, borderColor: palette.primary },
-  primary: {
-    backgroundColor: palette.primary,
-    borderColor: palette.primary,
-    borderRadius: 16,
-    borderCurve: "continuous",
+  primaryInner: {
     minHeight: 56,
   },
   focus: { outlineWidth: 3, outlineColor: palette.primary, outlineOffset: 3 },
@@ -159,7 +216,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 16,
     paddingVertical: 8,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: palette.line,
     width: "100%",
   },
@@ -167,12 +224,22 @@ const s = StyleSheet.create({
     minHeight: 68,
     padding: 14,
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     borderCurve: "continuous",
     borderWidth: 1,
     borderColor: palette.line,
+    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 14,
+  },
+  menuIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    backgroundColor: palette.selected,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

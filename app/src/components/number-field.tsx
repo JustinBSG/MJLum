@@ -83,6 +83,7 @@ export function NumberField(props: TextInputProps) {
               accessibilityViewIsModal
               style={[s.sheet, { paddingBottom: Math.max(24, inset.bottom) }]}
             >
+              <View style={s.grabber} />
               <ThemedText type="subtitle">
                 {props.accessibilityLabel}
               </ThemedText>
@@ -156,7 +157,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     paddingHorizontal: 16,
     backgroundColor: palette.surface,
   },
@@ -169,11 +171,21 @@ const s = StyleSheet.create({
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
-    padding: 24,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 24,
     gap: 16,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: palette.surface,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderCurve: "continuous",
+    backgroundColor: palette.background,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: palette.line,
   },
   display: {
     fontSize: 36,
@@ -189,8 +201,10 @@ const s = StyleSheet.create({
     width: "31%",
     flexGrow: 1,
     minHeight: 56,
-    borderRadius: 12,
-    backgroundColor: palette.background,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: palette.surface,
+    boxShadow: "0 1px 2px rgba(23, 36, 59, 0.12)",
     alignItems: "center",
     justifyContent: "center",
   },

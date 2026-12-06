@@ -12,6 +12,7 @@ import {
 } from "@/session/ledger-view";
 import type { LedgerEmphasis } from "@/session/session";
 import type { Session } from "@/session/types";
+import { GlassSurface } from "./glass-surface";
 import { palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -42,7 +43,7 @@ export function LedgerControls({
 }) {
   return (
     <View style={styles.controlsRow}>
-      <View style={[styles.segmentTrack, { flex: 3 }]}>
+      <GlassSurface style={[styles.segmentTrack, { flex: 3 }]}>
         {MODES.map((item) => (
           <SegmentButton
             key={item.value}
@@ -51,8 +52,8 @@ export function LedgerControls({
             onPress={() => onMode(item.value)}
           />
         ))}
-      </View>
-      <View style={[styles.segmentTrack, { flex: 2 }]}>
+      </GlassSurface>
+      <GlassSurface style={[styles.segmentTrack, { flex: 2 }]}>
         {DIRECTIONS.map((item) => (
           <SegmentButton
             key={item.label}
@@ -61,7 +62,7 @@ export function LedgerControls({
             onPress={() => onReverse(item.reverse)}
           />
         ))}
-      </View>
+      </GlassSurface>
     </View>
   );
 }
@@ -398,21 +399,16 @@ const styles = StyleSheet.create({
   segmentTrack: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: palette.surface,
-    borderColor: palette.line,
-    borderWidth: 1,
-    borderRadius: 14,
-    borderCurve: "continuous",
+    borderRadius: 999,
     padding: 4,
-    minHeight: 48,
+    minHeight: 46,
     gap: 2,
   },
   segmentItem: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 38,
     paddingHorizontal: 6,
-    borderRadius: 10,
-    borderCurve: "continuous",
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -440,6 +436,7 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
     borderRadius: 24,
     borderCurve: "continuous",
+    boxShadow: "0 2px 12px rgba(23, 36, 59, 0.05)",
     paddingVertical: 14,
     paddingHorizontal: 8,
   },
@@ -584,8 +581,8 @@ const styles = StyleSheet.create({
   },
   roundPill: {
     backgroundColor: palette.primary,
-    borderRadius: 8,
-    paddingHorizontal: 6,
+    borderRadius: 999,
+    paddingHorizontal: 7,
     paddingVertical: 3,
   },
   roundText: {
@@ -601,7 +598,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderColor: palette.line,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
     paddingHorizontal: 6,
     paddingVertical: 4,
     gap: 2,
@@ -641,8 +638,8 @@ const styles = StyleSheet.create({
   pill: {
     minWidth: 44,
     maxWidth: "100%",
-    borderRadius: 8,
-    paddingHorizontal: 5,
+    borderRadius: 999,
+    paddingHorizontal: 6,
     paddingVertical: 3,
     alignItems: "center",
     justifyContent: "center",

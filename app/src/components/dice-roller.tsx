@@ -245,7 +245,8 @@ const styles = StyleSheet.create({
   panel: {
     gap: 20,
     padding: 20,
-    borderRadius: 20,
+    borderRadius: 24,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
@@ -266,7 +267,8 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: 32,
     backgroundColor: palette.background,
-    borderRadius: 16,
+    borderRadius: 18,
+    borderCurve: "continuous",
     minHeight: 112,
   },
   result: {

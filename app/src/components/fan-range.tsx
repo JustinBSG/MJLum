@@ -73,15 +73,12 @@ export function FanRange({
         accessibilityRole="button"
         accessibilityLabel={`顯示更高番數，目前滑桿範圍0至${limit}番`}
         onPress={() => setExtent(limit + 13)}
-        style={({ pressed }) => ({
-          minHeight: 48,
-          justifyContent: "center",
-          borderRadius: 8,
-          paddingHorizontal: 8,
-          backgroundColor: pressed ? palette.selected : palette.surface,
-        })}
+        style={({ pressed }) => [
+          s.moreButton,
+          pressed && { opacity: 0.72 },
+        ]}
       >
-        <ThemedText type="small" style={{ color: palette.primary }}>
+        <ThemedText type="small" style={{ color: palette.primary, fontWeight: "600" }}>
           顯示更高番數
         </ThemedText>
       </Pressable>
@@ -157,24 +154,26 @@ const s = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
   },
   labels: { flexDirection: "row", justifyContent: "space-between" },
   label: { fontWeight: "700", color: palette.primary },
   track: {
     position: "absolute",
-    top: 26,
-    height: 12,
+    top: 29,
+    height: 6,
     backgroundColor: palette.line,
-    borderRadius: 6,
+    borderRadius: 999,
   },
   fill: {
     position: "absolute",
-    top: 26,
-    height: 12,
+    top: 29,
+    height: 6,
     backgroundColor: palette.primary,
-    borderRadius: 6,
+    borderRadius: 999,
   },
   handle: {
     position: "absolute",
@@ -189,7 +188,16 @@ const s = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     backgroundColor: palette.surface,
-    borderWidth: 5,
-    borderColor: palette.primary,
+    borderWidth: 1,
+    borderColor: palette.line,
+    boxShadow: "0 3px 10px rgba(23, 36, 59, 0.22)",
+  },
+  moreButton: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    justifyContent: "center",
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    backgroundColor: palette.selected,
   },
 });

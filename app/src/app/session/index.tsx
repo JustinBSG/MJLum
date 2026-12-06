@@ -652,7 +652,7 @@ export default function SessionScreen() {
           style={[
             styles.scoreCard,
             styles.compassCard,
-            dealer && { borderColor: palette.primary },
+            dealer && styles.compassDealer,
           ]}
         >
           {dealer ? (
@@ -695,7 +695,7 @@ export default function SessionScreen() {
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {savedNotice ? (
-        <View style={styles.noticeBar}>
+        <GlassSurface tintColor={palette.selected} style={styles.noticeBar}>
           <ThemedText accessibilityLiveRegion="polite" style={styles.noticeText}>
             {savedNotice}
           </ThemedText>
@@ -707,7 +707,7 @@ export default function SessionScreen() {
           >
             <X color={palette.primary} size={18} aria-hidden />
           </Pressable>
-        </View>
+        </GlassSurface>
       ) : null}
       {session ? (
         <ScrollView
@@ -852,7 +852,7 @@ export default function SessionScreen() {
                       </ThemedText>
                     ) : null}
                     {session.rules.trackDealer ? (
-                      <View style={styles.centerWinds}>
+                      <GlassSurface style={styles.centerWindsGlass}>
                         {(
                           [
                             ["east", "東"],
@@ -884,7 +884,7 @@ export default function SessionScreen() {
                             </ThemedText>
                           </View>
                         ))}
-                      </View>
+                      </GlassSurface>
                     ) : null}
                     {session.rules.jackpotEnabled ? (
                       panel === null && seated.size > 0 ? (
@@ -2248,8 +2248,9 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexGrow: 0,
     backgroundColor: palette.surface,
-    borderRadius: 28,
+    borderRadius: 30,
     borderCurve: "continuous",
+    boxShadow: "0 16px 40px rgba(15, 23, 42, 0.18)",
     overflow: "hidden",
   },
   popupBody: { paddingHorizontal: 24, paddingBottom: 24, paddingTop: 12, gap: 20 },
@@ -2324,7 +2325,8 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
@@ -2345,14 +2347,16 @@ const styles = StyleSheet.create({
   panel: {
     gap: 16,
     padding: 20,
-    borderRadius: 20,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
   },
   emptyReserve: {
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     backgroundColor: palette.background,
   },
   addReserve: {
@@ -2409,14 +2413,18 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 8,
   },
-  centerWinds: { flexDirection: "row", gap: 4 },
+  centerWindsGlass: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    borderRadius: 999,
+  },
   centerWindChip: {
-    minWidth: 28,
+    minWidth: 26,
     alignItems: "center",
     paddingVertical: 2,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    backgroundColor: palette.surface,
+    paddingHorizontal: 5,
+    borderRadius: 999,
   },
   compassTall: { width: "28%", aspectRatio: 19 / 26 },
   compassCard: {
@@ -2425,9 +2433,16 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     padding: 8,
     gap: 2,
-    borderRadius: 14,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    boxShadow: "0 4px 14px rgba(23, 36, 59, 0.06)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  compassDealer: {
+    borderWidth: 2,
+    borderColor: palette.primary,
+    boxShadow: "0 6px 18px rgba(30, 58, 138, 0.14)",
   },
   compassCenter: { textAlign: "center", alignSelf: "stretch" },
   compassBadge: { position: "absolute", top: 6, right: 6 },
@@ -2441,14 +2456,16 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 20,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
   },
   reserveBadge: {
     alignSelf: "flex-start",
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 999,
+    overflow: "hidden",
     backgroundColor: palette.background,
     color: palette.muted,
   },
@@ -2461,12 +2478,14 @@ const styles = StyleSheet.create({
   scoreCard: {
     width: "47%",
     flexGrow: 1,
-    borderRadius: 18,
+    borderRadius: 22,
+    borderCurve: "continuous",
     padding: 10,
     gap: 4,
     borderWidth: 1,
     backgroundColor: palette.surface,
     borderColor: palette.line,
+    boxShadow: "0 4px 14px rgba(23, 36, 59, 0.06)",
   },
   noticeBar: {
     flexDirection: "row",
@@ -2477,13 +2496,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingLeft: 16,
     paddingRight: 12,
-    borderRadius: 12,
-    backgroundColor: palette.selected,
+    borderRadius: 999,
   },
   noticeText: { flex: 1, color: palette.primary, fontWeight: "600" },
   preview: {
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     backgroundColor: palette.selected,
     gap: 8,
   },
@@ -2497,7 +2516,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.selected,
     color: palette.primary,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: "hidden",
   },
   commitBar: {
     flexDirection: "row",
@@ -2552,14 +2573,17 @@ const styles = StyleSheet.create({
   fanHelpMark: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.selected,
     alignItems: "center",
     justifyContent: "center",
   },
   input: {
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
     fontSize: 16,

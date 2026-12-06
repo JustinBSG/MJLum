@@ -1,7 +1,7 @@
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput } from "react-native";
+import { ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
@@ -162,6 +162,7 @@ export default function SeatScreen() {
       <Stack.Screen options={{ title: "入座" }} />
       {rules ? (
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="interactive"
@@ -189,41 +190,17 @@ export default function SeatScreen() {
                 const seat = chosen.indexOf(player.id);
                 return (
                   <ThemedView key={player.id} style={styles.seat}>
-                    <Pressable
-                      accessibilityLanguage={APP_LOCALE}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: seat >= 0 }}
+                    <Action
+                      label={`入座 ${player.name}`}
+                      selected={seat >= 0}
                       onPress={() => toggle(player.id)}
-                      style={[
-                        styles.mark,
-                        {
-                          borderWidth: 1,
-                          borderColor: palette.line,
-                          borderRadius: 12,
-                        },
-                      ]}
-                    >
-                      <ThemedText>{`${seat >= 0 ? "入座 · 已選" : "入座"} ${player.name}`}</ThemedText>
-                    </Pressable>
+                    />
                     {seat >= 0 && rules.trackDealer ? (
-                      <Pressable
-                        accessibilityLanguage={APP_LOCALE}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: dealerIndex === seat }}
+                      <Action
+                        label="起莊玩家"
+                        selected={dealerIndex === seat}
                         onPress={() => setDealerIndex(seat)}
-                        style={[
-                          styles.mark,
-                          {
-                            borderWidth: 1,
-                            borderColor: palette.line,
-                            borderRadius: 12,
-                          },
-                        ]}
-                      >
-                        <ThemedText>
-                          {dealerIndex === seat ? "✓ 起莊玩家" : "設為起莊玩家"}
-                        </ThemedText>
-                      </Pressable>
+                      />
                     ) : null}
                   </ThemedView>
                 );
@@ -300,30 +277,16 @@ function SeatField({
         placeholderTextColor={themeSecondary}
         style={[
           styles.input,
-          { color: themeText, borderColor: themeSecondary },
+          { color: themeText, borderColor: palette.line },
         ]}
         value={name}
       />
       {showDealer ? (
-        <Pressable
-          accessibilityLanguage={APP_LOCALE}
-          accessibilityRole="button"
-          accessibilityState={{ selected: dealerIndex === index }}
+        <Action
+          label="起莊玩家"
+          selected={dealerIndex === index}
           onPress={() => onDealer(index)}
-          style={[
-            styles.mark,
-            dealerIndex === index && {
-              backgroundColor: palette.selected,
-              borderWidth: 2,
-              borderColor: palette.primary,
-              borderRadius: 12,
-            },
-          ]}
-        >
-          <ThemedText>
-            {dealerIndex === index ? "✓ 起莊玩家" : "設為起莊玩家"}
-          </ThemedText>
-        </Pressable>
+        />
       ) : null}
     </ThemedView>
   );
@@ -344,22 +307,18 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: palette.line,
-    borderRadius: 16,
+    borderRadius: 22,
+    borderCurve: "continuous",
     backgroundColor: palette.surface,
+    boxShadow: "0 2px 10px rgba(23, 36, 59, 0.05)",
   },
   input: {
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: "continuous",
     borderWidth: 1,
+    backgroundColor: palette.background,
     paddingHorizontal: 16,
     fontSize: 16,
-  },
-  mark: {
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: Spacing.two,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: 12,
   },
 });

@@ -78,7 +78,8 @@ export function GlassSurface({
     <View
       style={[
         styles.fallback,
-        reduceTransparency && styles.fallbackSolid,
+        tintColor !== undefined && { backgroundColor: tintColor },
+        reduceTransparency && tintColor === undefined && styles.fallbackSolid,
         style,
       ]}
     >
