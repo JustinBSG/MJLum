@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, History } from "lucide-react-native";
 import { DataTable } from "@/components/data-table";
 import { GlassBackButton } from "@/components/glass-surface";
 import { LedgerControls, LedgerTable } from "@/components/ledger-table";
@@ -10,6 +10,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
+import { useIPadLayout } from "@/hooks/use-ipad-layout";
 import { APP_LOCALE } from "@/locale";
 import { useSessionRepository } from "@/session/repository";
 import {
@@ -22,6 +23,7 @@ import type { Session } from "@/session/types";
 
 export default function HistoryScreen() {
   const repo = useSessionRepository();
+  const { isWideLandscape } = useIPadLayout();
   const [open, setOpen] = useState<Session | null>(null);
   const [archived, setArchived] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -75,79 +77,146 @@ export default function HistoryScreen() {
     setArchived(history);
   }
 
+  const headerRow = (
+    <View style={styles.headerRow}>
+      <GlassBackButton
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace("/")
+        }
+      />
+      <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
+        牌局紀錄
+      </ThemedText>
+    </View>
+  );
+
+  const sessionCards = rows.map((session) => {
+    const isSelected = session.id === selectedId;
+    return (
+      <View
+        key={session.id}
+        style={[
+          styles.sessionCard,
+          isWideLandscape && isSelected && styles.sessionCardSelected,
+        ]}
+      >
+        <ThemedText type="subtitle">{heading(session)}</ThemedText>
+        <DataTable
+          headers={["玩法", "狀態"]}
+          widths={[200, 110]}
+          rows={[[session.rules.name, sessionStatusLabel(session.status)]]}
+        />
+        <DataTable
+          headers={["玩家", "累積分數"]}
+          widths={[160, 150]}
+          rows={session.players.map((p) => [
+            p.name,
+            formatBalance(p.balance),
+          ])}
+        />
+        <Action
+          icon={ChevronRight}
+          label={isWideLandscape && isSelected ? "已選此牌局" : "查看牌局明細"}
+          selected={isWideLandscape && isSelected}
+          onPress={() => setSelectedId(session.id)}
+        />
+      </View>
+    );
+  });
+
+  const detailContent = selected ? (
+    <View style={styles.detail}>
+      <ThemedText accessibilityLanguage={APP_LOCALE} type="subtitle">
+        {heading(selected)}
+      </ThemedText>
+      <LedgerControls
+        mode={ledgerMode}
+        reverse={ledgerReverse}
+        onMode={setLedgerMode}
+        onReverse={setLedgerReverse}
+      />
+      <LedgerTable
+        session={selected}
+        mode={ledgerMode}
+        reverse={ledgerReverse}
+      />
+      <View style={isWideLandscape ? styles.detailActionsLandscape : styles.detail}>
+        {selected.status === "void" ? null : (
+          <Action
+            label="繼續牌局"
+            primary
+            onPress={() => resume(selected)}
+            style={isWideLandscape ? { flex: 1 } : undefined}
+          />
+        )}
+        <Action
+          label="刪除"
+          destructive
+          onPress={() => remove(selected)}
+          style={isWideLandscape ? { flex: 1 } : undefined}
+        />
+      </View>
+    </View>
+  ) : null;
+
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "牌局紀錄" }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.headerRow}>
-          <GlassBackButton
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
-            }
-          />
-          <ThemedText accessibilityLanguage={APP_LOCALE} type="title">
-            牌局紀錄
-          </ThemedText>
+      {isWideLandscape ? (
+        <View style={styles.splitShell}>
+          <View style={styles.splitHeader}>
+            {headerRow}
+            {notice ? (
+              <ThemedText accessibilityLanguage={APP_LOCALE} style={{ color: palette.negative }}>
+                {notice}
+              </ThemedText>
+            ) : null}
+          </View>
+          <View style={styles.splitColumns}>
+            <ScrollView
+              contentInsetAdjustmentBehavior="automatic"
+              style={styles.masterPane}
+              contentContainerStyle={styles.paneContent}
+            >
+              {rows.length === 0 ? (
+                <ThemedText accessibilityLanguage={APP_LOCALE}>未有牌局</ThemedText>
+              ) : (
+                sessionCards
+              )}
+            </ScrollView>
+            <ScrollView
+              contentInsetAdjustmentBehavior="automatic"
+              style={styles.detailPane}
+              contentContainerStyle={styles.paneContent}
+            >
+              {detailContent ?? (
+                <View style={styles.emptyDetailCard}>
+                  <History color={palette.muted} size={32} aria-hidden />
+                  <ThemedText type="subtitle">未選擇牌局</ThemedText>
+                  <ThemedText themeColor="textSecondary">
+                    選擇左側牌局以查看明細
+                  </ThemedText>
+                </View>
+              )}
+            </ScrollView>
+          </View>
         </View>
-        {notice ? (
-          <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText>
-        ) : null}
-        {rows.length === 0 ? (
-          <ThemedText accessibilityLanguage={APP_LOCALE}>未有牌局</ThemedText>
-        ) : null}
-        {rows.map((session) => (
-          <View key={session.id} style={styles.sessionCard}>
-            <ThemedText type="subtitle">{heading(session)}</ThemedText>
-            <DataTable
-              headers={["玩法", "狀態"]}
-              widths={[200, 110]}
-              rows={[[session.rules.name, sessionStatusLabel(session.status)]]}
-            />
-            <DataTable
-              headers={["玩家", "累積分數"]}
-              widths={[160, 150]}
-              rows={session.players.map((p) => [
-                p.name,
-                formatBalance(p.balance),
-              ])}
-            />
-            <Action
-              icon={ChevronRight}
-              label="查看牌局明細"
-              onPress={() => setSelectedId(session.id)}
-            />
-          </View>
-        ))}
-        {selected ? (
-          <View style={styles.detail}>
-            <ThemedText accessibilityLanguage={APP_LOCALE} type="subtitle">
-              {heading(selected)}
-            </ThemedText>
-            <LedgerControls
-              mode={ledgerMode}
-              reverse={ledgerReverse}
-              onMode={setLedgerMode}
-              onReverse={setLedgerReverse}
-            />
-            <LedgerTable
-              session={selected}
-              mode={ledgerMode}
-              reverse={ledgerReverse}
-            />
-            {selected.status === "void" ? null : (
-              <Action
-                label="繼續牌局"
-                primary
-                onPress={() => resume(selected)}
-              />
-            )}
-            <Action label="刪除" destructive onPress={() => remove(selected)} />
-          </View>
-        ) : null}
-      </ScrollView>
+      ) : (
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+        >
+          {headerRow}
+          {notice ? (
+            <ThemedText accessibilityLanguage={APP_LOCALE}>{notice}</ThemedText>
+          ) : null}
+          {rows.length === 0 ? (
+            <ThemedText accessibilityLanguage={APP_LOCALE}>未有牌局</ThemedText>
+          ) : null}
+          {sessionCards}
+          {detailContent}
+        </ScrollView>
+      )}
     </ThemedView>
   );
 }
@@ -169,7 +238,39 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 16,
   },
+  splitShell: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center",
+    paddingHorizontal: 24,
+  },
+  splitHeader: {
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 8,
+  },
+  splitColumns: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 20,
+  },
+  masterPane: {
+    width: 380,
+    flexGrow: 0,
+  },
+  detailPane: {
+    flex: 1,
+  },
+  paneContent: {
+    gap: 16,
+    paddingBottom: 32,
+  },
   detail: { gap: 16, paddingVertical: Spacing.two },
+  detailActionsLandscape: {
+    flexDirection: "row",
+    gap: 12,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -178,6 +279,20 @@ const styles = StyleSheet.create({
   sessionCard: {
     gap: 12,
     padding: 18,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: palette.surface,
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
+  },
+  sessionCardSelected: {
+    borderWidth: 2,
+    borderColor: palette.primary,
+  },
+  emptyDetailCard: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 36,
+    gap: 10,
     borderRadius: 24,
     borderCurve: "continuous",
     backgroundColor: palette.surface,

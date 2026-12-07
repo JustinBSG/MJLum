@@ -20,7 +20,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
@@ -28,9 +27,11 @@ import {
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  Dices,
   Grid2X2,
   History,
   Home,
+  Share2,
   Wallet,
   ChartNoAxesColumn,
   Plus,
@@ -38,6 +39,7 @@ import {
   Undo2,
   X,
 } from "lucide-react-native";
+import { useIPadLayout } from "@/hooks/use-ipad-layout";
 import {
   GlassBackButton,
   GlassPillButton,
@@ -143,6 +145,7 @@ function isPopup(panel: Panel): boolean {
 export default function SessionScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight, isWideLandscape } = useIPadLayout();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const lastScrollY = useRef(0);
   const [barMinimized, setBarMinimized] = useState(false);
@@ -694,6 +697,155 @@ export default function SessionScreen() {
   const showTable =
     panel === null || panel === "draw" || panel === "undo" || isPopup(panel);
 
+  const contentWidth = Math.min(720, windowWidth) - 32;
+  const reservedHeight = insets.top + insets.bottom + 296;
+  const availableCompassHeight = Math.max(240, windowHeight - reservedHeight);
+  const maxTileHeight = Math.floor((availableCompassHeight - 24) / 3);
+  const maxTileWidthFromHeight = Math.floor(maxTileHeight * (19 / 26));
+  const maxTileWidthFromWidth = Math.floor(contentWidth * 0.28);
+  const tileWidth = Math.max(
+    84,
+    Math.min(156, maxTileWidthFromWidth, maxTileWidthFromHeight),
+  );
+  const tileHeight = Math.round(tileWidth * (26 / 19));
+  const needsTableScroll = tileHeight * 3 + 24 > availableCompassHeight + 12;
+  const compassMaxWidth = Math.min(contentWidth, tileWidth * 3 + 180);
+
+  const ipadAvailableHeight = Math.max(360, windowHeight - insets.top - insets.bottom - 148);
+  const ipadMaxTileHeight = Math.floor((ipadAvailableHeight - 24) / 3);
+  const ipadTileWidth = Math.max(
+    96,
+    Math.min(148, Math.floor(ipadMaxTileHeight * (19 / 26))),
+  );
+  const ipadTileHeight = Math.round(ipadTileWidth * (26 / 19));
+  const ipadCompassMaxWidth = Math.min(620, ipadTileWidth * 3 + 220);
+  const ipadRailWidth = Math.min(380, Math.max(340, Math.round(windowWidth * 0.34)));
+  const latestLedger = session?.ledger[session.ledger.length - 1] ?? null;
+
+  const activeTitle = showTable
+    ? "現時牌局"
+    : panel === "settle"
+      ? "找數"
+      : panel === "stats"
+        ? "統計數據"
+        : "詳細記錄";
+
+  const topChromeActions = (
+    <GlassSurface style={styles.topGlassGroup}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="首頁"
+        onPress={() => router.replace("/")}
+        style={({ pressed }) => [
+          styles.topGlassItem,
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <Home size={18} color={palette.primary} aria-hidden />
+        <ThemedText style={styles.topGlassText}>首頁</ThemedText>
+      </Pressable>
+      <View style={styles.topGlassDivider} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="更多"
+        onPress={() => setMore(true)}
+        style={({ pressed }) => [
+          styles.topGlassItem,
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <Ellipsis size={18} color={palette.primary} aria-hidden />
+        <ThemedText style={styles.topGlassText}>更多</ThemedText>
+      </Pressable>
+    </GlassSurface>
+  );
+
+  function renderCompass(
+    w: number,
+    h: number,
+    maxW: number,
+    includeReserveSlot: boolean,
+  ) {
+    if (!session) return null;
+    return (
+      <View style={[styles.compass, { maxWidth: maxW }]}>
+        <View style={styles.compassEnd}>
+          <View style={{ width: w, height: h }}>{compassCard("north")}</View>
+        </View>
+        <View style={styles.compassMiddle}>
+          <View style={{ width: w, height: h }}>{compassCard("west")}</View>
+          <View style={styles.tableCenter}>
+            {session.rules.trackDealer ? (
+              <ThemedText style={styles.centerWind}>
+                {formatWind(session.roundWind, session.seatWind)}
+              </ThemedText>
+            ) : null}
+            {session.rules.trackDealer ? (
+              <GlassSurface style={styles.centerWindsGlass}>
+                {(
+                  [
+                    ["east", "東"],
+                    ["south", "南"],
+                    ["west", "西"],
+                    ["north", "北"],
+                  ] as const
+                ).map(([wind, label]) => (
+                  <View
+                    key={wind}
+                    style={[
+                      styles.centerWindChip,
+                      session.seatWind === wind && {
+                        backgroundColor: palette.primary,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      type="small"
+                      style={{
+                        fontWeight: "700",
+                        color:
+                          session.seatWind === wind ? "#FFFFFF" : palette.muted,
+                      }}
+                    >
+                      {label}
+                    </ThemedText>
+                  </View>
+                ))}
+              </GlassSurface>
+            ) : null}
+            {session.rules.jackpotEnabled ? (
+              panel === null && seated.size > 0 ? (
+                <Choice
+                  label={`彩池 ${formatBalance(session.pool)}`}
+                  onPress={openPool}
+                  selected={false}
+                  style={styles.centerChoice}
+                />
+              ) : (
+                <ThemedText type="small">
+                  {`彩池 ${formatBalance(session.pool)}`}
+                </ThemedText>
+              )
+            ) : null}
+          </View>
+          <View style={{ width: w, height: h }}>{compassCard("east")}</View>
+        </View>
+        <View style={styles.compassSouth}>
+          <View style={{ width: w, height: h }}>{compassCard("south")}</View>
+          {includeReserveSlot ? (
+            <View style={[styles.reserveSlot, { width: w }]}>
+              <Action
+                label="未入座"
+                onPress={() => setReservesOpen(true)}
+                style={styles.reserveButton}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -712,16 +864,191 @@ export default function SessionScreen() {
           </Pressable>
         </GlassSurface>
       ) : null}
-      {session ? (
+      {session && isWideLandscape ? (
+        <View style={styles.ipadTopBar}>
+          <View style={styles.ipadTopLeft}>
+            <ThemedText type="title" numberOfLines={1}>
+              {activeTitle}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}
+            </ThemedText>
+          </View>
+          <GlassSurface style={styles.ipadTopTabs}>
+            {SESSION_TABS.map((tab) => {
+              const selected = showTable ? tab.key === null : panel === tab.key;
+              return (
+                <Pressable
+                  key={tab.label}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => setPanel(tab.key)}
+                  style={({ pressed }) => [
+                    styles.ipadTopTabItem,
+                    (selected || pressed) && {
+                      backgroundColor: palette.selected,
+                    },
+                  ]}
+                >
+                  <tab.icon
+                    size={17}
+                    color={selected ? palette.primary : palette.muted}
+                    aria-hidden
+                  />
+                  <ThemedText
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 14,
+                      lineHeight: 18,
+                      fontWeight: selected ? "700" : "600",
+                      color: selected ? palette.primary : palette.muted,
+                    }}
+                  >
+                    {tab.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </GlassSurface>
+          <View style={styles.ipadTopRight}>{topChromeActions}</View>
+        </View>
+      ) : null}
+      {session && isWideLandscape && showTable ? (
+        <View style={[styles.ipadStageWrap, { paddingBottom: Math.max(16, insets.bottom) }]}>
+          <View style={styles.ipadStageRow}>
+            <View style={styles.ipadCompassStage}>
+              {session.pendingRules ? (
+                <ThemedText
+                  accessibilityLanguage={APP_LOCALE}
+                  type="small"
+                  style={{ color: palette.primary, fontWeight: "600" }}
+                >{`下一手 ${session.pendingRules.name}`}</ThemedText>
+              ) : null}
+              {renderCompass(ipadTileWidth, ipadTileHeight, ipadCompassMaxWidth, false)}
+            </View>
+            <View style={[styles.ipadRightRail, { width: ipadRailWidth }]}>
+              <View style={styles.ipadRailCard}>
+                {session.status === "playing" ? (
+                  <>
+                    <Action
+                      label="食糊記分"
+                      primary
+                      icon={Plus}
+                      onPress={openWin}
+                      style={{ minHeight: 58 }}
+                    />
+                    <View style={styles.decision}>
+                      <Action
+                        label="流局"
+                        onPress={() => setPanel("draw")}
+                        style={styles.half}
+                      />
+                      <Action
+                        label="還原"
+                        icon={Undo2}
+                        disabled={!session.ledger.length}
+                        onPress={() => setPanel("undo")}
+                        style={styles.half}
+                      />
+                    </View>
+                  </>
+                ) : session.status === "paused" ? (
+                  <Action
+                    label="繼續牌局"
+                    primary
+                    onPress={() => persist(resumeSession(session))}
+                  />
+                ) : (
+                  <ThemedText themeColor="textSecondary">
+                    {`此牌局狀態：${sessionStatusLabel(session.status)}`}
+                  </ThemedText>
+                )}
+              </View>
+
+              <View style={styles.ipadRailCard}>
+                <ThemedText style={styles.ipadCardHeading}>牌桌控制</ThemedText>
+                <View style={styles.ipadControlGrid}>
+                  <Action
+                    label="換人"
+                    onPress={() => setPanel("swap")}
+                    style={styles.ipadGridButton}
+                  />
+                  {session.rules.trackDealer ? (
+                    <Action
+                      label="莊家設定"
+                      onPress={openDealer}
+                      style={styles.ipadGridButton}
+                    />
+                  ) : null}
+                  <Action
+                    label="新牌局"
+                    onPress={openFresh}
+                    style={styles.ipadGridButton}
+                  />
+                  <Action
+                    label={reserves.length > 0 ? `未入座 (${reserves.length})` : "未入座"}
+                    onPress={() => setReservesOpen(true)}
+                    style={styles.ipadGridButton}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.ipadRailCard}>
+                <View style={styles.heading}>
+                  <View style={styles.ipadRulePill}>
+                    <ThemedText type="smallBold" style={{ color: palette.primary }}>
+                      {session.rules.name}
+                    </ThemedText>
+                  </View>
+                  {session.title ? (
+                    <ThemedText
+                      type="small"
+                      themeColor="textSecondary"
+                      numberOfLines={1}
+                      style={{ flexShrink: 1 }}
+                    >
+                      {session.title}
+                    </ThemedText>
+                  ) : null}
+                </View>
+                {latestLedger ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                    {`最近：${latestLedger.label}`}
+                  </ThemedText>
+                ) : (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    尚未有記分記錄
+                  </ThemedText>
+                )}
+                <View style={styles.decision}>
+                  <Action
+                    label="擲骰"
+                    icon={Dices}
+                    onPress={openDice}
+                    style={styles.half}
+                  />
+                  <Action
+                    label="分享賽果"
+                    icon={Share2}
+                    onPress={() => setShareOpen(true)}
+                    style={styles.half}
+                  />
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+      ) : null}
+      {session && (!isWideLandscape || !showTable) ? (
         <ScrollView
           ref={scroll}
-          bounces={!showTable}
+          bounces={!isWideLandscape && (!showTable || needsTableScroll)}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
-          scrollEnabled={!showTable}
+          scrollEnabled={isWideLandscape || !showTable || needsTableScroll}
           scrollEventThrottle={16}
           onScroll={(event) => {
-            if (showTable) return;
+            if (showTable || isWideLandscape) return;
             const y = event.nativeEvent.contentOffset.y;
             const delta = y - lastScrollY.current;
             lastScrollY.current = y;
@@ -740,68 +1067,42 @@ export default function SessionScreen() {
           style={styles.tableScroll}
           contentContainerStyle={
             showTable
-              ? styles.tableContent
+              ? [styles.tableContent, { paddingBottom: needsTableScroll ? 16 : 8 }]
               : [
                   styles.content,
-                  { paddingTop: 20, paddingBottom: 112 + insets.bottom },
+                  isWideLandscape && styles.contentLandscape,
+                  {
+                    paddingTop: isWideLandscape ? 8 : 20,
+                    paddingBottom: (isWideLandscape ? 32 : 112) + insets.bottom,
+                  },
                 ]
           }
         >
-          <View style={styles.heading}>
-            {showTable ? (
-              <>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="title">現時牌局</ThemedText>
-                </View>
-                <GlassSurface style={styles.topGlassGroup}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="首頁"
+          {!isWideLandscape ? (
+            <View style={styles.heading}>
+              {showTable ? (
+                <>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="title">現時牌局</ThemedText>
+                  </View>
+                  {topChromeActions}
+                </>
+              ) : (
+                <>
+                  <GlassBackButton label="牌桌" onPress={() => setPanel(null)} />
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="title">{activeTitle}</ThemedText>
+                  </View>
+                  <GlassPillButton
+                    label="首頁"
+                    icon={Home}
                     onPress={() => router.replace("/")}
-                    style={({ pressed }) => [
-                      styles.topGlassItem,
-                      pressed && { opacity: 0.75 },
-                    ]}
-                  >
-                    <Home size={18} color={palette.primary} aria-hidden />
-                    <ThemedText style={styles.topGlassText}>首頁</ThemedText>
-                  </Pressable>
-                  <View style={styles.topGlassDivider} />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="更多"
-                    onPress={() => setMore(true)}
-                    style={({ pressed }) => [
-                      styles.topGlassItem,
-                      pressed && { opacity: 0.75 },
-                    ]}
-                  >
-                    <Ellipsis size={18} color={palette.primary} aria-hidden />
-                    <ThemedText style={styles.topGlassText}>更多</ThemedText>
-                  </Pressable>
-                </GlassSurface>
-              </>
-            ) : (
-              <>
-                <GlassBackButton label="牌桌" onPress={() => setPanel(null)} />
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="title">
-                    {panel === "settle"
-                      ? "找數"
-                      : panel === "stats"
-                        ? "統計數據"
-                        : "詳細記錄"}
-                  </ThemedText>
-                </View>
-                <GlassPillButton
-                  label="首頁"
-                  icon={Home}
-                  onPress={() => router.replace("/")}
-                />
-              </>
-            )}
-          </View>
-          {showTable ? (
+                  />
+                </>
+              )}
+            </View>
+          ) : null}
+          {!isWideLandscape && showTable ? (
             <View style={styles.tableShortcuts}>
               <Action
                 label="換人"
@@ -822,12 +1123,12 @@ export default function SessionScreen() {
               />
             </View>
           ) : null}
-          {showTable ? (
+          {!isWideLandscape && showTable ? (
             <ThemedText type="small" themeColor="textSecondary">
               {`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}
             </ThemedText>
           ) : null}
-          {panel === null || panel === "draw" || panel === "undo" ? (
+          {!isWideLandscape && (panel === null || panel === "draw" || panel === "undo") ? (
             <>
               {session.pendingRules ? (
                 <ThemedText
@@ -842,81 +1143,7 @@ export default function SessionScreen() {
                 </ThemedText>
               ) : null}
 
-              <View style={styles.compass}>
-                <View style={styles.compassEnd}>
-                  <View style={styles.compassTall}>{compassCard("north")}</View>
-                </View>
-                <View style={styles.compassMiddle}>
-                  <View style={styles.compassTall}>{compassCard("west")}</View>
-                  <View style={styles.tableCenter}>
-                    {session.rules.trackDealer ? (
-                      <ThemedText style={styles.centerWind}>
-                        {formatWind(session.roundWind, session.seatWind)}
-                      </ThemedText>
-                    ) : null}
-                    {session.rules.trackDealer ? (
-                      <GlassSurface style={styles.centerWindsGlass}>
-                        {(
-                          [
-                            ["east", "東"],
-                            ["south", "南"],
-                            ["west", "西"],
-                            ["north", "北"],
-                          ] as const
-                        ).map(([wind, label]) => (
-                          <View
-                            key={wind}
-                            style={[
-                              styles.centerWindChip,
-                              session.seatWind === wind && {
-                                backgroundColor: palette.primary,
-                              },
-                            ]}
-                          >
-                            <ThemedText
-                              type="small"
-                              style={{
-                                fontWeight: "700",
-                                color:
-                                  session.seatWind === wind
-                                    ? "#FFFFFF"
-                                    : palette.muted,
-                              }}
-                            >
-                              {label}
-                            </ThemedText>
-                          </View>
-                        ))}
-                      </GlassSurface>
-                    ) : null}
-                    {session.rules.jackpotEnabled ? (
-                      panel === null && seated.size > 0 ? (
-                        <Choice
-                          label={`彩池 ${formatBalance(session.pool)}`}
-                          onPress={openPool}
-                          selected={false}
-                          style={styles.centerChoice}
-                        />
-                      ) : (
-                        <ThemedText type="small">
-                          {`彩池 ${formatBalance(session.pool)}`}
-                        </ThemedText>
-                      )
-                    ) : null}
-                  </View>
-                  <View style={styles.compassTall}>{compassCard("east")}</View>
-                </View>
-                <View style={styles.compassSouth}>
-                  <View style={styles.compassTall}>{compassCard("south")}</View>
-                  <View style={styles.reserveSlot}>
-                    <Action
-                      label="未入座"
-                      onPress={() => setReservesOpen(true)}
-                      style={styles.reserveButton}
-                    />
-                  </View>
-                </View>
-              </View>
+              {renderCompass(tileWidth, tileHeight, compassMaxWidth, true)}
             </>
           ) : null}
 
@@ -1830,18 +2057,36 @@ export default function SessionScreen() {
 
           {panel === "ledger" ? (
             <>
-              <View style={styles.ledgerIntro}>
-                <ThemedText themeColor="textSecondary">
-                  按手次顯示各人事件與分數變化
-                </ThemedText>
-                <History size={24} color={palette.primary} aria-hidden />
-              </View>
-              <LedgerControls
-                mode={emphasis}
-                reverse={direction === "reverse"}
-                onMode={setEmphasis}
-                onReverse={(next) => setDirection(next ? "reverse" : "forward")}
-              />
+              {isWideLandscape ? (
+                <View style={styles.ledgerToolbarLandscape}>
+                  <ThemedText themeColor="textSecondary">
+                    按手次顯示各人事件與分數變化
+                  </ThemedText>
+                  <View style={styles.ledgerControlsLandscape}>
+                    <LedgerControls
+                      mode={emphasis}
+                      reverse={direction === "reverse"}
+                      onMode={setEmphasis}
+                      onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.ledgerIntro}>
+                    <ThemedText themeColor="textSecondary">
+                      按手次顯示各人事件與分數變化
+                    </ThemedText>
+                    <History size={24} color={palette.primary} aria-hidden />
+                  </View>
+                  <LedgerControls
+                    mode={emphasis}
+                    reverse={direction === "reverse"}
+                    onMode={setEmphasis}
+                    onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+                  />
+                </>
+              )}
               <LedgerTable
                 session={session}
                 mode={emphasis}
@@ -1990,7 +2235,7 @@ export default function SessionScreen() {
           <Action label="關閉" onPress={() => setMore(false)} />
         </Popup>
       ) : null}
-      {session && showTable && session.status === "playing" ? (
+      {session && !isWideLandscape && showTable && session.status === "playing" ? (
         <View
           style={[
             styles.handActions,
@@ -2018,19 +2263,21 @@ export default function SessionScreen() {
           />
         </View>
       ) : null}
-      <SessionFloatingTabs
-        panel={panel}
-        showTable={showTable}
-        minimized={barMinimized && !showTable}
-        bottomInset={Math.max(10, insets.bottom)}
-        onSelect={setPanel}
-        onExpand={() => {
-          if (!reduceMotion) {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          }
-          setBarMinimized(false);
-        }}
-      />
+      {!isWideLandscape ? (
+        <SessionFloatingTabs
+          panel={panel}
+          showTable={showTable}
+          minimized={barMinimized && !showTable}
+          bottomInset={Math.max(10, insets.bottom)}
+          onSelect={setPanel}
+          onExpand={() => {
+            if (!reduceMotion) {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            }
+            setBarMinimized(false);
+          }}
+        />
+      ) : null}
     </ThemedView>
   );
 }
@@ -2139,9 +2386,11 @@ function Popup({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const maxWidth = Math.min(600, Math.round(windowWidth * 0.92));
-  const maxHeight = Math.round(windowHeight * 0.85);
+  const { width: windowWidth, height: windowHeight, isWideLandscape } = useIPadLayout();
+  const maxWidth = isWideLandscape
+    ? Math.min(640, Math.round(windowWidth * 0.72))
+    : Math.min(600, Math.round(windowWidth * 0.92));
+  const maxHeight = Math.round(windowHeight * (isWideLandscape ? 0.88 : 0.85));
   const [contentHeight, setContentHeight] = useState(0);
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -2298,6 +2547,113 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 16,
     paddingBottom: 32,
+  },
+  contentLandscape: {
+    maxWidth: 1080,
+    paddingHorizontal: 24,
+  },
+  ipadTopBar: {
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center",
+    paddingHorizontal: 24,
+    paddingTop: 4,
+    paddingBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+  },
+  ipadTopLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  ipadTopTabs: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
+  },
+  ipadTopTabItem: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 999,
+  },
+  ipadTopRight: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  ipadStageWrap: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center",
+    paddingHorizontal: 24,
+  },
+  ipadStageRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 20,
+  },
+  ipadCompassStage: {
+    flex: 1.45,
+    backgroundColor: "rgba(255, 255, 255, 0.55)",
+    borderRadius: 28,
+    borderCurve: "continuous",
+    padding: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  ipadRightRail: {
+    justifyContent: "center",
+    gap: 14,
+  },
+  ipadRailCard: {
+    backgroundColor: palette.surface,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
+    padding: 16,
+    gap: 12,
+  },
+  ipadCardHeading: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  ipadControlGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  ipadGridButton: {
+    width: "48%",
+    flexGrow: 1,
+  },
+  ipadRulePill: {
+    backgroundColor: palette.selected,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  ledgerToolbarLandscape: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+  },
+  ledgerControlsLandscape: {
+    flex: 1,
+    maxWidth: 460,
   },
   ledgerIntro: {
     flexDirection: "row",

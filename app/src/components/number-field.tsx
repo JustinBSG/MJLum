@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
 } from "react-native";
@@ -23,6 +24,8 @@ export function NumberField(props: TextInputProps) {
   const [stored, setStored] = useState(props.defaultValue ?? "");
   const [draft, setDraft] = useState("");
   const inset = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 800;
   const trigger = useRef<ComponentRef<typeof View>>(null);
   if (!numeric) return <TextInput {...props} />;
   const value = props.value ?? stored;
@@ -95,7 +98,7 @@ export function NumberField(props: TextInputProps) {
                 autoFocus={Platform.OS === "web"}
                 style={s.display}
               />
-              <View style={s.keys}>
+              <View style={[s.keys, compact && { gap: 6 }]}>
                 {[
                   "1",
                   "2",
@@ -118,6 +121,7 @@ export function NumberField(props: TextInputProps) {
                     onPress={() => key(k === "−" ? "-" : k)}
                     style={({ pressed }) => [
                       s.key,
+                      compact && { minHeight: 46 },
                       pressed && { backgroundColor: palette.fillStrong },
                     ]}
                   >

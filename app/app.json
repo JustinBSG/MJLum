@@ -8,12 +8,18 @@
     "scheme": "mjlum",
     "userInterfaceStyle": "light",
     "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.justinbsg.mjlum",
       "icon": "./assets/images/icon.png",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "zh-Hant-HK",
         "CFBundleLocalizations": [
           "zh-Hant-HK"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
         ]
       },
       "buildNumber": "6"
