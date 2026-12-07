@@ -5,16 +5,21 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { useIPadLayout } from "@/hooks/use-ipad-layout";
 import { APP_LOCALE } from "@/locale";
 import { RULE_FAMILIES } from "@/rules/presets";
 
 export default function RulesScreen() {
+  const { isWideLandscape } = useIPadLayout();
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: "玩法設定" }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isWideLandscape && styles.contentLandscape,
+        ]}
       >
         <SectionHeader title="麻雀地區" />
         <GroupedCard>
@@ -57,6 +62,9 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     padding: 20,
     gap: 12,
+  },
+  contentLandscape: {
+    maxWidth: 1080,
   },
   row: {
     minHeight: 56,

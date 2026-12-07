@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
+import { useIPadLayout } from "@/hooks/use-ipad-layout";
 import { useTheme } from "@/hooks/use-theme";
 import { APP_LOCALE } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
@@ -28,6 +29,7 @@ import {
 
 export default function SeatScreen() {
   const theme = useTheme();
+  const { isWideLandscape } = useIPadLayout();
   const rulesRepo = useRuleRepository();
   const sessions = useSessionRepository();
   const [rules, setRules] = useState<RuleSetup | null>(null);
@@ -166,7 +168,10 @@ export default function SeatScreen() {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="interactive"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            isWideLandscape && styles.contentLandscape,
+          ]}
         >
           <ThemedText type="subtitle">齊人就開枱</ThemedText>
           <ThemedText themeColor="textSecondary">
@@ -192,59 +197,67 @@ export default function SeatScreen() {
               請選出今局入座嘅人。未入座者留作後備。
             </ThemedText>
           ) : null}
-          {roster && !matching
-            ? roster.players.map((player) => {
-                const seat = chosen.indexOf(player.id);
-                return (
-                  <View key={player.id} style={styles.seat}>
-                    <Action
-                      label={`入座 ${player.name}`}
-                      selected={seat >= 0}
-                      onPress={() => toggle(player.id)}
-                    />
-                    {seat >= 0 && rules.trackDealer ? (
+          <View style={isWideLandscape ? styles.seatGrid : styles.seatStack}>
+            {roster && !matching
+              ? roster.players.map((player) => {
+                  const seat = chosen.indexOf(player.id);
+                  return (
+                    <View
+                      key={player.id}
+                      style={[styles.seat, isWideLandscape && styles.seatGridCard]}
+                    >
                       <Action
-                        label="起莊玩家"
-                        selected={dealerIndex === seat}
-                        onPress={() => setDealerIndex(seat)}
+                        label={`入座 ${player.name}`}
+                        selected={seat >= 0}
+                        onPress={() => toggle(player.id)}
                       />
-                    ) : null}
-                  </View>
-                );
-              })
-            : null}
-          {(roster && !matching ? extraNames : names).map((name, index) => (
-            <SeatField
-              dealerIndex={dealerIndex}
-              index={roster && !matching ? chosen.length + index : index}
-              key={`${roster && !matching ? "extra" : "seat"}-${index}`}
-              name={name}
-              onDealer={setDealerIndex}
-              onName={(text) => {
-                const source = roster && !matching ? extraNames : names;
-                const next = source.map((item, itemIndex) =>
-                  itemIndex === index ? text : item,
-                );
-                if (roster && !matching) setExtraNames(next);
-                else setNames(next);
-              }}
-              showDealer={rules.trackDealer}
-              themeText={theme.text}
-              themeSecondary={theme.textSecondary}
+                      {seat >= 0 && rules.trackDealer ? (
+                        <Action
+                          label="起莊玩家"
+                          selected={dealerIndex === seat}
+                          onPress={() => setDealerIndex(seat)}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })
+              : null}
+            {(roster && !matching ? extraNames : names).map((name, index) => (
+              <SeatField
+                dealerIndex={dealerIndex}
+                index={roster && !matching ? chosen.length + index : index}
+                key={`${roster && !matching ? "extra" : "seat"}-${index}`}
+                name={name}
+                onDealer={setDealerIndex}
+                onName={(text) => {
+                  const source = roster && !matching ? extraNames : names;
+                  const next = source.map((item, itemIndex) =>
+                    itemIndex === index ? text : item,
+                  );
+                  if (roster && !matching) setExtraNames(next);
+                  else setNames(next);
+                }}
+                showDealer={rules.trackDealer}
+                themeText={theme.text}
+                themeSecondary={theme.textSecondary}
+                gridCard={isWideLandscape}
+              />
+            ))}
+          </View>
+          <View style={isWideLandscape ? styles.ctaLandscape : undefined}>
+            <Action
+              label="開始記分"
+              primary
+              disabled={
+                missingHighFans(rules).length > 0 ||
+                (roster && !matching
+                  ? chosen.length + extraNames.filter((n) => n.trim()).length !==
+                    count
+                  : names.some((n) => !n.trim()) || names.length !== count)
+              }
+              onPress={start}
             />
-          ))}
-          <Action
-            label="開始記分"
-            primary
-            disabled={
-              missingHighFans(rules).length > 0 ||
-              (roster && !matching
-                ? chosen.length + extraNames.filter((n) => n.trim()).length !==
-                  count
-                : names.some((n) => !n.trim()) || names.length !== count)
-            }
-            onPress={start}
-          />
+          </View>
         </ScrollView>
       ) : null}
     </ThemedView>
@@ -260,6 +273,7 @@ function SeatField({
   onDealer,
   themeText,
   themeSecondary,
+  gridCard = false,
 }: {
   name: string;
   index: number;
@@ -269,9 +283,10 @@ function SeatField({
   onDealer: (index: number) => void;
   themeText: string;
   themeSecondary: string;
+  gridCard?: boolean;
 }) {
   return (
-    <View style={styles.seat}>
+    <View style={[styles.seat, gridCard && styles.seatGridCard]}>
       <ThemedText
         type="small"
         themeColor="textSecondary"
@@ -305,6 +320,26 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 14,
     paddingBottom: Spacing.six,
+  },
+  contentLandscape: {
+    maxWidth: 1040,
+  },
+  seatStack: {
+    gap: 14,
+  },
+  seatGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 14,
+  },
+  seatGridCard: {
+    width: "48.8%",
+  },
+  ctaLandscape: {
+    width: "100%",
+    maxWidth: 420,
+    alignSelf: "center",
+    marginTop: 4,
   },
   ruleBadge: {
     alignSelf: "flex-start",
