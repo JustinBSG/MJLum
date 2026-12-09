@@ -40,6 +40,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  ArrowRight,
 } from "lucide-react-native";
 import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import {
@@ -277,6 +278,8 @@ export default function SessionScreen() {
     if (!session) return;
     const next = addReserve(session, reserveName);
     if (next === session) return;
+    const added = next.players[next.players.length - 1];
+    if (added) setIncomingId(added.id);
     setReserveName("");
     await persist(next);
   }
@@ -287,6 +290,7 @@ export default function SessionScreen() {
     if (next === session) return;
     setIncomingId(null);
     setSeatIndex(null);
+    setBillToOriginal(false);
     setPanel(null);
     await persist(next);
   }
@@ -398,6 +402,14 @@ export default function SessionScreen() {
 
   function openDice() {
     setPanel("dice");
+  }
+
+  function openSwap() {
+    setSeatIndex(null);
+    setIncomingId(null);
+    setReserveName("");
+    setBillToOriginal(false);
+    setPanel("swap");
   }
 
   function openWin() {
@@ -950,7 +962,7 @@ export default function SessionScreen() {
                 <View style={styles.ipadControlGrid}>
                   <Action
                     label="換人"
-                    onPress={() => setPanel("swap")}
+                    onPress={openSwap}
                     style={styles.ipadGridButton}
                   />
                   {session.rules.trackDealer ? (
@@ -1143,7 +1155,7 @@ export default function SessionScreen() {
             <View style={styles.tableShortcuts}>
               <Action
                 label="換人"
-                onPress={() => setPanel("swap")}
+                onPress={openSwap}
                 style={styles.tableShortcut}
               />
               {session.rules.trackDealer ? (
@@ -2006,115 +2018,390 @@ export default function SessionScreen() {
           popupBody = <DiceRoller onClose={() => setPanel(null)} />;
         } else if (panel === "swap") {
           popupKey = "swap";
-          popupBody = (
-            <View style={{ gap: 16 }}>
-              <View style={styles.panel}>
-                <View style={styles.heading}>
-                  <ThemedText accessibilityRole="header" type="subtitle">
-                    在座玩家
-                  </ThemedText>
-                  <ThemedText type="small" style={styles.badge}>
-                    {`${session.seats.length} 位`}
-                  </ThemedText>
-                </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  揀要換出嘅玩家，再按一次可取消。
+          const selectedSeat =
+            seatIndex !== null
+              ? (session.seats.find((s) => s.index === seatIndex) ?? null)
+              : null;
+          const outgoingPlayer = selectedSeat
+            ? (session.players.find((p) => p.id === selectedSeat.playerId) ??
+              null)
+            : null;
+          const outgoingWind = selectedSeat
+            ? compassWindForSeat(session, selectedSeat.index)
+            : null;
+          const incomingPlayer =
+            incomingId !== null
+              ? (reserves.find((p) => p.id === incomingId) ?? null)
+              : null;
+          const swapReady = outgoingPlayer !== null && incomingPlayer !== null;
+
+          const seatCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  1 · 換出在座玩家
                 </ThemedText>
-                <View style={styles.row}>
-                  {session.seats.map((seat) => {
-                    const player = session.players.find(
-                      (item) => item.id === seat.playerId,
-                    );
-                    return (
-                      <Choice
-                        key={seat.index}
-                        label={`座位 ${seat.index + 1} · ${player?.name ?? ""}`}
-                        onPress={() =>
-                          setSeatIndex((current) =>
-                            current === seat.index ? null : seat.index,
-                          )
-                        }
-                        selected={seatIndex === seat.index}
-                      />
-                    );
-                  })}
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {outgoingPlayer
+                      ? `已揀 ${outgoingPlayer.name}`
+                      : `${session.seats.length} 位`}
+                  </ThemedText>
                 </View>
               </View>
-              <View style={styles.panel}>
-                <View style={styles.heading}>
-                  <ThemedText accessibilityRole="header" type="subtitle">
-                    未入座玩家
-                  </ThemedText>
-                  <ThemedText type="small" style={styles.badge}>
-                    {`${reserves.length} 位`}
+              <View style={styles.winPlayerGrid}>
+                {session.seats.map((seat) => {
+                  const player = session.players.find(
+                    (item) => item.id === seat.playerId,
+                  );
+                  const wind = compassWindForSeat(session, seat.index);
+                  const isDealer =
+                    session.rules.trackDealer &&
+                    player?.id === session.dealerId;
+                  const active = seatIndex === seat.index;
+                  const scoreSign = player
+                    ? Score.fromString(player.balance).compare(
+                        Score.fromString("0"),
+                      )
+                    : 0;
+                  return (
+                    <Pressable
+                      key={seat.index}
+                      accessibilityRole="button"
+                      accessibilityLabel={`座位 ${seat.index + 1} ${player?.name ?? ""}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() =>
+                        setSeatIndex((current) =>
+                          current === seat.index ? null : seat.index,
+                        )
+                      }
+                      style={({ pressed }) => [
+                        styles.swapSeatChip,
+                        active && styles.winChipSelected,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={styles.swapSeatMeta}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={styles.swapSeatMetaText}
+                        >
+                          {`${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`}
+                        </ThemedText>
+                        {isDealer ? (
+                          <View style={styles.swapDealerTag}>
+                            <ThemedText style={styles.swapDealerTagText}>
+                              莊
+                            </ThemedText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={styles.swapSeatMain}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            active && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {player?.name ?? ""}
+                        </ThemedText>
+                        {player ? (
+                          <ThemedText
+                            style={[
+                              styles.swapBalanceText,
+                              {
+                                color:
+                                  scoreSign > 0
+                                    ? palette.positive
+                                    : scoreSign < 0
+                                      ? palette.negative
+                                      : palette.muted,
+                              },
+                            ]}
+                          >
+                            {formatBalance(player.balance)}
+                          </ThemedText>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          );
+
+          const incomingCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  2 · 換入玩家
+                </ThemedText>
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {`${reserves.length} 位後備`}
                   </ThemedText>
                 </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  揀要換入嘅玩家，再按一次可取消。
-                </ThemedText>
-                {reserves.length > 0 ? (
-                  <View style={styles.row}>
-                    {reserves.map((player) => (
-                      <Choice
+              </View>
+              {reserves.length > 0 ? (
+                <View style={styles.winPlayerGrid}>
+                  {reserves.map((player) => {
+                    const active = incomingId === player.id;
+                    const scoreSign = Score.fromString(player.balance).compare(
+                      Score.fromString("0"),
+                    );
+                    return (
+                      <Pressable
                         key={player.id}
-                        label={player.name}
+                        accessibilityRole="button"
+                        accessibilityLabel={`後備玩家 ${player.name}`}
+                        accessibilityState={{ selected: active }}
                         onPress={() =>
                           setIncomingId((current) =>
                             current === player.id ? null : player.id,
                           )
                         }
-                        selected={incomingId === player.id}
-                      />
-                    ))}
-                  </View>
-                ) : (
-                  <ThemedText
-                    type="small"
-                    themeColor="textSecondary"
-                    style={styles.emptyReserve}
-                  >
-                    未有未入座玩家，可喺下方加入。
-                  </ThemedText>
-                )}
-                <View style={styles.addReserve}>
-                  <ThemedText type="small" style={{ fontWeight: "600" }}>
-                    加入未入座玩家
-                  </ThemedText>
+                        style={({ pressed }) => [
+                          styles.winChip,
+                          styles.winChipHalf,
+                          styles.swapReserveChip,
+                          active && styles.winChipSelected,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                      >
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            active && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {player.name}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.swapBalanceText,
+                            {
+                              color:
+                                scoreSign > 0
+                                  ? palette.positive
+                                  : scoreSign < 0
+                                    ? palette.negative
+                                    : palette.muted,
+                            },
+                          ]}
+                        >
+                          {formatBalance(player.balance)}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  style={styles.emptyReserve}
+                >
+                  未有未入座玩家，可喺下方直接新增。
+                </ThemedText>
+              )}
+              <View style={styles.winDivider} />
+              <View style={styles.swapAddWrap}>
+                <ThemedText style={styles.swapAddLabel}>
+                  新增後備玩家
+                </ThemedText>
+                <View style={styles.swapAddRow}>
                   <TextInput
                     accessibilityLabel="新增未入座玩家名稱"
                     accessibilityLanguage={APP_LOCALE}
                     onChangeText={setReserveName}
-                    placeholder="玩家名稱"
+                    onSubmitEditing={addNamedReserve}
+                    returnKeyType="done"
+                    placeholder="輸入玩家名稱"
                     placeholderTextColor={theme.textSecondary}
-                    style={[styles.input, { color: theme.text }]}
+                    style={[
+                      styles.input,
+                      styles.swapAddInput,
+                      { color: theme.text },
+                    ]}
                     value={reserveName}
                   />
-                  <Choice
-                    label="加入玩家"
+                  <Action
+                    label="加入"
+                    icon={Plus}
                     onPress={addNamedReserve}
-                    selected={false}
                     disabled={reserveName.trim() === ""}
+                    style={styles.swapAddButton}
                   />
                 </View>
+              </View>
+            </View>
+          );
+
+          const previewCard = (
+            <View style={styles.winPreviewCard} accessibilityLiveRegion="polite">
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>換人預覽</ThemedText>
+                <View
+                  style={swapReady ? styles.winBadge : styles.swapStatusMuted}
+                >
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: swapReady ? palette.primary : palette.muted,
+                    }}
+                  >
+                    {swapReady ? "可以換人" : "未完成"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.swapTransferRow}>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    outgoingPlayer && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    {`換出${selectedSeat ? ` · ${outgoingWind ? compassLabel(outgoingWind) : `座位 ${selectedSeat.index + 1}`}` : ""}`}
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      !outgoingPlayer && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {outgoingPlayer?.name ?? "未選擇"}
+                  </ThemedText>
+                </View>
+                <View
+                  style={[
+                    styles.swapArrowCircle,
+                    swapReady && styles.swapArrowCircleReady,
+                  ]}
+                >
+                  <ArrowRight
+                    size={16}
+                    color={swapReady ? "#FFFFFF" : palette.muted}
+                    aria-hidden
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    incomingPlayer && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    換入 · 後備
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      !incomingPlayer && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {incomingPlayer?.name ?? "未選擇"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.winDivider} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {billToOriginal && outgoingPlayer && incomingPlayer
+                  ? `之後 ${incomingPlayer.name} 嘅贏輸會計入 ${outgoingPlayer.name} 帳目。`
+                  : billToOriginal
+                    ? "已開啟入原玩家帳：換入後嘅贏輸會計入原在座玩家。"
+                    : "原玩家保留現有分數，換入玩家獨立計分。"}
+              </ThemedText>
+            </View>
+          );
+
+          const billingCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>計帳設定</ThemedText>
               </View>
               <Choice
                 label={`入原玩家帳 ${billToOriginal ? "開" : "關"}`}
                 onPress={() => setBillToOriginal((value) => !value)}
                 selected={billToOriginal}
               />
-              <View style={styles.decision}>
+              <ThemedText type="small" themeColor="textSecondary">
+                開啟後，換入玩家之後嘅贏輸會直接入落原玩家帳目。
+              </ThemedText>
+            </View>
+          );
+
+          popupBody = (
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="subtitle">換人</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    揀要換出嘅在座玩家同換入嘅後備玩家
+                  </ThemedText>
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText
+                    type="smallBold"
+                    style={{ color: palette.primary }}
+                  >
+                    {`${session.seats.length} 在座 · ${reserves.length} 後備`}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.winLeftCol}>
+                    {seatCard}
+                    {incomingCard}
+                  </View>
+                  <View style={styles.winRightCol}>
+                    {previewCard}
+                    {billingCard}
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {seatCard}
+                  {incomingCard}
+                  {billingCard}
+                  {previewCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  style={{ flex: 1 }}
+                />
                 <Action
                   label="確認換人"
                   primary
                   onPress={confirmSwap}
-                  disabled={incomingId === null || seatIndex === null}
-                  style={styles.half}
-                />
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                  style={styles.half}
+                  disabled={!swapReady}
+                  style={{ flex: 1.5 }}
                 />
               </View>
             </View>
@@ -2531,7 +2818,7 @@ export default function SessionScreen() {
         return (
           <Popup
             contentKey={popupKey}
-            wide={popupKey === "win"}
+            wide={popupKey === "win" || popupKey === "swap"}
             onClose={onClosePopup}
           >
             {popupBody}
@@ -2984,12 +3271,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: palette.grouped,
   },
-  addReserve: {
-    gap: 12,
-    paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.line,
-  },
   heading: {
     flexDirection: "row",
     alignItems: "center",
@@ -3421,5 +3702,135 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "stretch",
     gap: 10,
+  },
+  swapSeatChip: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 62,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    borderWidth: 1,
+    borderColor: "transparent",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+    justifyContent: "center",
+  },
+  swapSeatMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  swapSeatMetaText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  swapSeatMain: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  swapDealerTag: {
+    backgroundColor: palette.orangeTint,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  swapDealerTagText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "700",
+    color: palette.orangeText,
+  },
+  swapBalanceText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  swapReserveChip: {
+    justifyContent: "space-between",
+  },
+  swapAddWrap: {
+    gap: 8,
+  },
+  swapAddLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  swapAddRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  swapAddInput: {
+    flex: 1,
+    minHeight: 46,
+    fontSize: 16,
+  },
+  swapAddButton: {
+    minHeight: 46,
+    paddingHorizontal: 14,
+  },
+  swapTransferRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  swapSlotBox: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: palette.grouped,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  swapSlotFilled: {
+    backgroundColor: palette.selected,
+    borderColor: "rgba(0, 122, 255, 0.25)",
+  },
+  swapSlotLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  swapSlotName: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: palette.ink,
+  },
+  swapSlotPlaceholder: {
+    color: palette.muted,
+    fontWeight: "500",
+  },
+  swapArrowCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 999,
+    backgroundColor: palette.grouped,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swapArrowCircleReady: {
+    backgroundColor: palette.primary,
+  },
+  swapStatusMuted: {
+    backgroundColor: palette.grouped,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
 });
