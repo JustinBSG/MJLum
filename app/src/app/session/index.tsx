@@ -1,6 +1,5 @@
 import { DiceRoller } from "@/components/dice-roller";
 import { ShareResults } from "@/components/share-results";
-import { DataTable } from "@/components/data-table";
 import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import {
@@ -1905,60 +1904,289 @@ export default function SessionScreen() {
           );
         } else if (panel === "rules") {
           popupKey = "rules";
+          const paymentLabel =
+            session.rules.paymentMode === "full-discard" ? "全銃" : "半銃";
+          const overviewItems = [
+            { label: "人數", value: `${session.seats.length} 人麻雀` },
+            { label: "派彩方式", value: paymentLabel },
+            {
+              label: "起糊 / 滿糊",
+              value: `${session.rules.minFan}番 – ${session.rules.maxFan}番`,
+            },
+            {
+              label: "自摸倍數",
+              value: `×${formatMultiplier(session.rules.multiplier)}`,
+            },
+          ];
+
+          const overviewCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>基本玩法</ThemedText>
+              </View>
+              <View style={styles.rulesMetricGrid}>
+                {overviewItems.map((item) => (
+                  <View key={item.label} style={styles.rulesMetricBox}>
+                    <ThemedText style={styles.rulesMetricLabel}>
+                      {item.label}
+                    </ThemedText>
+                    <ThemedText numberOfLines={1} style={styles.rulesMetricValue}>
+                      {item.value}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+
+          const optionsCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>進階選項</ThemedText>
+              </View>
+              <View style={styles.rulesOptionList}>
+                <View style={styles.rulesOptionRow}>
+                  <ThemedText style={styles.rulesOptionLabel}>彩池</ThemedText>
+                  <View
+                    style={
+                      session.rules.jackpotEnabled
+                        ? styles.winBadge
+                        : styles.swapStatusMuted
+                    }
+                  >
+                    <ThemedText
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontWeight: "700",
+                        color: session.rules.jackpotEnabled
+                          ? palette.primary
+                          : palette.muted,
+                      }}
+                    >
+                      {session.rules.jackpotEnabled ? "開啟" : "關閉"}
+                    </ThemedText>
+                  </View>
+                </View>
+                <View style={styles.winDivider} />
+                <View style={styles.rulesOptionRow}>
+                  <ThemedText style={styles.rulesOptionLabel}>
+                    流局供款
+                  </ThemedText>
+                  <ThemedText
+                    style={[
+                      styles.rulesOptionValue,
+                      !session.rules.jackpotEnabled && { color: palette.muted },
+                    ]}
+                  >
+                    {formatAmount(session.rules.jackpotContribution)}
+                  </ThemedText>
+                </View>
+                <View style={styles.winDivider} />
+                <View style={styles.rulesOptionRow}>
+                  <ThemedText style={styles.rulesOptionLabel}>
+                    紀錄莊家及圈風
+                  </ThemedText>
+                  <View
+                    style={
+                      session.rules.trackDealer
+                        ? styles.winBadge
+                        : styles.swapStatusMuted
+                    }
+                  >
+                    <ThemedText
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontWeight: "700",
+                        color: session.rules.trackDealer
+                          ? palette.primary
+                          : palette.muted,
+                      }}
+                    >
+                      {session.rules.trackDealer ? "開啟" : "關閉"}
+                    </ThemedText>
+                  </View>
+                </View>
+                <View style={styles.winDivider} />
+                <View style={styles.rulesOptionRow}>
+                  <ThemedText style={styles.rulesOptionLabel}>
+                    流局時過莊
+                  </ThemedText>
+                  <View
+                    style={
+                      session.rules.passDealerOnDraw
+                        ? styles.winBadge
+                        : styles.swapStatusMuted
+                    }
+                  >
+                    <ThemedText
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontWeight: "700",
+                        color: session.rules.passDealerOnDraw
+                          ? palette.primary
+                          : palette.muted,
+                      }}
+                    >
+                      {session.rules.passDealerOnDraw ? "開啟" : "關閉"}
+                    </ThemedText>
+                  </View>
+                </View>
+              </View>
+            </View>
+          );
+
+          const fanTableCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>番數分表</ThemedText>
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {`${session.rules.minFan}–${session.rules.maxFan} 番`}
+                  </ThemedText>
+                </View>
+              </View>
+              {session.rules.rows.length > 0 ? (
+                <View style={styles.rulesTable}>
+                  <View style={styles.rulesTableHeader}>
+                    <ThemedText
+                      style={[styles.rulesTableHeaderText, { flex: 0.9 }]}
+                    >
+                      番數
+                    </ThemedText>
+                    <ThemedText
+                      style={[
+                        styles.rulesTableHeaderText,
+                        { flex: 1.1, textAlign: "right" },
+                      ]}
+                    >
+                      食糊分數
+                    </ThemedText>
+                    <ThemedText
+                      style={[
+                        styles.rulesTableHeaderText,
+                        { flex: 1.1, textAlign: "right" },
+                      ]}
+                    >
+                      自摸分數
+                    </ThemedText>
+                  </View>
+                  {session.rules.rows.map((row, index) => {
+                    const inRange =
+                      row.fan >= session.rules.minFan &&
+                      row.fan <= session.rules.maxFan;
+                    const isMin = row.fan === session.rules.minFan;
+                    const isMax = row.fan === session.rules.maxFan;
+                    const boundLabel =
+                      isMin && isMax ? "起/滿" : isMin ? "起" : isMax ? "滿" : null;
+                    return (
+                      <View
+                        key={row.fan}
+                        style={[
+                          styles.rulesTableRow,
+                          index > 0 && styles.rulesTableRowDivider,
+                          !inRange && styles.rulesTableRowMuted,
+                        ]}
+                      >
+                        <View style={styles.rulesFanCol}>
+                          <ThemedText style={styles.rulesFanCellText}>
+                            {`${row.fan}番`}
+                          </ThemedText>
+                          {boundLabel ? (
+                            <View style={styles.rulesBoundTag}>
+                              <ThemedText style={styles.rulesBoundTagText}>
+                                {boundLabel}
+                              </ThemedText>
+                            </View>
+                          ) : null}
+                        </View>
+                        <ThemedText style={styles.rulesScoreCell}>
+                          {formatAmount(row.ordinary)}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.rulesScoreCell,
+                            inRange && styles.rulesSelfDrawCell,
+                          ]}
+                        >
+                          {formatAmount(selfDrawAmount(session.rules, row.fan))}
+                        </ThemedText>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  style={styles.emptyReserve}
+                >
+                  未有番數設定
+                </ThemedText>
+              )}
+            </View>
+          );
+
           popupBody = (
-            <View style={{ gap: 20 }}>
-              <DataTable
-                headers={["設定", "內容"]}
-                widths={[150, 180]}
-                rows={[
-                  ["玩法", session.rules.name],
-                  ["人數", session.seats.length + "人麻雀"],
-                  [
-                    "派彩",
-                    session.rules.paymentMode === "full-discard"
-                      ? "全銃"
-                      : "半銃",
-                  ],
-                  ["起糊", session.rules.minFan + "番"],
-                  ["滿糊", session.rules.maxFan + "番"],
-                  [
-                    "自摸倍數",
-                    "×" + formatMultiplier(session.rules.multiplier),
-                  ],
-                  ["彩池", session.rules.jackpotEnabled ? "開啟" : "關閉"],
-                  ["流局供款", formatAmount(session.rules.jackpotContribution)],
-                  [
-                    "紀錄莊家及圈風",
-                    session.rules.trackDealer ? "開啟" : "關閉",
-                  ],
-                  [
-                    "流局時過莊",
-                    session.rules.passDealerOnDraw ? "開啟" : "關閉",
-                  ],
-                ]}
-              />
-              <DataTable
-                headers={["番數", "食糊分數", "自摸分數"]}
-                widths={[70, 120, 120]}
-                rows={session.rules.rows.map((row) => [
-                  row.fan,
-                  formatAmount(row.ordinary),
-                  formatAmount(selfDrawAmount(session.rules, row.fan)),
-                ])}
-              />
-              <Choice
-                label="改下一手玩法"
-                selected={false}
-                onPress={() => {
-                  setPanel(null);
-                  router.push("/rules");
-                }}
-              />
-              <Choice
-                label="關閉"
-                selected={false}
-                onPress={() => setPanel(null)}
-              />
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="subtitle">牌局設定</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {`${session.seats.length}人麻雀 · ${paymentLabel} · ${session.rules.minFan}–${session.rules.maxFan}番`}
+                  </ThemedText>
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText
+                    type="smallBold"
+                    style={{ color: palette.primary }}
+                  >
+                    {session.rules.name}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.rulesLeftCol}>
+                    {overviewCard}
+                    {optionsCard}
+                  </View>
+                  <View style={styles.rulesRightCol}>{fanTableCard}</View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {overviewCard}
+                  {optionsCard}
+                  {fanTableCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
+                  label="關閉"
+                  onPress={() => setPanel(null)}
+                  style={{ flex: 1 }}
+                />
+                <Action
+                  label="改下一手玩法"
+                  primary
+                  onPress={() => {
+                    setPanel(null);
+                    router.push("/rules");
+                  }}
+                  style={{ flex: 1.5 }}
+                />
+              </View>
             </View>
           );
         } else if (panel === "adjust") {
@@ -2818,7 +3046,7 @@ export default function SessionScreen() {
         return (
           <Popup
             contentKey={popupKey}
-            wide={popupKey === "win" || popupKey === "swap"}
+            wide={popupKey === "win" || popupKey === "swap" || popupKey === "rules"}
             reduceMotion={reduceMotion}
             onClose={onClosePopup}
           >
@@ -3851,5 +4079,140 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
+  },
+  rulesLeftCol: {
+    flex: 1,
+    gap: 12,
+  },
+  rulesRightCol: {
+    flex: 1.15,
+    gap: 12,
+  },
+  rulesMetricGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  rulesMetricBox: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    backgroundColor: palette.grouped,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  rulesMetricLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+    color: palette.muted,
+  },
+  rulesMetricValue: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: palette.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  rulesOptionList: {
+    gap: 8,
+  },
+  rulesOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    minHeight: 28,
+  },
+  rulesOptionLabel: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "500",
+    color: palette.ink,
+    flex: 1,
+  },
+  rulesOptionValue: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: palette.ink,
+  },
+  rulesTable: {
+    borderRadius: 14,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
+  },
+  rulesTableHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: palette.grouped,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+  },
+  rulesTableHeaderText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "700",
+    color: palette.muted,
+  },
+  rulesTableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 36,
+  },
+  rulesTableRowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+  },
+  rulesTableRowMuted: {
+    opacity: 0.45,
+  },
+  rulesFanCol: {
+    flex: 0.9,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  rulesFanCellText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    color: palette.ink,
+  },
+  rulesBoundTag: {
+    backgroundColor: palette.selected,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  rulesBoundTagText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "700",
+    color: palette.primary,
+  },
+  rulesScoreCell: {
+    flex: 1.1,
+    textAlign: "right",
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    color: palette.ink,
+  },
+  rulesSelfDrawCell: {
+    color: palette.primary,
+    fontWeight: "700",
   },
 });
