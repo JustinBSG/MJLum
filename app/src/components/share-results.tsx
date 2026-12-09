@@ -1,5 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { Directory, File, Paths } from "expo-file-system";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 
@@ -27,13 +36,16 @@ export function ShareResults({
   session: Session;
   onClose: () => void;
 }) {
-  const cards = shareCards(session);
+  const cards = useMemo(() => shareCards(session), [session]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const views = useRef<Partial<Record<ShareCard["key"], CardNode | null>>>({});
   const alive = useRef(true);
   const current = cards[page] ?? cards[0];
+  const registerCard = useCallback((key: ShareCard["key"], node: CardNode | null) => {
+    views.current[key] = node;
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -89,9 +101,7 @@ export function ShareResults({
         cards={cards}
         page={page}
         onPage={setPage}
-        onCard={(key, node) => {
-          views.current[key] = node;
-        }}
+        onCard={registerCard}
       />
       {error ? (
         <ThemedText accessibilityLiveRegion="polite" style={{ color: palette.negative }}>
@@ -140,64 +150,87 @@ function PhotoStrip({
   onPage: (page: number) => void;
   onCard: (key: ShareCard["key"], node: CardNode | null) => void;
 }) {
+  const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const [pageWidth, setPageWidth] = useState(0);
-  const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
+  const [maxHeight, setMaxHeight] = useState(0);
+  const scrollX = useSharedValue(0);
+  const pageWidthShared = useSharedValue(0);
+  const lastPage = useSharedValue(0);
   const current = cards[page];
-  const frameHeight = current ? (heights[current.key] ?? 0) : 0;
+  const cardCount = cards.length;
 
-  function syncPage(offsetX: number) {
-    const next = Math.round(offsetX / pageWidth);
-    onPage(Math.max(0, Math.min(cards.length - 1, next)));
-  }
+  const onScroll = useAnimatedScrollHandler(
+    {
+      onScroll: (event) => {
+        const x = event.contentOffset.x;
+        scrollX.set(x);
+        const w = pageWidthShared.get();
+        if (w <= 0) return;
+        const next = Math.max(0, Math.min(cardCount - 1, Math.round(x / w)));
+        if (next !== lastPage.get()) {
+          lastPage.set(next);
+          scheduleOnRN(onPage, next);
+        }
+      },
+    },
+    [cardCount, lastPage, onPage, pageWidthShared, scrollX],
+  );
 
   return (
     <View
       onLayout={(event) => {
-        const next = Math.round(event.nativeEvent.layout.width);
-        setPageWidth((width) => (width === next ? width : next));
+        const next = Math.floor(event.nativeEvent.layout.width);
+        if (next > 0 && next !== pageWidth) {
+          setPageWidth(next);
+          pageWidthShared.set(next);
+          setMaxHeight(0);
+        }
       }}
     >
       {pageWidth > 0 ? (
-        <ScrollView
+        <Animated.ScrollView
+          ref={scrollRef}
           horizontal
           pagingEnabled
           bounces={false}
           directionalLockEnabled
-          disableIntervalMomentum
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
-          decelerationRate="fast"
-          snapToInterval={pageWidth}
-          snapToAlignment="start"
+          scrollEventThrottle={16}
+          onScroll={onScroll}
           contentContainerStyle={styles.pageRow}
-          style={frameHeight > 0 ? { height: frameHeight, flexGrow: 0 } : { flexGrow: 0 }}
-          onScrollEndDrag={(event) => {
-            if (Math.abs(event.nativeEvent.velocity?.x ?? 0) === 0) {
-              syncPage(event.nativeEvent.contentOffset.x);
-            }
-          }}
-          onMomentumScrollEnd={(event) => {
-            syncPage(event.nativeEvent.contentOffset.x);
-          }}
+          style={
+            maxHeight > 0
+              ? { width: pageWidth, height: maxHeight, flexGrow: 0 }
+              : { width: pageWidth, flexGrow: 0 }
+          }
         >
           {cards.map((card) => (
             <View
               key={card.key}
-              style={[styles.page, { width: pageWidth }]}
-              onLayout={(event) => {
-                const next = Math.ceil(event.nativeEvent.layout.height);
-                setHeights((currentHeights) =>
-                  currentHeights[card.key] === next ? currentHeights : { ...currentHeights, [card.key]: next },
-                );
-              }}
+              style={[
+                styles.page,
+                { width: pageWidth },
+                maxHeight > 0 ? { minHeight: maxHeight } : null,
+              ]}
             >
-              <ShareCardView
-                card={card}
-                width={pageWidth}
-                cardRef={(node) => onCard(card.key, node)}
-              />
+              <View
+                onLayout={(event) => {
+                  const next = Math.ceil(event.nativeEvent.layout.height);
+                  if (next > 0) {
+                    setMaxHeight((prev) => (next > prev ? next : prev));
+                  }
+                }}
+              >
+                <ShareCardView
+                  card={card}
+                  width={pageWidth}
+                  onCard={onCard}
+                />
+              </View>
             </View>
           ))}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : null}
       {current ? (
         <ThemedText type="small" style={styles.pageLabel}>
@@ -206,22 +239,84 @@ function PhotoStrip({
       ) : null}
       <View style={styles.dots}>
         {cards.map((card, dot) => (
-          <View key={card.key} style={[styles.dot, dot === page && styles.dotOn]} />
+          <PageDot
+            key={card.key}
+            index={dot}
+            label={`第 ${dot + 1} 張，${card.title}`}
+            scrollX={scrollX}
+            pageWidth={pageWidthShared}
+            onPress={() => {
+              if (pageWidth <= 0) return;
+              scrollRef.current?.scrollTo({
+                x: dot * pageWidth,
+                y: 0,
+                animated: true,
+              });
+            }}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-function ShareCardView({
+function PageDot({
+  index,
+  label,
+  scrollX,
+  pageWidth,
+  onPress,
+}: {
+  index: number;
+  label: string;
+  scrollX: SharedValue<number>;
+  pageWidth: SharedValue<number>;
+  onPress: () => void;
+}) {
+  const dotStyle = useAnimatedStyle(() => {
+    const w = pageWidth.get();
+    if (w <= 0) {
+      return {
+        width: index === 0 ? 20 : 8,
+        opacity: index === 0 ? 1 : 0.35,
+      };
+    }
+    const center = index * w;
+    const inputRange = [center - w, center, center + w];
+    return {
+      width: interpolate(scrollX.get(), inputRange, [8, 20, 8], Extrapolation.CLAMP),
+      opacity: interpolate(scrollX.get(), inputRange, [0.35, 1, 0.35], Extrapolation.CLAMP),
+    };
+  });
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={onPress}
+      style={styles.dotHit}
+    >
+      <Animated.View style={[styles.dotPill, dotStyle]} />
+    </Pressable>
+  );
+}
+
+const ShareCardView = memo(function ShareCardView({
   card,
-  cardRef,
+  onCard,
   width = sheetWidth,
 }: {
   card: ShareCard;
-  cardRef?: (node: CardNode | null) => void;
+  onCard?: (key: ShareCard["key"], node: CardNode | null) => void;
   width?: number;
 }) {
+  const cardRef = useCallback(
+    (node: CardNode | null) => {
+      onCard?.(card.key, node);
+    },
+    [card.key, onCard],
+  );
   return (
     <View ref={cardRef as never} collapsable={false} style={[styles.sheet, { width }]}>
       {card.key === "scores" ? <CompassSheet seats={card.seats} /> : null}
@@ -238,7 +333,7 @@ function ShareCardView({
       </View>
     </View>
   );
-}
+});
 
 function CompassSheet({ seats }: { seats: ShareSeat[] }) {
   const seat = (wind: Wind) => seats.find((item) => item.wind === wind);
@@ -364,12 +459,12 @@ const styles = StyleSheet.create({
   stackTight: { gap: 10 },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
   half: { flex: 1 },
-  page: { alignItems: "center" },
+  page: { alignItems: "center", justifyContent: "center" },
   pageRow: { alignItems: "flex-start" },
   pageLabel: { color: palette.primary, fontWeight: "700", textAlign: "center" },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingTop: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.fillStrong },
-  dotOn: { backgroundColor: palette.primary },
+  dots: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: 6 },
+  dotHit: { paddingHorizontal: 2, paddingVertical: 4 },
+  dotPill: { height: 8, borderRadius: 4, backgroundColor: palette.primary },
   sheet: {
     backgroundColor: palette.background,
     borderRadius: 22,
