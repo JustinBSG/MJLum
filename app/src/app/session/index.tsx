@@ -311,6 +311,7 @@ export default function SessionScreen() {
 
   async function confirmRedo() {
     if (!session) return;
+    setMore(false);
     await persist(redoLatest(session));
   }
 
@@ -1124,8 +1125,185 @@ export default function SessionScreen() {
             </>
           ) : null}
 
-          {panel === "win" ? (
-            <Popup onClose={() => setPanel(null)}>
+          {panel === "settle" ? (
+            <SettlementSummary
+              session={session}
+              onPool={() => {
+                setSplitIds([]);
+                setPanel("split");
+              }}
+            />
+          ) : null}
+          {panel === "stats" ? <StatisticsSummary session={session} /> : null}
+          {!isWideLandscape && panel === null && session.status === "paused" ? (
+            <Choice
+              label="繼續牌局"
+              onPress={() => persist(resumeSession(session))}
+              selected={false}
+            />
+          ) : null}
+          {panel === "ledger" ? (
+            <>
+              {isWideLandscape ? (
+                <View style={styles.ledgerToolbarLandscape}>
+                  <ThemedText themeColor="textSecondary">
+                    按手次顯示各人事件與分數變化
+                  </ThemedText>
+                  <View style={styles.ledgerControlsLandscape}>
+                    <LedgerControls
+                      mode={emphasis}
+                      reverse={direction === "reverse"}
+                      onMode={setEmphasis}
+                      onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.ledgerIntro}>
+                    <ThemedText themeColor="textSecondary">
+                      按手次顯示各人事件與分數變化
+                    </ThemedText>
+                    <History size={24} color={palette.primary} aria-hidden />
+                  </View>
+                  <LedgerControls
+                    mode={emphasis}
+                    reverse={direction === "reverse"}
+                    onMode={setEmphasis}
+                    onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+                  />
+                </>
+              )}
+              <LedgerTable
+                session={session}
+                mode={emphasis}
+                reverse={direction === "reverse"}
+              />
+            </>
+          ) : null}
+        </ScrollView>
+      ) : null}
+      {(() => {
+        if (!session) return null;
+        let popupKey: string | null = null;
+        let onClosePopup = () => setPanel(null);
+        let popupBody: ReactNode = null;
+
+        if (more) {
+          popupKey = "more";
+          onClosePopup = () => setMore(false);
+          popupBody = (
+            <>
+              <ThemedText type="subtitle">牌桌工具</ThemedText>
+              <View style={styles.row}>
+                <Choice
+                  label="牌局設定"
+                  onPress={() => setPanel("rules")}
+                  selected={false}
+                />
+                <Choice
+                  label="調分"
+                  onPress={() => setPanel("adjust")}
+                  selected={false}
+                />
+                <Choice
+                  label="玩家"
+                  onPress={() => setPanel("roster")}
+                  selected={false}
+                />
+                <Choice
+                  label="還原分數"
+                  onPress={() => setPanel("undo")}
+                  selected={false}
+                />
+                {session.redo.length > 0 ? (
+                  <Choice
+                    label="重做"
+                    onPress={confirmRedo}
+                    selected={false}
+                  />
+                ) : null}
+                <Choice
+                  label="修改記錄"
+                  onPress={() => setPanel("revise")}
+                  selected={false}
+                />
+                <Choice
+                  label="牌局"
+                  onPress={() => {
+                    setLifeError(null);
+                    setSessionTitleText(session.title ?? "");
+                    setPanel("life");
+                  }}
+                  selected={false}
+                />
+                <Choice label="擲骰" onPress={openDice} selected={false} />
+                <Choice
+                  label="分享賽果"
+                  onPress={() => {
+                    setMore(false);
+                    setShareOpen(true);
+                  }}
+                  selected={false}
+                />
+              </View>
+              <Action label="關閉" onPress={() => setMore(false)} />
+            </>
+          );
+        } else if (shareOpen) {
+          popupKey = "share";
+          onClosePopup = () => setShareOpen(false);
+          popupBody = (
+            <ShareResults session={session} onClose={() => setShareOpen(false)} />
+          );
+        } else if (reservesOpen) {
+          popupKey = "reserves";
+          onClosePopup = () => setReservesOpen(false);
+          popupBody = (
+            <>
+              <ThemedText type="subtitle">未入座玩家</ThemedText>
+              {reserves.length > 0 ? (
+                reserves.map((player) => {
+                  const sign = Score.fromString(player.balance).compare(
+                    Score.fromString("0"),
+                  );
+                  return (
+                    <View
+                      key={player.id}
+                      accessible
+                      accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
+                      style={styles.reserveCard}
+                    >
+                      <ThemedText style={{ flex: 1, fontWeight: "700" }}>
+                        {player.name}
+                      </ThemedText>
+                      <ThemedText
+                        style={{
+                          fontWeight: "700",
+                          color:
+                            sign < 0
+                              ? palette.negative
+                              : sign > 0
+                                ? palette.positive
+                                : palette.ink,
+                        }}
+                      >
+                        {formatBalance(player.balance)}
+                      </ThemedText>
+                    </View>
+                  );
+                })
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  未有未入座玩家。
+                </ThemedText>
+              )}
+              <Action label="關閉" onPress={() => setReservesOpen(false)} />
+            </>
+          );
+        } else if (panel === "win") {
+          popupKey = "win";
+          popupBody = (
             <View style={styles.panel}>
               <ThemedText type="subtitle">邊位食糊？</ThemedText>
               <ThemedText themeColor="textSecondary">
@@ -1280,8 +1458,7 @@ export default function SessionScreen() {
                 </View>
               ) : null}
 
-              {session &&
-              winRefusal(session.rules, [
+              {winRefusal(session.rules, [
                 previewFan ?? NaN,
                 ...also.map((item) => item.fan),
               ]) ? (
@@ -1376,11 +1553,10 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "pool" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "pool") {
+          popupKey = "pool";
+          popupBody = (
             <View style={styles.panel}>
               <ThemedText accessibilityLanguage={APP_LOCALE}>請選擇</ThemedText>
               <Choice
@@ -1394,11 +1570,10 @@ export default function SessionScreen() {
                 selected={false}
               />
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "split" && session ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "split") {
+          popupKey = "split";
+          popupBody = (
             <View style={styles.panel}>
               <ThemedText accessibilityLanguage={APP_LOCALE}>
                 平分給哪些玩家？
@@ -1436,11 +1611,10 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "rules" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "rules") {
+          popupKey = "rules";
+          popupBody = (
             <View style={{ gap: 20 }}>
               <DataTable
                 headers={["設定", "內容"]}
@@ -1484,7 +1658,10 @@ export default function SessionScreen() {
               <Choice
                 label="改下一手玩法"
                 selected={false}
-                onPress={() => router.push("/rules")}
+                onPress={() => {
+                  setPanel(null);
+                  router.push("/rules");
+                }}
               />
               <Choice
                 label="關閉"
@@ -1492,12 +1669,14 @@ export default function SessionScreen() {
                 onPress={() => setPanel(null)}
               />
             </View>
-            </Popup>
-          ) : null}
-          {panel === "adjust" && session ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "adjust") {
+          popupKey = "adjust";
+          popupBody = (
             <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>調分</ThemedText>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
+                調分
+              </ThemedText>
               <ThemedText themeColor="textSecondary" accessibilityLanguage={APP_LOCALE}>
                 只改這個人的分數，不改食糊、莊家或彩池。這是獨立更正，不是相沖結算。
               </ThemedText>
@@ -1542,35 +1721,22 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "settle" ? (
-            <SettlementSummary
-              session={session}
-              onPool={() => {
-                setSplitIds([]);
-                setPanel("split");
-              }}
-            />
-          ) : null}
-          {panel === "stats" ? <StatisticsSummary session={session} /> : null}
-
-          {panel === "dice" ? (
-            <Popup onClose={() => setPanel(null)}>
-              <DiceRoller onClose={() => setPanel(null)} />
-            </Popup>
-          ) : null}
-
-          {panel === "swap" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "dice") {
+          popupKey = "dice";
+          popupBody = <DiceRoller onClose={() => setPanel(null)} />;
+        } else if (panel === "swap") {
+          popupKey = "swap";
+          popupBody = (
             <View style={{ gap: 16 }}>
               <View style={styles.panel}>
                 <View style={styles.heading}>
                   <ThemedText accessibilityRole="header" type="subtitle">
                     在座玩家
                   </ThemedText>
-                  <ThemedText type="small" style={styles.badge}>{`${session.seats.length} 位`}</ThemedText>
+                  <ThemedText type="small" style={styles.badge}>
+                    {`${session.seats.length} 位`}
+                  </ThemedText>
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   揀要換出嘅玩家，再按一次可取消。
@@ -1600,7 +1766,9 @@ export default function SessionScreen() {
                   <ThemedText accessibilityRole="header" type="subtitle">
                     未入座玩家
                   </ThemedText>
-                  <ThemedText type="small" style={styles.badge}>{`${reserves.length} 位`}</ThemedText>
+                  <ThemedText type="small" style={styles.badge}>
+                    {`${reserves.length} 位`}
+                  </ThemedText>
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   揀要換入嘅玩家，再按一次可取消。
@@ -1671,13 +1839,14 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "roster" && session ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "roster") {
+          popupKey = "roster";
+          popupBody = (
             <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>玩家</ThemedText>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
+                玩家
+              </ThemedText>
               {session.players.map((player) => (
                 <Choice
                   key={player.id}
@@ -1730,7 +1899,9 @@ export default function SessionScreen() {
                   }}
                 />
               </View>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>換位</ThemedText>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
+                換位
+              </ThemedText>
               {session.seats.map((seat) => {
                 const player = session.players.find(
                   (item) => item.id === seat.playerId,
@@ -1791,11 +1962,10 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "dealer" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "dealer") {
+          popupKey = "dealer";
+          popupBody = (
             <View style={styles.panel}>
               <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
                 莊家設定
@@ -1839,23 +2009,19 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === null && session.status === "paused" ? (
-            <Choice
-              label="繼續牌局"
-              onPress={() => persist(resumeSession(session))}
-              selected={false}
-            />
-          ) : null}
-
-          {panel === "life" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "life") {
+          popupKey = "life";
+          popupBody = (
             <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>牌局</ThemedText>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
+                牌局
+              </ThemedText>
               {lifeError ? (
-                <ThemedText style={{ color: palette.negative }} accessibilityLanguage={APP_LOCALE}>
+                <ThemedText
+                  style={{ color: palette.negative }}
+                  accessibilityLanguage={APP_LOCALE}
+                >
                   {lifeError}
                 </ThemedText>
               ) : null}
@@ -1911,17 +2077,19 @@ export default function SessionScreen() {
                 selected={false}
               />
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "revise" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "revise") {
+          popupKey = "revise";
+          popupBody = (
             <View style={styles.panel}>
               <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
                 修改記錄
               </ThemedText>
               {lifeError ? (
-                <ThemedText style={{ color: palette.negative }} accessibilityLanguage={APP_LOCALE}>
+                <ThemedText
+                  style={{ color: palette.negative }}
+                  accessibilityLanguage={APP_LOCALE}
+                >
                   {lifeError}
                 </ThemedText>
               ) : null}
@@ -1966,13 +2134,14 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "fresh" ? (
-            <Popup onClose={() => setPanel(null)}>
+          );
+        } else if (panel === "fresh") {
+          popupKey = "fresh";
+          popupBody = (
             <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>新牌局</ThemedText>
+              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
+                新牌局
+              </ThemedText>
               {freshNotice ? (
                 <ThemedText accessibilityLanguage={APP_LOCALE}>
                   {freshNotice}
@@ -2029,189 +2198,63 @@ export default function SessionScreen() {
                 />
               </View>
             </View>
-            </Popup>
-          ) : null}
-
-          {panel === "ledger" ? (
+          );
+        } else if (panel === "draw") {
+          popupKey = "draw";
+          popupBody = (
             <>
-              {isWideLandscape ? (
-                <View style={styles.ledgerToolbarLandscape}>
-                  <ThemedText themeColor="textSecondary">
-                    按手次顯示各人事件與分數變化
-                  </ThemedText>
-                  <View style={styles.ledgerControlsLandscape}>
-                    <LedgerControls
-                      mode={emphasis}
-                      reverse={direction === "reverse"}
-                      onMode={setEmphasis}
-                      onReverse={(next) => setDirection(next ? "reverse" : "forward")}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.ledgerIntro}>
-                    <ThemedText themeColor="textSecondary">
-                      按手次顯示各人事件與分數變化
-                    </ThemedText>
-                    <History size={24} color={palette.primary} aria-hidden />
-                  </View>
-                  <LedgerControls
-                    mode={emphasis}
-                    reverse={direction === "reverse"}
-                    onMode={setEmphasis}
-                    onReverse={(next) => setDirection(next ? "reverse" : "forward")}
-                  />
-                </>
-              )}
-              <LedgerTable
-                session={session}
-                mode={emphasis}
-                reverse={direction === "reverse"}
-              />
+              <ThemedText type="subtitle">確認這手流局？</ThemedText>
+              <ThemedText>
+                {session.rules.passDealerOnDraw
+                  ? "流局後會過莊。"
+                  : "流局後會留莊。"}
+              </ThemedText>
+              <View style={styles.decision}>
+                <Action
+                  label="確認流局"
+                  primary
+                  onPress={confirmDraw}
+                  style={styles.half}
+                />
+                <Action
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  style={styles.half}
+                />
+              </View>
             </>
-          ) : null}
-        </ScrollView>
-      ) : null}
-      {panel === "draw" ? (
-        <Popup onClose={() => setPanel(null)}>
-          <ThemedText type="subtitle">確認這手流局？</ThemedText>
-          <ThemedText>
-            {session?.rules.passDealerOnDraw
-              ? "流局後會過莊。"
-              : "流局後會留莊。"}
-          </ThemedText>
-          <View style={styles.decision}>
-            <Action
-              label="確認流局"
-              primary
-              onPress={confirmDraw}
-              style={styles.half}
-            />
-            <Action
-              label="取消"
-              onPress={() => setPanel(null)}
-              style={styles.half}
-            />
-          </View>
-        </Popup>
-      ) : null}
-      {panel === "undo" ? (
-        <Popup onClose={() => setPanel(null)}>
-          <ThemedText type="subtitle">還原上一筆？</ThemedText>
-          <ThemedText>分數、彩池及牌局進度會回到上一筆記錄之前。</ThemedText>
-          <View style={styles.decision}>
-            <Action
-              label="確定還原"
-              primary
-              onPress={confirmUndo}
-              disabled={!session?.ledger.length}
-              style={styles.half}
-            />
-            <Action
-              label="取消"
-              onPress={() => setPanel(null)}
-              style={styles.half}
-            />
-          </View>
-        </Popup>
-      ) : null}
-      {session && reservesOpen ? (
-        <Popup onClose={() => setReservesOpen(false)}>
-          <ThemedText type="subtitle">未入座玩家</ThemedText>
-          {reserves.length > 0 ? (
-            reserves.map((player) => {
-              const sign = Score.fromString(player.balance).compare(Score.fromString("0"));
-              return (
-                <View
-                  key={player.id}
-                  accessible
-                  accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
-                  style={styles.reserveCard}
-                >
-                  <ThemedText style={{ flex: 1, fontWeight: "700" }}>{player.name}</ThemedText>
-                  <ThemedText
-                    style={{
-                      fontWeight: "700",
-                      color: sign < 0 ? palette.negative : sign > 0 ? palette.positive : palette.ink,
-                    }}
-                  >
-                    {formatBalance(player.balance)}
-                  </ThemedText>
-                </View>
-              );
-            })
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              未有未入座玩家。
-            </ThemedText>
-          )}
-          <Action label="關閉" onPress={() => setReservesOpen(false)} />
-        </Popup>
-      ) : null}
-      {session && shareOpen ? (
-        <Popup onClose={() => setShareOpen(false)}>
-          <ShareResults session={session} onClose={() => setShareOpen(false)} />
-        </Popup>
-      ) : null}
-      {session && more ? (
-        <Popup onClose={() => setMore(false)}>
-          <ThemedText type="subtitle">牌桌工具</ThemedText>
-          <View style={styles.row}>
-                  <Choice
-                    label="牌局設定"
-                    onPress={() => setPanel("rules")}
-                    selected={false}
-                  />
-                  <Choice
-                    label="調分"
-                    onPress={() => setPanel("adjust")}
-                    selected={false}
-                  />
-                  <Choice
-                    label="玩家"
-                    onPress={() => setPanel("roster")}
-                    selected={false}
-                  />
-                  <Choice
-                    label="還原分數"
-                    onPress={() => setPanel("undo")}
-                    selected={false}
-                  />
-                  {session.redo.length > 0 ? (
-                    <Choice
-                      label="重做"
-                      onPress={confirmRedo}
-                      selected={false}
-                    />
-                  ) : null}
-                  <Choice
-                    label="修改記錄"
-                    onPress={() => setPanel("revise")}
-                    selected={false}
-                  />
-                  <Choice
-                    label="牌局"
-                    onPress={() => {
-                      setLifeError(null);
-                      setSessionTitleText(session.title ?? "");
-                      setPanel("life");
-                    }}
-                    selected={false}
-                  />
-                  <Choice label="擲骰" onPress={openDice} selected={false} />
-                  <Choice
-                    label="分享賽果"
-                    onPress={() => {
-                      setMore(false);
-                      setShareOpen(true);
-                    }}
-                    selected={false}
-                  />
-                </View>
-          <Action label="關閉" onPress={() => setMore(false)} />
-        </Popup>
-      ) : null}
+          );
+        } else if (panel === "undo") {
+          popupKey = "undo";
+          popupBody = (
+            <>
+              <ThemedText type="subtitle">還原上一筆？</ThemedText>
+              <ThemedText>分數、彩池及牌局進度會回到上一筆記錄之前。</ThemedText>
+              <View style={styles.decision}>
+                <Action
+                  label="確定還原"
+                  primary
+                  onPress={confirmUndo}
+                  disabled={!session.ledger.length}
+                  style={styles.half}
+                />
+                <Action
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  style={styles.half}
+                />
+              </View>
+            </>
+          );
+        }
+
+        if (!popupKey) return null;
+        return (
+          <Popup contentKey={popupKey} onClose={onClosePopup}>
+            {popupBody}
+          </Popup>
+        );
+      })()}
       {session && !isWideLandscape && showTable && session.status === "playing" ? (
         <View
           style={[
@@ -2327,9 +2370,11 @@ function SessionFloatingTabs({
 }
 
 function Popup({
+  contentKey,
   onClose,
   children,
 }: {
+  contentKey?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -2341,6 +2386,9 @@ function Popup({
   const [contentHeight, setContentHeight] = useState(0);
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [contentKey]);
   const panResponder = useMemo(
     () =>
       PanResponder.create({

@@ -526,61 +526,69 @@ export default function EditRuleSetupScreen() {
           </View>
         </View>
       ) : null}
-      {prompt === "save" ? (
-        <PromptBar
-          onCancel={() => setPrompt(null)}
-          title="儲存此玩法嗎？"
-          actions={[
-            { label: "儲存", onPress: () => save() },
-            { label: "直接使用", onPress: useOnce },
-            { label: "取消", onPress: () => setPrompt(null) },
-          ]}
-        />
-      ) : null}
-      {prompt === "abandon" ? (
-        <PromptBar
-          onCancel={() => setPrompt(null)}
-          title="放棄設定並返回？"
-          actions={[
-            {
-              label: "確定",
-              onPress: () =>
-                router.canGoBack()
-                  ? router.back()
-                  : router.replace("/rules/hong-kong"),
-            },
-            { label: "取消", onPress: () => setPrompt(null) },
-          ]}
-        />
-      ) : null}
-      {prompt === "duplicate" ? (
-        <PromptBar
-          onCancel={() => setPrompt(null)}
-          title="已有同名玩法。覆寫原玩法，定係另存？"
-          actions={[
-            { label: "覆寫", onPress: () => save(duplicateId ?? undefined) },
-            {
-              label: "另存",
-              onPress: () => {
-                setPrompt(null);
-                setError("請改一個未用過嘅名稱");
-              },
-            },
-            { label: "取消", onPress: () => setPrompt(null) },
-          ]}
-        />
-      ) : null}
-      {prompt === "delete" ? (
-        <PromptBar
-          onCancel={() => setPrompt(null)}
-          title="確定刪除嗎?"
-          destructive
-          actions={[
-            { label: "確定", onPress: remove },
-            { label: "取消", onPress: () => setPrompt(null) },
-          ]}
-        />
-      ) : null}
+      {(() => {
+        const promptConfig =
+          prompt === "save"
+            ? {
+                title: "儲存此玩法嗎？",
+                destructive: false,
+                actions: [
+                  { label: "儲存", onPress: () => save() },
+                  { label: "直接使用", onPress: useOnce },
+                  { label: "取消", onPress: () => setPrompt(null) },
+                ],
+              }
+            : prompt === "abandon"
+              ? {
+                  title: "放棄設定並返回？",
+                  destructive: false,
+                  actions: [
+                    {
+                      label: "確定",
+                      onPress: () =>
+                        router.canGoBack()
+                          ? router.back()
+                          : router.replace("/rules/hong-kong"),
+                    },
+                    { label: "取消", onPress: () => setPrompt(null) },
+                  ],
+                }
+              : prompt === "duplicate"
+                ? {
+                    title: "已有同名玩法。覆寫原玩法，定係另存？",
+                    destructive: false,
+                    actions: [
+                      { label: "覆寫", onPress: () => save(duplicateId ?? undefined) },
+                      {
+                        label: "另存",
+                        onPress: () => {
+                          setPrompt(null);
+                          setError("請改一個未用過嘅名稱");
+                        },
+                      },
+                      { label: "取消", onPress: () => setPrompt(null) },
+                    ],
+                  }
+                : prompt === "delete"
+                  ? {
+                      title: "確定刪除嗎?",
+                      destructive: true,
+                      actions: [
+                        { label: "確定", onPress: remove },
+                        { label: "取消", onPress: () => setPrompt(null) },
+                      ],
+                    }
+                  : null;
+        if (!promptConfig) return null;
+        return (
+          <PromptBar
+            onCancel={() => setPrompt(null)}
+            title={promptConfig.title}
+            destructive={promptConfig.destructive}
+            actions={promptConfig.actions}
+          />
+        );
+      })()}
     </ThemedView>
   );
 }
