@@ -411,6 +411,13 @@ export default function SessionScreen() {
     setPanel("swap");
   }
 
+  function openAdjust() {
+    setAdjustPlayerId(null);
+    setAdjustText("");
+    setAdjustNote("");
+    setPanel("adjust");
+  }
+
   function openWin() {
     setSpecial(false);
     setSavedNotice(null);
@@ -543,6 +550,7 @@ export default function SessionScreen() {
       return;
     }
     if (next === session) return;
+    setAdjustPlayerId(null);
     setAdjustText("");
     setAdjustNote("");
     setPanel(null);
@@ -1234,7 +1242,7 @@ export default function SessionScreen() {
                 />
                 <Choice
                   label="調分"
-                  onPress={() => setPanel("adjust")}
+                  onPress={openAdjust}
                   selected={false}
                 />
                 <Choice
@@ -2191,52 +2199,340 @@ export default function SessionScreen() {
           );
         } else if (panel === "adjust") {
           popupKey = "adjust";
+          const selectedPlayer = adjustPlayerId
+            ? (session.players.find((p) => p.id === adjustPlayerId) ?? null)
+            : null;
+          let parsedDelta: Score | null = null;
+          if (adjustText.trim() !== "") {
+            try {
+              const value = Score.fromString(adjustText.trim());
+              if (!value.equals(Score.fromString("0"))) parsedDelta = value;
+            } catch {
+              parsedDelta = null;
+            }
+          }
+          const hasInvalidAmount =
+            adjustText.trim() !== "" && parsedDelta === null;
+          const trimmedNote = adjustNote.trim();
+          const afterBalance =
+            selectedPlayer && parsedDelta
+              ? Score.fromString(selectedPlayer.balance)
+                  .add(parsedDelta)
+                  .toExact()
+              : null;
+          const afterSign =
+            afterBalance !== null
+              ? Score.fromString(afterBalance).compare(Score.fromString("0"))
+              : 0;
+          const beforeSign = selectedPlayer
+            ? Score.fromString(selectedPlayer.balance).compare(
+                Score.fromString("0"),
+              )
+            : 0;
+          const adjustReady =
+            selectedPlayer !== null &&
+            parsedDelta !== null &&
+            trimmedNote !== "";
+
+          const playerCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  1 · 選擇玩家
+                </ThemedText>
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {selectedPlayer
+                      ? `已揀 ${selectedPlayer.name}`
+                      : `${session.players.length} 位`}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.winPlayerGrid}>
+                {session.players.map((player) => {
+                  const seat =
+                    session.seats.find((s) => s.playerId === player.id) ?? null;
+                  const wind = seat
+                    ? compassWindForSeat(session, seat.index)
+                    : null;
+                  const active = adjustPlayerId === player.id;
+                  const scoreSign = Score.fromString(player.balance).compare(
+                    Score.fromString("0"),
+                  );
+                  return (
+                    <Pressable
+                      key={player.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={player.name}
+                      accessibilityState={{ selected: active }}
+                      onPress={() =>
+                        setAdjustPlayerId((current) =>
+                          current === player.id ? null : player.id,
+                        )
+                      }
+                      style={({ pressed }) => [
+                        styles.swapSeatChip,
+                        active && styles.winChipSelected,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={styles.swapSeatMeta}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={styles.swapSeatMetaText}
+                        >
+                          {seat
+                            ? `${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`
+                            : "未入座"}
+                        </ThemedText>
+                      </View>
+                      <View style={styles.swapSeatMain}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            active && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {player.name}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.swapBalanceText,
+                            {
+                              color:
+                                scoreSign > 0
+                                  ? palette.positive
+                                  : scoreSign < 0
+                                    ? palette.negative
+                                    : palette.muted,
+                            },
+                          ]}
+                        >
+                          {formatBalance(player.balance)}
+                        </ThemedText>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          );
+
+          const formCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  2 · 金額與原因
+                </ThemedText>
+              </View>
+              <View style={styles.adjustFieldGroup}>
+                <View style={styles.winSectionHeader}>
+                  <ThemedText style={styles.swapAddLabel}>調整金額</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    正數加分 · 負數扣分
+                  </ThemedText>
+                </View>
+                <TextInput
+                  accessibilityLabel="調分金額"
+                  accessibilityLanguage={APP_LOCALE}
+                  onChangeText={setAdjustText}
+                  placeholder="金額，例如 -4 或 3/2"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[styles.input, { color: theme.text }]}
+                  value={adjustText}
+                />
+                {hasInvalidAmount ? (
+                  <ThemedText type="small" style={{ color: palette.negative }}>
+                    請輸入非 0 嘅數字或分數（例如 -4、10、3/2）。
+                  </ThemedText>
+                ) : null}
+              </View>
+              <View style={styles.winDivider} />
+              <View style={styles.adjustFieldGroup}>
+                <ThemedText style={styles.swapAddLabel}>調分原因</ThemedText>
+                <TextInput
+                  accessibilityLabel="調分原因"
+                  accessibilityLanguage={APP_LOCALE}
+                  onChangeText={setAdjustNote}
+                  placeholder="原因（例如：補記錯分、錯扣更正）"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[styles.input, { color: theme.text }]}
+                  value={adjustNote}
+                />
+              </View>
+            </View>
+          );
+
+          const previewCard = (
+            <View style={styles.winPreviewCard} accessibilityLiveRegion="polite">
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>調整預覽</ThemedText>
+                <View
+                  style={adjustReady ? styles.winBadge : styles.swapStatusMuted}
+                >
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: adjustReady ? palette.primary : palette.muted,
+                    }}
+                  >
+                    {adjustReady ? "可以調分" : "未完成"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.swapTransferRow}>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    selectedPlayer && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    {`調整前${selectedPlayer ? ` · ${selectedPlayer.name}` : ""}`}
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      styles.adjustValueNum,
+                      selectedPlayer
+                        ? {
+                            color:
+                              beforeSign > 0
+                                ? palette.positive
+                                : beforeSign < 0
+                                  ? palette.negative
+                                  : palette.ink,
+                          }
+                        : styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {selectedPlayer
+                      ? formatBalance(selectedPlayer.balance)
+                      : "未選擇"}
+                  </ThemedText>
+                </View>
+                <View
+                  style={[
+                    styles.swapArrowCircle,
+                    adjustReady && styles.swapArrowCircleReady,
+                  ]}
+                >
+                  <ArrowRight
+                    size={16}
+                    color={adjustReady ? "#FFFFFF" : palette.muted}
+                    aria-hidden
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    afterBalance !== null && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    {`調整後${parsedDelta ? ` (${formatBalance(parsedDelta.toExact())})` : ""}`}
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      styles.adjustValueNum,
+                      afterBalance !== null
+                        ? {
+                            color:
+                              afterSign > 0
+                                ? palette.positive
+                                : afterSign < 0
+                                  ? palette.negative
+                                  : palette.ink,
+                          }
+                        : styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {afterBalance !== null ? formatBalance(afterBalance) : "—"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.winDivider} />
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                accessibilityLanguage={APP_LOCALE}
+              >
+                {adjustReady && selectedPlayer && parsedDelta
+                  ? `記錄會顯示「調分 ${trimmedNote}」，${selectedPlayer.name} 變動 ${formatBalance(parsedDelta.toExact())}。`
+                  : "這是獨立更正，不是相沖結算。請揀玩家、輸入非 0 金額同填寫原因。"}
+              </ThemedText>
+            </View>
+          );
+
           popupBody = (
-            <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
-                調分
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" accessibilityLanguage={APP_LOCALE}>
-                只改這個人的分數，不改食糊、莊家或彩池。這是獨立更正，不是相沖結算。
-              </ThemedText>
-              {session.players.map((player) => (
-                <Choice
-                  key={player.id}
-                  label={player.name}
-                  onPress={() => setAdjustPlayerId(player.id)}
-                  selected={adjustPlayerId === player.id}
-                />
-              ))}
-              <TextInput
-                accessibilityLabel="調分金額"
-                accessibilityLanguage={APP_LOCALE}
-                onChangeText={setAdjustText}
-                placeholder="金額，例如 -4 或 3/2"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text }]}
-                value={adjustText}
-              />
-              <TextInput
-                accessibilityLabel="調分原因"
-                accessibilityLanguage={APP_LOCALE}
-                onChangeText={setAdjustNote}
-                placeholder="原因"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text }]}
-                value={adjustNote}
-              />
-              <View style={styles.decision}>
-                <Choice
-                  label="確定"
-                  onPress={confirmAdjust}
-                  selected={false}
-                  style={styles.half}
-                />
-                <Choice
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText
+                    type="subtitle"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    調分
+                  </ThemedText>
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    只改單一玩家分數，不改食糊、莊家或彩池
+                  </ThemedText>
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText
+                    type="smallBold"
+                    style={{ color: palette.primary }}
+                  >
+                    獨立更正
+                  </ThemedText>
+                </View>
+              </View>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.winLeftCol}>
+                    {playerCard}
+                    {formCard}
+                  </View>
+                  <View style={styles.winRightCol}>{previewCard}</View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {playerCard}
+                  {formCard}
+                  {previewCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
                   label="取消"
                   onPress={() => setPanel(null)}
-                  selected={false}
-                  style={styles.half}
+                  style={{ flex: 1 }}
+                />
+                <Action
+                  label="確認調分"
+                  primary
+                  onPress={confirmAdjust}
+                  disabled={!adjustReady}
+                  style={{ flex: 1.5 }}
                 />
               </View>
             </View>
@@ -3046,7 +3342,12 @@ export default function SessionScreen() {
         return (
           <Popup
             contentKey={popupKey}
-            wide={popupKey === "win" || popupKey === "swap" || popupKey === "rules"}
+            wide={
+              popupKey === "win" ||
+              popupKey === "swap" ||
+              popupKey === "rules" ||
+              popupKey === "adjust"
+            }
             reduceMotion={reduceMotion}
             onClose={onClosePopup}
           >
@@ -4214,5 +4515,11 @@ const styles = StyleSheet.create({
   rulesSelfDrawCell: {
     color: palette.primary,
     fontWeight: "700",
+  },
+  adjustFieldGroup: {
+    gap: 6,
+  },
+  adjustValueNum: {
+    fontVariant: ["tabular-nums"],
   },
 });
