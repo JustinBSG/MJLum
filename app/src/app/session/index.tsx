@@ -130,6 +130,7 @@ const WIDE_POPUP_KEYS = new Set<string>([
   "adjust",
   "roster",
   "revise",
+  "life",
 ]);
 
 const COMPASS_WINDS = [
@@ -987,6 +988,7 @@ export default function SessionScreen() {
           popupBody = (
             <LifePopup
               session={session}
+              isWideLandscape={isWideLandscape}
               onPersist={persistAndClose}
               onArchive={archiveAndLeave}
               onClose={() => setPanel(null)}

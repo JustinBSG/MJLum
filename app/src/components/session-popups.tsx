@@ -20,8 +20,11 @@ import {
 import {
   ArrowLeftRight,
   ArrowRight,
+  Ban,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Pause,
   Plus,
   type LucideIcon,
 } from "lucide-react-native";
@@ -49,11 +52,13 @@ import {
   compassWindForSeat,
   completeSession,
   formatBalance,
+  formatStartDate,
   nextDealerId,
   pauseSession,
   removePlayer,
   renamePlayer,
   selectDealer,
+  sessionStatusLabel,
   setSessionTitle,
   substitute,
   swapSeats,
@@ -2224,73 +2229,198 @@ export function DealerPopup({
 
 export function LifePopup({
   session,
+  isWideLandscape,
   onPersist,
   onArchive,
   onClose,
 }: {
   session: Session;
+  isWideLandscape: boolean;
   onPersist: (next: Session, closeModal?: boolean) => Promise<void>;
   onArchive: (finalized: Session) => Promise<void>;
   onClose: () => void;
 }) {
   const theme = useTheme();
   const [title, setTitle] = useState(session.title ?? "");
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  return (
-    <View style={s.panel}>
-      <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
-        牌局
+  const trimmedTitle = title.trim();
+  const currentTitle = (session.title ?? "").trim();
+  const titleChanged = trimmedTitle !== currentTitle;
+  const poolLeft = !Score.fromString(session.pool).equals(ZERO_SCORE);
+
+  function saveTitle() {
+    if (!titleChanged) return;
+    void onPersist(setSessionTitle(session, title), false);
+    setSaved(true);
+    setError(null);
+  }
+
+  const nameCard = (
+    <SectionCard
+      title="1 · 牌局名稱"
+      badge={
+        <StatusPill
+          label={saved ? "已儲存" : titleChanged ? "未儲存" : "現有名稱"}
+          active={saved || titleChanged}
+        />
+      }
+    >
+      <View style={s.addRow}>
+        <TextInput
+          accessibilityLabel="牌局名稱"
+          accessibilityLanguage={APP_LOCALE}
+          onChangeText={(value) => {
+            setTitle(value);
+            setSaved(false);
+            setError(null);
+          }}
+          onSubmitEditing={saveTitle}
+          returnKeyType="done"
+          placeholder="例如：週末四圈、老友局"
+          placeholderTextColor={theme.textSecondary}
+          style={[s.input, s.addInput, { color: theme.text }]}
+          value={title}
+        />
+        <Action
+          label="儲存名稱"
+          primary
+          disabled={!titleChanged}
+          onPress={saveTitle}
+          style={s.addButton}
+        />
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        留空即使用開局日期作為名稱，並同步顯示於牌局紀錄。
       </ThemedText>
+    </SectionCard>
+  );
+
+  const summaryCard = (
+    <SectionCard title="牌局概覽">
+      <View style={s.metricGrid}>
+        <View style={s.metricBox}>
+          <ThemedText style={s.metricLabel}>狀態</ThemedText>
+          <ThemedText numberOfLines={1} style={s.metricValue}>
+            {sessionStatusLabel(session.status)}
+          </ThemedText>
+        </View>
+        <View style={s.metricBox}>
+          <ThemedText style={s.metricLabel}>已打手數</ThemedText>
+          <ThemedText numberOfLines={1} style={s.metricValue}>
+            {`第 ${session.handCount} 手`}
+          </ThemedText>
+        </View>
+        <View style={s.metricBox}>
+          <ThemedText style={s.metricLabel}>玩家人數</ThemedText>
+          <ThemedText numberOfLines={1} style={s.metricValue}>
+            {`${session.players.length} 位`}
+          </ThemedText>
+        </View>
+        <View style={s.metricBox}>
+          <ThemedText style={s.metricLabel}>彩池餘額</ThemedText>
+          <ThemedText numberOfLines={1} style={s.metricValue}>
+            {session.rules.jackpotEnabled
+              ? formatBalance(session.pool)
+              : "未啟用"}
+          </ThemedText>
+        </View>
+      </View>
+    </SectionCard>
+  );
+
+  const actionsCard = (
+    <SectionCard
+      title="2 · 牌局狀態"
+      badge={
+        <StatusPill
+          label={poolLeft ? "彩池未清" : "可結束"}
+          active={!poolLeft}
+        />
+      }
+    >
       {error ? (
-        <ThemedText style={{ color: palette.negative }} accessibilityLanguage={APP_LOCALE}>
-          {error}
-        </ThemedText>
+        <View style={s.reviseErrorBox}>
+          <ThemedText
+            type="small"
+            style={{ color: palette.negative, fontWeight: "600" }}
+            accessibilityLanguage={APP_LOCALE}
+          >
+            {error}
+          </ThemedText>
+        </View>
+      ) : poolLeft ? (
+        <View style={s.warningBox}>
+          <ThemedText
+            type="small"
+            style={{ color: palette.orangeText, fontWeight: "600" }}
+            accessibilityLanguage={APP_LOCALE}
+          >
+            {`尚有彩池 ${formatBalance(session.pool)} 未分配，完成牌局前請先處理彩池。`}
+          </ThemedText>
+        </View>
       ) : null}
-      <TextInput
-        accessibilityLabel="牌局名稱"
-        accessibilityLanguage={APP_LOCALE}
-        onChangeText={setTitle}
-        placeholder="牌局名稱"
-        placeholderTextColor={theme.textSecondary}
-        style={[s.input, { color: theme.text }]}
-        value={title}
-      />
-      <Choice
-        label="儲存名稱"
-        onPress={() => {
-          void onPersist(setSessionTitle(session, title), false);
-        }}
-        selected={false}
-      />
-      <Choice
-        label="暫停"
-        onPress={() => {
-          void onPersist(pauseSession(session), true);
-        }}
-        selected={false}
-      />
-      <Choice
-        label="完成"
-        onPress={() => {
-          const next = completeSession(session);
-          if (next === session) {
-            setError("彩池尚未分配");
-            return;
-          }
-          void onArchive(next);
-        }}
-        selected={false}
-      />
-      <Action
-        label="作廢"
-        destructive
-        onPress={() => {
-          void onArchive(voidSession(session));
-        }}
-      />
-      <Choice label="取消" onPress={onClose} selected={false} />
-    </View>
+      <View style={s.lifeActionGroup}>
+        <Action
+          label="暫停"
+          icon={Pause}
+          onPress={() => {
+            void onPersist(pauseSession(session), true);
+          }}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          暫時休戰，保留現時分數同進度，隨時可以繼續。
+        </ThemedText>
+      </View>
+      <View style={s.divider} />
+      <View style={s.lifeActionGroup}>
+        <Action
+          label="完成"
+          icon={CheckCircle2}
+          primary
+          onPress={() => {
+            const next = completeSession(session);
+            if (next === session) {
+              setError("彩池尚未分配");
+              return;
+            }
+            void onArchive(next);
+          }}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          正式結束此牌局並歸檔到牌局紀錄。
+        </ThemedText>
+      </View>
+      <View style={s.divider} />
+      <View style={s.lifeActionGroup}>
+        <Action
+          label="作廢"
+          icon={Ban}
+          destructive
+          onPress={() => {
+            void onArchive(voidSession(session));
+          }}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          標記為作廢並歸檔，之後不能再繼續此牌局。
+        </ThemedText>
+      </View>
+    </SectionCard>
+  );
+
+  return (
+    <PopupShell
+      title="牌局管理"
+      subtitle={`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${session.rules.name}`}
+      badge={sessionStatusLabel(session.status)}
+      isWideLandscape={isWideLandscape}
+      leftStyle={s.equalCol}
+      rightStyle={s.equalCol}
+      left={<>{nameCard}{summaryCard}</>}
+      right={actionsCard}
+      footer={<Action label="關閉" onPress={onClose} style={{ flex: 1 }} />}
+    />
   );
 }
 
@@ -2815,5 +2945,6 @@ const s = StyleSheet.create({
     paddingVertical: 10,
   },
   reviseDiffRight: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  lifeActionGroup: { gap: 6 },
 });
 
