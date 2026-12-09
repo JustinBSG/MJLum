@@ -339,6 +339,8 @@ export default function SessionScreen() {
       return;
     }
     setLifeError(null);
+    setReviseId(null);
+    setReviseFan("");
     setPanel(null);
     await persist(revised.session);
   }
@@ -425,6 +427,20 @@ export default function SessionScreen() {
     setSwapA(null);
     setSwapB(null);
     setPanel("roster");
+  }
+
+  function openRevise() {
+    setLifeError(null);
+    const latestWin = [...(session?.ledger ?? [])]
+      .reverse()
+      .find((entry) => entry.action?.type === "win");
+    setReviseId(latestWin?.id ?? null);
+    setReviseFan(
+      latestWin?.action?.type === "win"
+        ? String(latestWin.action.input.fan)
+        : "",
+    );
+    setPanel("revise");
   }
 
   function openWin() {
@@ -1273,7 +1289,7 @@ export default function SessionScreen() {
                 ) : null}
                 <Choice
                   label="修改記錄"
-                  onPress={() => setPanel("revise")}
+                  onPress={openRevise}
                   selected={false}
                 />
                 <Choice
@@ -3549,57 +3565,467 @@ export default function SessionScreen() {
           );
         } else if (panel === "revise") {
           popupKey = "revise";
-          popupBody = (
-            <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
-                修改記錄
-              </ThemedText>
-              {lifeError ? (
-                <ThemedText
-                  style={{ color: palette.negative }}
-                  accessibilityLanguage={APP_LOCALE}
-                >
-                  {lifeError}
+          const winEntriesCount = session.ledger.filter(
+            (entry) => entry.action?.type === "win",
+          ).length;
+          const selectedEntry = reviseId
+            ? (session.ledger.find((entry) => entry.id === reviseId) ?? null)
+            : null;
+          const selectedWinAction =
+            selectedEntry?.action?.type === "win" ? selectedEntry.action : null;
+          const selectedEntryRules = selectedEntry?.rules ?? session.rules;
+          const originalFan = selectedWinAction
+            ? selectedWinAction.input.fan
+            : null;
+          const parsedFan = readFan(reviseFan);
+          const fanChanged =
+            originalFan !== null &&
+            parsedFan !== null &&
+            parsedFan !== originalFan;
+          const reviseResult =
+            selectedEntry &&
+            selectedWinAction &&
+            parsedFan !== null &&
+            fanChanged
+              ? reviseEntry(session, selectedEntry.id, {
+                  type: "win",
+                  input: { ...selectedWinAction.input, fan: parsedFan },
+                })
+              : null;
+          const reviseError =
+            lifeError ??
+            (reviseResult && "error" in reviseResult
+              ? reviseResult.error
+              : null);
+          const revisedSession =
+            reviseResult && "session" in reviseResult
+              ? reviseResult.session
+              : null;
+          const revisedDiffs = revisedSession
+            ? revisedSession.players.flatMap((afterPlayer) => {
+                const beforePlayer = session.players.find(
+                  (p) => p.id === afterPlayer.id,
+                );
+                const beforeScore = Score.fromString(
+                  beforePlayer?.balance ?? "0",
+                );
+                const afterScore = Score.fromString(afterPlayer.balance);
+                const diffScore = afterScore.subtract(beforeScore);
+                if (diffScore.equals(Score.fromString("0"))) return [];
+                const sign = diffScore.compare(Score.fromString("0"));
+                return [
+                  {
+                    id: afterPlayer.id,
+                    name: afterPlayer.name,
+                    diff: diffScore.toExact(),
+                    after: afterPlayer.balance,
+                    sign,
+                  },
+                ];
+              })
+            : [];
+          const reviseReady = revisedSession !== null && !reviseError;
+
+          const recordListCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  1 · 選擇食糊記錄
                 </ThemedText>
-              ) : null}
-              {session.ledger.map((entry) => (
-                <Choice
-                  key={entry.id}
-                  label={entry.label}
-                  onPress={() => {
-                    setReviseId(entry.id);
-                    setReviseFan(
-                      entry.action?.type === "win"
-                        ? String(entry.action.input.fan)
-                        : "",
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {`共 ${session.ledger.length} 筆`}
+                  </ThemedText>
+                </View>
+              </View>
+              {session.ledger.length === 0 || winEntriesCount === 0 ? (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  style={styles.emptyReserve}
+                >
+                  暫時未有可修改嘅食糊記錄。
+                </ThemedText>
+              ) : (
+                <ScrollView
+                  nestedScrollEnabled
+                  style={[
+                    styles.reviseListScroll,
+                    isWideLandscape && styles.reviseListScrollLandscape,
+                  ]}
+                  contentContainerStyle={styles.reviseListContent}
+                >
+                  {[...session.ledger].reverse().map((entry, reverseIndex) => {
+                    const entryNumber = session.ledger.length - reverseIndex;
+                    const winAction =
+                      entry.action?.type === "win" ? entry.action : null;
+                    const isWin = winAction !== null;
+                    const active = reviseId === entry.id;
+                    return (
+                      <Pressable
+                        key={entry.id}
+                        disabled={!isWin}
+                        accessibilityRole="button"
+                        accessibilityLabel={entry.label}
+                        accessibilityState={{
+                          selected: active,
+                          disabled: !isWin,
+                        }}
+                        onPress={() => {
+                          setReviseId(entry.id);
+                          setReviseFan(
+                            winAction ? String(winAction.input.fan) : "",
+                          );
+                          setLifeError(null);
+                        }}
+                        style={({ pressed }) => [
+                          styles.reviseRow,
+                          active && styles.winChipSelected,
+                          !isWin && styles.reviseRowDisabled,
+                          pressed && isWin && { opacity: 0.75 },
+                        ]}
+                      >
+                        <ThemedText style={styles.reviseIndexText}>
+                          {`#${entryNumber}`}
+                        </ThemedText>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            active && styles.winChipTextSelected,
+                            { flex: 1 },
+                          ]}
+                        >
+                          {entry.label}
+                        </ThemedText>
+                        {winAction ? (
+                          <View style={styles.winBadge}>
+                            <ThemedText
+                              style={{
+                                fontSize: 12,
+                                lineHeight: 16,
+                                fontWeight: "700",
+                                color: palette.primary,
+                              }}
+                            >
+                              {`${winAction.input.fan}番`}
+                            </ThemedText>
+                          </View>
+                        ) : (
+                          <View style={styles.swapStatusMuted}>
+                            <ThemedText
+                              style={{
+                                fontSize: 12,
+                                lineHeight: 16,
+                                fontWeight: "700",
+                                color: palette.muted,
+                              }}
+                            >
+                              不可改
+                            </ThemedText>
+                          </View>
+                        )}
+                      </Pressable>
                     );
+                  })}
+                </ScrollView>
+              )}
+            </View>
+          );
+
+          const fanEditCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  2 · 新番數
+                </ThemedText>
+                {originalFan !== null ? (
+                  <View style={styles.winBadge}>
+                    <ThemedText
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontWeight: "700",
+                        color: palette.primary,
+                      }}
+                    >
+                      {`原為 ${originalFan}番`}
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.winFanGrid}>
+                {selectedEntryRules.rows
+                  .filter(
+                    (row) =>
+                      row.fan >= selectedEntryRules.minFan &&
+                      row.fan <= selectedEntryRules.maxFan,
+                  )
+                  .map((row) => {
+                    const active = parsedFan === row.fan;
+                    return (
+                      <Pressable
+                        key={row.fan}
+                        disabled={selectedWinAction === null}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${row.fan}番`}
+                        accessibilityState={{
+                          selected: active,
+                          disabled: selectedWinAction === null,
+                        }}
+                        onPress={() => {
+                          setReviseFan(String(row.fan));
+                          setLifeError(null);
+                        }}
+                        style={({ pressed }) => [
+                          styles.winFanChip,
+                          active && styles.winChipSelected,
+                          selectedWinAction === null && { opacity: 0.45 },
+                          pressed &&
+                            selectedWinAction !== null && { opacity: 0.75 },
+                        ]}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.winFanText,
+                            active && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {`${row.fan}番`}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+              </View>
+              <View style={styles.winDivider} />
+              <View style={styles.adjustFieldGroup}>
+                <ThemedText style={styles.swapAddLabel}>手動輸入番數</ThemedText>
+                <TextInput
+                  accessibilityLabel="番數"
+                  accessibilityLanguage={APP_LOCALE}
+                  editable={selectedWinAction !== null}
+                  keyboardType="number-pad"
+                  onChangeText={(text) => {
+                    setReviseFan(text);
                     setLifeError(null);
                   }}
-                  selected={reviseId === entry.id}
+                  placeholder={
+                    selectedWinAction ? "輸入新番數" : "請先揀一筆食糊記錄"
+                  }
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.input,
+                    selectedWinAction === null && { opacity: 0.55 },
+                    { color: theme.text },
+                  ]}
+                  value={reviseFan}
                 />
-              ))}
-              <TextInput
-                accessibilityLabel="番數"
-                accessibilityLanguage={APP_LOCALE}
-                keyboardType="number-pad"
-                onChangeText={setReviseFan}
-                placeholder="番數"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text }]}
-                value={reviseFan}
-              />
-              <View style={styles.decision}>
-                <Choice
-                  label="確定"
-                  onPress={confirmRevise}
-                  selected={false}
-                  style={styles.half}
-                />
-                <Choice
+              </View>
+            </View>
+          );
+
+          const previewCard = (
+            <View style={styles.winPreviewCard} accessibilityLiveRegion="polite">
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>重算預覽</ThemedText>
+                <View
+                  style={reviseReady ? styles.winBadge : styles.swapStatusMuted}
+                >
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: reviseReady ? palette.primary : palette.muted,
+                    }}
+                  >
+                    {reviseReady ? "可以重算" : "未變更"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.swapTransferRow}>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    originalFan !== null && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    原番數
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      styles.adjustValueNum,
+                      originalFan === null && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {originalFan !== null ? `${originalFan}番` : "未選擇"}
+                  </ThemedText>
+                </View>
+                <View
+                  style={[
+                    styles.swapArrowCircle,
+                    reviseReady && styles.swapArrowCircleReady,
+                  ]}
+                >
+                  <ArrowRight
+                    size={16}
+                    color={reviseReady ? "#FFFFFF" : palette.muted}
+                    aria-hidden
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    fanChanged && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    新番數
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      styles.adjustValueNum,
+                      parsedFan === null && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {parsedFan !== null ? `${parsedFan}番` : "—"}
+                  </ThemedText>
+                </View>
+              </View>
+              {reviseError ? (
+                <View style={styles.reviseErrorBox}>
+                  <ThemedText
+                    type="small"
+                    style={{ color: palette.negative, fontWeight: "600" }}
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    {reviseError}
+                  </ThemedText>
+                </View>
+              ) : revisedSession ? (
+                <>
+                  <View style={styles.winDivider} />
+                  {revisedDiffs.length > 0 ? (
+                    <View style={styles.winDeltaList}>
+                      {revisedDiffs.map((item) => (
+                        <View key={item.id} style={styles.winDeltaRow}>
+                          <ThemedText style={{ fontWeight: "600" }}>
+                            {item.name}
+                          </ThemedText>
+                          <View style={styles.reviseDiffRight}>
+                            <ThemedText
+                              style={[
+                                styles.winDeltaAmount,
+                                {
+                                  color:
+                                    item.sign > 0
+                                      ? palette.positive
+                                      : palette.negative,
+                                },
+                              ]}
+                            >
+                              {formatBalance(item.diff)}
+                            </ThemedText>
+                            <ThemedText
+                              type="small"
+                              themeColor="textSecondary"
+                              style={styles.adjustValueNum}
+                            >
+                              {`→ ${formatBalance(item.after)}`}
+                            </ThemedText>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      所有玩家總分維持不變。
+                    </ThemedText>
+                  )}
+                </>
+              ) : (
+                <>
+                  <View style={styles.winDivider} />
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    揀一筆食糊記錄並選擇新番數，系統會自動重算該手及之後嘅記錄。
+                  </ThemedText>
+                </>
+              )}
+            </View>
+          );
+
+          popupBody = (
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText
+                    type="subtitle"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    修改記錄
+                  </ThemedText>
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    修改過往食糊番數，自動重算之後所有分數
+                  </ThemedText>
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText
+                    type="smallBold"
+                    style={{ color: palette.primary }}
+                  >
+                    {`${winEntriesCount} 筆可改`}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.winLeftCol}>{recordListCard}</View>
+                  <View style={styles.winRightCol}>
+                    {fanEditCard}
+                    {previewCard}
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {recordListCard}
+                  {fanEditCard}
+                  {previewCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
                   label="取消"
                   onPress={() => setPanel(null)}
-                  selected={false}
-                  style={styles.half}
+                  style={{ flex: 1 }}
+                />
+                <Action
+                  label="確認修改"
+                  primary
+                  onPress={confirmRevise}
+                  disabled={!reviseReady}
+                  style={{ flex: 1.5 }}
                 />
               </View>
             </View>
@@ -3726,7 +4152,8 @@ export default function SessionScreen() {
               popupKey === "swap" ||
               popupKey === "rules" ||
               popupKey === "adjust" ||
-              popupKey === "roster"
+              popupKey === "roster" ||
+              popupKey === "revise"
             }
             reduceMotion={reduceMotion}
             onClose={onClosePopup}
@@ -4917,5 +5344,50 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: "700",
     color: palette.negative,
+  },
+  reviseListScroll: {
+    maxHeight: 240,
+  },
+  reviseListScrollLandscape: {
+    maxHeight: 400,
+  },
+  reviseListContent: {
+    gap: 8,
+  },
+  reviseRow: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    borderWidth: 1,
+    borderColor: "transparent",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  reviseRowDisabled: {
+    opacity: 0.48,
+  },
+  reviseIndexText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: palette.muted,
+    minWidth: 26,
+  },
+  reviseErrorBox: {
+    backgroundColor: palette.negativeTint,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  reviseDiffRight: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
   },
 });
