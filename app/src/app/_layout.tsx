@@ -34,7 +34,7 @@ export default function RootLayout() {
                 headerShown: false,
                 title: ui.appName,
                 gestureEnabled: true,
-                fullScreenGestureEnabled: true,
+                fullScreenGestureEnabled: false,
               }}
             />
           </AppFrame>

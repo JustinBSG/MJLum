@@ -3,7 +3,7 @@ import { FanRange } from "@/components/fan-range";
 import { NumberField as TextInput } from "@/components/number-field";
 import { GlassBackButton } from "@/components/glass-surface";
 import { GroupedCard, Action, palette, SectionHeader } from "@/components/table-ui";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -42,6 +42,7 @@ type Prompt = "save" | "abandon" | "delete" | "duplicate" | null;
 
 export default function EditRuleSetupScreen() {
   const theme = useTheme();
+  const navigation = useNavigation();
   const { isWideLandscape } = useIPadLayout();
   const params = useLocalSearchParams<{
     kind?: string | string[];
@@ -58,7 +59,17 @@ export default function EditRuleSetupScreen() {
   const [prompt, setPrompt] = useState<Prompt>(null);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [draggingRange, setDraggingRange] = useState(false);
   const drafts = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    const parent = navigation.getParent();
+    if (!parent) return;
+    parent.setOptions({ gestureEnabled: false, fullScreenGestureEnabled: false });
+    return () => {
+      parent.setOptions({ gestureEnabled: true, fullScreenGestureEnabled: false });
+    };
+  }, [navigation]);
 
   if (storedKey !== draftKey) {
     setStoredKey(draftKey);
@@ -205,6 +216,7 @@ export default function EditRuleSetupScreen() {
         options={{
           title: "玩法設定",
           gestureEnabled: false,
+          fullScreenGestureEnabled: false,
           headerLeft: () => (
             <Pressable
               accessibilityRole="button"
@@ -235,6 +247,7 @@ export default function EditRuleSetupScreen() {
         <ThemedText style={styles.missing}>未有自訂玩法</ThemedText>
       ) : (
         <ScrollView
+          scrollEnabled={!draggingRange}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={[
             styles.content,
@@ -296,6 +309,7 @@ export default function EditRuleSetupScreen() {
                   min={setup.minFan}
                   max={setup.maxFan}
                   onChange={(min, max) => setSetup(setFanRange(setup, min, max))}
+                  onDragChange={setDraggingRange}
                 />
 
                 <SectionHeader title="計分與莊家" />

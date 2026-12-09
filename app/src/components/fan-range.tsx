@@ -6,10 +6,12 @@ export function FanRange({
   min,
   max,
   onChange,
+  onDragChange,
 }: {
   min: number;
   max: number;
   onChange: (min: number, max: number) => void;
+  onDragChange?: (dragging: boolean) => void;
 }) {
   const [width, setWidth] = useState(1);
   const [extent, setExtent] = useState(13);
@@ -56,6 +58,7 @@ export function FanRange({
           limit={limit}
           usable={usable}
           onValue={(v) => update("min", v)}
+          onDragChange={onDragChange}
         />
         <Handle
           label="滿糊"
@@ -64,6 +67,7 @@ export function FanRange({
           limit={limit}
           usable={usable}
           onValue={(v) => update("max", v)}
+          onDragChange={onDragChange}
         />
       </View>
       <ThemedText type="small" themeColor="textSecondary">
@@ -92,6 +96,7 @@ function Handle({
   limit,
   usable,
   onValue,
+  onDragChange,
 }: {
   label: string;
   value: number;
@@ -99,11 +104,13 @@ function Handle({
   limit: number;
   usable: number;
   onValue: (v: number) => void;
+  onDragChange?: (dragging: boolean) => void;
 }) {
-  const latest = useRef({ value, limit, usable, onValue });
+  const latest = useRef({ value, limit, usable, onValue, onDragChange });
   useEffect(() => {
-    latest.current = { value, limit, usable, onValue };
-  }, [value, limit, usable, onValue]);
+    latest.current = { value, limit, usable, onValue, onDragChange };
+  }, [value, limit, usable, onValue, onDragChange]);
+  useEffect(() => () => latest.current.onDragChange?.(false), []);
   const base = useRef(value);
   // PanResponder invokes these callbacks only during gestures, after render.
   // Keep one responder for the entire drag while reading the latest bounds.
@@ -112,16 +119,22 @@ function Handle({
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
         onPanResponderGrant: () => {
           base.current = latest.current.value;
+          latest.current.onDragChange?.(true);
         },
         onPanResponderMove: (_, g) =>
           latest.current.onValue(
             base.current +
               (g.dx / latest.current.usable) * latest.current.limit,
           ),
+        onPanResponderRelease: () => latest.current.onDragChange?.(false),
+        onPanResponderTerminate: () => latest.current.onDragChange?.(false),
         onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
       }),
     [],
   );
