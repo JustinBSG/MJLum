@@ -10,7 +10,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
-import { useIPadLayout } from "@/hooks/use-ipad-layout";
+import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import { useTheme } from "@/hooks/use-theme";
 import { useRuleRepository } from "@/rules/repository";
 import { useSessionRepository } from "@/session/repository";
@@ -595,7 +595,13 @@ function PromptBar({
   destructive?: boolean;
 }) {
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={onCancel}>
+    <Modal
+      transparent
+      animationType="fade"
+      visible
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
+      onRequestClose={onCancel}
+    >
       <View style={styles.overlay}>
         <Pressable
           accessibilityRole="button"

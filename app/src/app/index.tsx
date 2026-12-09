@@ -13,7 +13,7 @@ import {
 import { Action, GroupedCard, MenuRow, palette } from "@/components/table-ui";
 
 import { ThemedText } from "@/components/themed-text";
-import { useIPadLayout } from "@/hooks/use-ipad-layout";
+import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 
 import { ui } from "@/locale";
 import { useRuleRepository } from "@/rules/repository";
@@ -174,6 +174,7 @@ export default function HomeScreen() {
         visible={clearPrompt}
         transparent
         animationType="fade"
+        supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
         onRequestClose={() => setClearPrompt(false)}
       >
         <View style={styles.modalOverlay}>

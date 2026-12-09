@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Delete } from "lucide-react-native";
+import { MODAL_SUPPORTED_ORIENTATIONS } from "@/hooks/use-ipad-layout";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -72,6 +73,7 @@ export function NumberField(props: TextInputProps) {
         visible={open}
         transparent
         animationType="none"
+        supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
         onRequestClose={() => setOpen(false)}
         onDismiss={() => trigger.current?.focus()}
       >

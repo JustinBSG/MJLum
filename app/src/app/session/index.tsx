@@ -39,7 +39,7 @@ import {
   Undo2,
   X,
 } from "lucide-react-native";
-import { useIPadLayout } from "@/hooks/use-ipad-layout";
+import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import {
   GlassBackButton,
   GlassPillButton,
@@ -2411,7 +2411,13 @@ function Popup({
   const overflows = contentHeight > maxHeight;
   const height = contentHeight > 0 ? Math.min(contentHeight, maxHeight) : undefined;
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
+    <Modal
+      transparent
+      animationType="fade"
+      visible
+      supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
+      onRequestClose={onClose}
+    >
       <View style={styles.popupOverlay}>
         <Pressable
           accessibilityRole="button"
