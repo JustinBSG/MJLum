@@ -10,12 +10,12 @@ MJLum runs on one device at the table, stores records locally, and requires no a
 
 | Item | Value |
 |---|---|
-| App version | `1.1.0` |
-| Release / native build | `1` / `6` |
-| Git tag | [`v1.1.0`](https://github.com/JustinBSG/MJLum/tree/v1.1.0) |
-| Target platforms | iOS and Android |
+| App version | `1.2.0` |
+| Release / native build | `1` / `7` |
+| Git tag | [`v1.2.0`](https://github.com/JustinBSG/MJLum/tree/v1.2.0) |
+| Target platforms | iOS, iPadOS, and Android |
 
-See the [release notes](docs/releases/v1.1.0.md) for the release scope and validation record. This is a source-code release; signed installers and app-store distribution are separate steps.
+See the [release notes](docs/releases/v1.2.0.md) for the release scope and validation record. This is a source-code release; signed installers and app-store distribution are separate steps.
 
 ## Features
 
@@ -25,7 +25,7 @@ See the [release notes](docs/releases/v1.1.0.md) for the release scope and valid
 - **Live scores and progress:** large balance displays, dealer indicators, prevailing-wind or hand-count views, and confirmation dialogs for draws and undo.
 - **History and settlement:** locally saved sessions, event and score tables, undo/redo, supported record edits, net balances, and unallocated Jackpot funds. Settlement does not generate transfer pairings.
 - **Statistics and utilities:** player counts and rates, titles, radar charts, and animated rolls of one to nine dice with reduced-motion support.
-- **Table-friendly interface:** large touch targets, clear selection states, a light theme, and an original Mahjong-tile mascot and loading screen.
+- **Table-friendly interface:** large touch targets, responsive phone and landscape iPadOS layouts, a light theme, and an original Mahjong-tile mascot and loading screen.
 
 Scoring follows the documented product rules. Unsupported combinations remain blocked rather than receiving an assumed formula. See the [scoring and session guide](docs/guide.md) for details.
 
@@ -65,7 +65,7 @@ npx tsc --noEmit
 npm test
 ```
 
-The release passed lint, TypeScript, 103 automated tests, and production bundle exports for iOS and Android.
+The release passed lint, TypeScript, 115 automated tests, and production bundle exports for iOS and Android.
 
 | Location | Purpose |
 |---|---|
@@ -84,7 +84,7 @@ iOS and Android persist records locally. The web version is an interface preview
 | Document | Contents |
 |---|---|
 | [Documentation index](docs/README.md) | Product scope and document map |
-| [Release notes](docs/releases/v1.1.0.md) | Version 1.1.0 |
+| [Release notes](docs/releases/v1.2.0.md) | Version 1.2.0 |
 | [Version 2 plan](docs/releases/v2.0.0.md) | Planned web game rooms; not implemented |
 | [Standalone installation](docs/deployment.md) | Android APK, free iPhone signing, EAS distribution, offline checks, and troubleshooting |
 | [Product and scoring guide](docs/guide.md) | Scoring rules, session behavior, and evidence behind decisions |
