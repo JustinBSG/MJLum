@@ -40,6 +40,7 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  ArrowLeftRight,
 } from "lucide-react-native";
 import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import {
@@ -416,6 +417,14 @@ export default function SessionScreen() {
     setAdjustText("");
     setAdjustNote("");
     setPanel("adjust");
+  }
+
+  function openRoster() {
+    setRosterPlayerId(null);
+    setRosterName("");
+    setSwapA(null);
+    setSwapB(null);
+    setPanel("roster");
   }
 
   function openWin() {
@@ -1247,7 +1256,7 @@ export default function SessionScreen() {
                 />
                 <Choice
                   label="玩家"
-                  onPress={() => setPanel("roster")}
+                  onPress={openRoster}
                   selected={false}
                 />
                 <Choice
@@ -2932,123 +2941,493 @@ export default function SessionScreen() {
           );
         } else if (panel === "roster") {
           popupKey = "roster";
-          popupBody = (
-            <View style={styles.panel}>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
-                玩家
-              </ThemedText>
-              {session.players.map((player) => (
-                <Choice
-                  key={player.id}
-                  label={`${player.name}${canRemovePlayer(session, player.id) ? " · 可移除" : ""}`}
-                  onPress={() => {
-                    const deselect = rosterPlayerId === player.id;
-                    setRosterPlayerId(deselect ? null : player.id);
-                    setRosterName(deselect ? "" : player.name);
-                  }}
-                  selected={rosterPlayerId === player.id}
-                />
-              ))}
-              <TextInput
-                accessibilityLabel="玩家名稱"
-                accessibilityLanguage={APP_LOCALE}
-                onChangeText={setRosterName}
-                placeholder="玩家名稱"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text }]}
-                value={rosterName}
-              />
-              <View style={styles.row}>
-                <Choice
-                  label="改名"
-                  disabled={rosterPlayerId === null || rosterName.trim() === ""}
-                  onPress={() => {
-                    if (!rosterPlayerId) return;
-                    const next = renamePlayer(
-                      session,
-                      rosterPlayerId,
-                      rosterName,
-                    );
-                    if (next !== session) persist(next);
-                  }}
-                  selected={false}
-                />
-                <Action
-                  label="移除"
-                  destructive
-                  disabled={
-                    rosterPlayerId === null ||
-                    !canRemovePlayer(session, rosterPlayerId)
-                  }
-                  onPress={() => {
-                    if (!rosterPlayerId) return;
-                    const next = removePlayer(session, rosterPlayerId);
-                    if (next === session) return;
-                    setRosterPlayerId(null);
-                    persist(next);
-                  }}
-                />
-              </View>
-              <ThemedText type="subtitle" accessibilityLanguage={APP_LOCALE}>
-                換位
-              </ThemedText>
-              {session.seats.map((seat) => {
-                const player = session.players.find(
-                  (item) => item.id === seat.playerId,
-                );
-                return (
-                  <Choice
-                    key={seat.index}
-                    label={`${seat.index + 1} ${player?.name ?? ""}`}
-                    onPress={() => {
-                      if (swapA === seat.index) {
-                        setSwapA(swapB);
-                        setSwapB(null);
-                        return;
-                      }
-                      if (swapB === seat.index) {
-                        setSwapB(null);
-                        return;
-                      }
-                      if (
-                        swapA === null ||
-                        (swapA !== null && swapB !== null)
-                      ) {
-                        setSwapA(seat.index);
-                        setSwapB(null);
-                        return;
-                      }
-                      setSwapB(seat.index);
-                    }}
-                    selected={swapA === seat.index || swapB === seat.index}
-                  />
-                );
-              })}
-              {swapA !== null && swapB !== null ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  {`過莊會到 ${session.players.find((player) => player.id === nextDealerId(swapSeats(session, swapA, swapB)))?.name ?? ""}`}
+          const selectedRosterPlayer = rosterPlayerId
+            ? (session.players.find((p) => p.id === rosterPlayerId) ?? null)
+            : null;
+          const trimmedRosterName = rosterName.trim();
+          const hasDuplicateName =
+            selectedRosterPlayer !== null &&
+            trimmedRosterName !== "" &&
+            session.players.some(
+              (p) =>
+                p.id !== selectedRosterPlayer.id &&
+                p.name === trimmedRosterName,
+            );
+          const canRename =
+            selectedRosterPlayer !== null &&
+            trimmedRosterName !== "" &&
+            trimmedRosterName !== selectedRosterPlayer.name &&
+            [...trimmedRosterName].length <= 40 &&
+            !hasDuplicateName;
+          const selectedRemovable =
+            selectedRosterPlayer !== null &&
+            canRemovePlayer(session, selectedRosterPlayer.id);
+
+          const seatAObj =
+            swapA !== null
+              ? (session.seats.find((s) => s.index === swapA) ?? null)
+              : null;
+          const seatBObj =
+            swapB !== null
+              ? (session.seats.find((s) => s.index === swapB) ?? null)
+              : null;
+          const seatAPlayer = seatAObj
+            ? (session.players.find((p) => p.id === seatAObj.playerId) ?? null)
+            : null;
+          const seatBPlayer = seatBObj
+            ? (session.players.find((p) => p.id === seatBObj.playerId) ?? null)
+            : null;
+          const seatAWind = seatAObj
+            ? compassWindForSeat(session, seatAObj.index)
+            : null;
+          const seatBWind = seatBObj
+            ? compassWindForSeat(session, seatBObj.index)
+            : null;
+          const swapSeatsReady = swapA !== null && swapB !== null;
+          const nextDealerName = swapSeatsReady
+            ? (session.players.find(
+                (p) => p.id === nextDealerId(swapSeats(session, swapA, swapB)),
+              )?.name ?? "")
+            : "";
+
+          const playerManageCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  1 · 玩家名單
                 </ThemedText>
-              ) : null}
-              <View style={styles.decision}>
-                <Choice
-                  label="換位"
-                  disabled={swapA === null || swapB === null}
-                  style={styles.half}
-                  onPress={() => {
-                    if (swapA === null || swapB === null) return;
-                    const next = swapSeats(session, swapA, swapB);
-                    if (next === session) return;
-                    setSwapA(null);
-                    setSwapB(null);
-                    persist(next);
-                  }}
-                  selected={false}
+                <View style={styles.winBadge}>
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: palette.primary,
+                    }}
+                  >
+                    {selectedRosterPlayer
+                      ? `已揀 ${selectedRosterPlayer.name}`
+                      : `${session.players.length} 位`}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.winPlayerGrid}>
+                {session.players.map((player) => {
+                  const seat =
+                    session.seats.find((s) => s.playerId === player.id) ?? null;
+                  const wind = seat
+                    ? compassWindForSeat(session, seat.index)
+                    : null;
+                  const isDealer =
+                    session.rules.trackDealer && player.id === session.dealerId;
+                  const removable = canRemovePlayer(session, player.id);
+                  const active = rosterPlayerId === player.id;
+                  const scoreSign = Score.fromString(player.balance).compare(
+                    Score.fromString("0"),
+                  );
+                  return (
+                    <Pressable
+                      key={player.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${player.name}${removable ? "，可移除" : ""}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        const deselect = rosterPlayerId === player.id;
+                        setRosterPlayerId(deselect ? null : player.id);
+                        setRosterName(deselect ? "" : player.name);
+                      }}
+                      style={({ pressed }) => [
+                        styles.swapSeatChip,
+                        active && styles.winChipSelected,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={styles.swapSeatMeta}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={styles.swapSeatMetaText}
+                        >
+                          {seat
+                            ? `${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`
+                            : "未入座"}
+                        </ThemedText>
+                        {removable ? (
+                          <View style={styles.rosterRemovableTag}>
+                            <ThemedText style={styles.rosterRemovableTagText}>
+                              可移除
+                            </ThemedText>
+                          </View>
+                        ) : isDealer ? (
+                          <View style={styles.swapDealerTag}>
+                            <ThemedText style={styles.swapDealerTagText}>
+                              莊
+                            </ThemedText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={styles.swapSeatMain}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            active && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {player.name}
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.swapBalanceText,
+                            {
+                              color:
+                                scoreSign > 0
+                                  ? palette.positive
+                                  : scoreSign < 0
+                                    ? palette.negative
+                                    : palette.muted,
+                            },
+                          ]}
+                        >
+                          {formatBalance(player.balance)}
+                        </ThemedText>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.winDivider} />
+              <View style={styles.swapAddWrap}>
+                <View style={styles.winSectionHeader}>
+                  <ThemedText style={styles.swapAddLabel}>
+                    改名與移除
+                  </ThemedText>
+                  <ThemedText
+                    type="small"
+                    themeColor={hasDuplicateName ? undefined : "textSecondary"}
+                    style={
+                      hasDuplicateName ? { color: palette.negative } : undefined
+                    }
+                  >
+                    {hasDuplicateName
+                      ? "名稱重複"
+                      : selectedRosterPlayer
+                        ? selectedRemovable
+                          ? "未落場且 0 分，可移除"
+                          : "已落場或有分數，不可移除"
+                        : "先揀一位玩家"}
+                  </ThemedText>
+                </View>
+                <TextInput
+                  accessibilityLabel="玩家名稱"
+                  accessibilityLanguage={APP_LOCALE}
+                  editable={selectedRosterPlayer !== null}
+                  onChangeText={setRosterName}
+                  placeholder={
+                    selectedRosterPlayer
+                      ? "輸入新玩家名稱"
+                      : "請先喺上方揀玩家"
+                  }
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.input,
+                    selectedRosterPlayer === null && { opacity: 0.55 },
+                    { color: theme.text },
+                  ]}
+                  value={rosterName}
                 />
-                <Choice
-                  label="取消"
+                <View style={styles.winFooter}>
+                  <Action
+                    label="改名"
+                    primary
+                    disabled={!canRename}
+                    style={{ flex: 1.3 }}
+                    onPress={() => {
+                      if (!rosterPlayerId) return;
+                      const next = renamePlayer(
+                        session,
+                        rosterPlayerId,
+                        rosterName,
+                      );
+                      if (next !== session) persist(next);
+                    }}
+                  />
+                  <Action
+                    label="移除"
+                    destructive
+                    disabled={!selectedRemovable}
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      if (!rosterPlayerId) return;
+                      const next = removePlayer(session, rosterPlayerId);
+                      if (next === session) return;
+                      setRosterPlayerId(null);
+                      setRosterName("");
+                      persist(next);
+                    }}
+                  />
+                </View>
+              </View>
+            </View>
+          );
+
+          const seatSwapCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  2 · 在座換位
+                </ThemedText>
+                <View
+                  style={
+                    swapSeatsReady ? styles.winBadge : styles.swapStatusMuted
+                  }
+                >
+                  <ThemedText
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                      color: swapSeatsReady ? palette.primary : palette.muted,
+                    }}
+                  >
+                    {swapSeatsReady ? "可以換位" : "揀兩個座位"}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={styles.winPlayerGrid}>
+                {session.seats.map((seat) => {
+                  const player = session.players.find(
+                    (item) => item.id === seat.playerId,
+                  );
+                  const wind = compassWindForSeat(session, seat.index);
+                  const isDealer =
+                    session.rules.trackDealer &&
+                    player?.id === session.dealerId;
+                  const isA = swapA === seat.index;
+                  const isB = swapB === seat.index;
+                  const isSelected = isA || isB;
+                  const scoreSign = player
+                    ? Score.fromString(player.balance).compare(
+                        Score.fromString("0"),
+                      )
+                    : 0;
+                  return (
+                    <Pressable
+                      key={seat.index}
+                      accessibilityRole="button"
+                      accessibilityLabel={`座位 ${seat.index + 1} ${player?.name ?? ""}`}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => {
+                        if (swapA === seat.index) {
+                          setSwapA(swapB);
+                          setSwapB(null);
+                          return;
+                        }
+                        if (swapB === seat.index) {
+                          setSwapB(null);
+                          return;
+                        }
+                        if (
+                          swapA === null ||
+                          (swapA !== null && swapB !== null)
+                        ) {
+                          setSwapA(seat.index);
+                          setSwapB(null);
+                          return;
+                        }
+                        setSwapB(seat.index);
+                      }}
+                      style={({ pressed }) => [
+                        styles.swapSeatChip,
+                        isSelected && styles.winChipSelected,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={styles.swapSeatMeta}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={styles.swapSeatMetaText}
+                        >
+                          {`${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`}
+                        </ThemedText>
+                        {isSelected ? (
+                          <View
+                            style={[
+                              styles.winMiniBadge,
+                              styles.winMiniBadgeActive,
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.winMiniBadgeText,
+                                { color: "#FFFFFF" },
+                              ]}
+                            >
+                              {isA ? "1" : "2"}
+                            </ThemedText>
+                          </View>
+                        ) : isDealer ? (
+                          <View style={styles.swapDealerTag}>
+                            <ThemedText style={styles.swapDealerTagText}>
+                              莊
+                            </ThemedText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={styles.swapSeatMain}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[
+                            styles.winChipText,
+                            isSelected && styles.winChipTextSelected,
+                          ]}
+                        >
+                          {player?.name ?? ""}
+                        </ThemedText>
+                        {player ? (
+                          <ThemedText
+                            style={[
+                              styles.swapBalanceText,
+                              {
+                                color:
+                                  scoreSign > 0
+                                    ? palette.positive
+                                    : scoreSign < 0
+                                      ? palette.negative
+                                      : palette.muted,
+                              },
+                            ]}
+                          >
+                            {formatBalance(player.balance)}
+                          </ThemedText>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.winDivider} />
+              <View style={styles.swapTransferRow}>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    seatAPlayer && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    {`座位 1${seatAObj ? ` · ${seatAWind ? compassLabel(seatAWind) : `座位 ${seatAObj.index + 1}`}` : ""}`}
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      !seatAPlayer && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {seatAPlayer?.name ?? "未選擇"}
+                  </ThemedText>
+                </View>
+                <View
+                  style={[
+                    styles.swapArrowCircle,
+                    swapSeatsReady && styles.swapArrowCircleReady,
+                  ]}
+                >
+                  <ArrowLeftRight
+                    size={16}
+                    color={swapSeatsReady ? "#FFFFFF" : palette.muted}
+                    aria-hidden
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.swapSlotBox,
+                    seatBPlayer && styles.swapSlotFilled,
+                  ]}
+                >
+                  <ThemedText numberOfLines={1} style={styles.swapSlotLabel}>
+                    {`座位 2${seatBObj ? ` · ${seatBWind ? compassLabel(seatBWind) : `座位 ${seatBObj.index + 1}`}` : ""}`}
+                  </ThemedText>
+                  <ThemedText
+                    numberOfLines={1}
+                    style={[
+                      styles.swapSlotName,
+                      !seatBPlayer && styles.swapSlotPlaceholder,
+                    ]}
+                  >
+                    {seatBPlayer?.name ?? "未選擇"}
+                  </ThemedText>
+                </View>
+              </View>
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                accessibilityLanguage={APP_LOCALE}
+              >
+                {swapSeatsReady
+                  ? `換位唔會改動分數、莊家或圈風。${session.rules.trackDealer && nextDealerName ? `過莊會到 ${nextDealerName}。` : ""}`
+                  : "揀兩個在座座位即可對調位置，分數、莊家及圈風保持不變。"}
+              </ThemedText>
+              <Action
+                label="確認換位"
+                primary
+                disabled={!swapSeatsReady}
+                onPress={() => {
+                  if (swapA === null || swapB === null) return;
+                  const next = swapSeats(session, swapA, swapB);
+                  if (next === session) return;
+                  setSwapA(null);
+                  setSwapB(null);
+                  persist(next);
+                }}
+              />
+            </View>
+          );
+
+          popupBody = (
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText
+                    type="subtitle"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    玩家管理
+                  </ThemedText>
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    accessibilityLanguage={APP_LOCALE}
+                  >
+                    改名、移除未落場後備或對調在座位置
+                  </ThemedText>
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText
+                    type="smallBold"
+                    style={{ color: palette.primary }}
+                  >
+                    {`${session.players.length} 位玩家`}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.rosterCol}>{playerManageCard}</View>
+                  <View style={styles.rosterCol}>{seatSwapCard}</View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {playerManageCard}
+                  {seatSwapCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
+                  label="完成"
                   onPress={() => setPanel(null)}
-                  selected={false}
-                  style={styles.half}
+                  style={{ flex: 1 }}
                 />
               </View>
             </View>
@@ -3346,7 +3725,8 @@ export default function SessionScreen() {
               popupKey === "win" ||
               popupKey === "swap" ||
               popupKey === "rules" ||
-              popupKey === "adjust"
+              popupKey === "adjust" ||
+              popupKey === "roster"
             }
             reduceMotion={reduceMotion}
             onClose={onClosePopup}
@@ -4521,5 +4901,21 @@ const styles = StyleSheet.create({
   },
   adjustValueNum: {
     fontVariant: ["tabular-nums"],
+  },
+  rosterCol: {
+    flex: 1,
+    gap: 12,
+  },
+  rosterRemovableTag: {
+    backgroundColor: palette.negativeTint,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  rosterRemovableTagText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "700",
+    color: palette.negative,
   },
 });
