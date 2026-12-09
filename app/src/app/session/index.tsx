@@ -38,6 +38,8 @@ import {
   Ellipsis,
   Undo2,
   X,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react-native";
 import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import {
@@ -1303,13 +1305,67 @@ export default function SessionScreen() {
           );
         } else if (panel === "win") {
           popupKey = "win";
-          popupBody = (
-            <View style={styles.panel}>
-              <ThemedText type="subtitle">邊位食糊？</ThemedText>
-              <ThemedText themeColor="textSecondary">
-                揀玩家、選番數，再揀自摸或出銃者。
-              </ThemedText>
-              <View style={styles.row}>
+          const selectedWinnerName = selectedWinnerId
+            ? session.players.find((p) => p.id === selectedWinnerId)?.name
+            : undefined;
+          const activeSpecialTags = [
+            falseWin ? "詐糊" : null,
+            limitHand ? "例牌" : null,
+            falseWin && falseWinAsSelfDraw ? "賠位自摸" : null,
+            !falseWin && multi ? "一炮多響" : null,
+            !falseWin && discarderPaysSelfDraw ? "包自摸" : null,
+            !falseWin && discarderPaysLoss ? "包輸" : null,
+          ].filter((tag): tag is string => tag !== null);
+          const winWarnings = [
+            winRefusal(session.rules, [
+              previewFan ?? NaN,
+              ...also.map((item) => item.fan),
+            ])
+              ? "番數不足"
+              : null,
+            session.rules.paymentMode === "half-discard" &&
+            (discarderPaysSelfDraw || discarderPaysLoss)
+              ? "本手包付，半銃分攤不適用"
+              : null,
+            discarderPaysSelfDraw && discarderPaysLoss
+              ? "包自摸同包輸不能同時開"
+              : null,
+            multi
+              ? winnerIds.length < 2
+                ? "多響請選至少兩位贏家，並分別填寫番數。"
+                : "一炮多響未支援包自摸或包輸"
+              : null,
+            winNotice,
+            limitHand && (falseWin || multi)
+              ? "例牌未支援詐糊或一炮多響"
+              : null,
+          ].filter((msg): msg is string => Boolean(msg));
+
+          const winnerCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  {falseWin ? "1 · 詐糊玩家" : multi ? "1 · 贏家（可多選）" : "1 · 贏家"}
+                </ThemedText>
+                {multi && selectedWinnerId ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      const next = winnerIds.filter(
+                        (id) => id !== selectedWinnerId,
+                      );
+                      setWinnerIds(next);
+                      setSelectedWinnerId(next[0] ?? null);
+                    }}
+                  >
+                    <ThemedText type="smallBold" style={{ color: palette.negative }}>
+                      移除此贏家
+                    </ThemedText>
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={styles.winPlayerGrid}>
                 {session.seats.map((seat) => {
                   const player = session.players.find(
                     (item) => item.id === seat.playerId,
@@ -1318,135 +1374,374 @@ export default function SessionScreen() {
                   const chosen = multi
                     ? winnerIds.includes(player.id)
                     : winnerId === player.id;
+                  const editingThis = multi && player.id === selectedWinnerId;
+                  const multiFan = multi ? fans[player.id] : undefined;
                   return (
-                    <Choice
+                    <Pressable
                       key={player.id}
-                      label={
-                        multi && player.id === selectedWinnerId
-                          ? `${player.name} · 番數`
-                          : player.name
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        editingThis ? `${player.name} · 番數` : player.name
                       }
+                      accessibilityState={{ selected: chosen }}
                       onPress={() => chooseWinner(player.id)}
-                      selected={chosen}
-                    />
+                      style={({ pressed }) => [
+                        styles.winChip,
+                        isWideLandscape
+                          ? styles.winChipQuarter
+                          : styles.winChipHalf,
+                        chosen && styles.winChipSelected,
+                        editingThis && styles.winChipEditing,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <ThemedText
+                        numberOfLines={1}
+                        style={[
+                          styles.winChipText,
+                          chosen && styles.winChipTextSelected,
+                        ]}
+                      >
+                        {player.name}
+                      </ThemedText>
+                      {multi && chosen ? (
+                        <View
+                          style={[
+                            styles.winMiniBadge,
+                            editingThis && styles.winMiniBadgeActive,
+                          ]}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.winMiniBadgeText,
+                              editingThis && { color: "#FFFFFF" },
+                            ]}
+                          >
+                            {multiFan ? `${multiFan}番` : "待選"}
+                          </ThemedText>
+                        </View>
+                      ) : null}
+                    </Pressable>
                   );
                 })}
               </View>
-              {multi && selectedWinnerId ? (
-                <Action
-                  label="移除此贏家"
-                  onPress={() => {
-                    const next = winnerIds.filter(
-                      (id) => id !== selectedWinnerId,
-                    );
-                    setWinnerIds(next);
-                    setSelectedWinnerId(next[0] ?? null);
-                  }}
-                />
-              ) : null}
-              {!limitHand ? (
-                <View accessibilityLabel="選擇番數" style={styles.row}>
+            </View>
+          );
+
+          const fanCard = (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>2 · 番數</ThemedText>
+                {multi && selectedWinnerName ? (
+                  <View style={styles.winBadge}>
+                    <ThemedText type="smallBold" style={{ color: palette.primary }}>
+                      {`正設定：${selectedWinnerName}`}
+                    </ThemedText>
+                  </View>
+                ) : limitHand ? (
+                  <View style={styles.winBadge}>
+                    <ThemedText type="smallBold" style={{ color: palette.primary }}>
+                      {`例牌 · ${session.rules.maxFan} 番`}
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+              {limitHand ? (
+                <View style={styles.winInfoRow}>
+                  <ThemedText
+                    type="small"
+                    style={{ color: palette.primary, fontWeight: "600" }}
+                  >
+                    {`按滿糊 ${session.rules.maxFan} 番計算`}
+                  </ThemedText>
+                </View>
+              ) : (
+                <View accessibilityLabel="選擇番數" style={styles.winFanGrid}>
                   {session.rules.rows
                     .filter(
                       (row) =>
                         row.fan >= session.rules.minFan &&
                         row.fan <= session.rules.maxFan,
                     )
-                    .map((row) => (
-                      <Action
-                        key={row.fan}
-                        label={`${row.fan}番`}
-                        selected={previewFan === row.fan}
-                        onPress={() => {
-                          if (multi && selectedWinnerId)
-                            setFans((current) => ({
-                              ...current,
-                              [selectedWinnerId]: String(row.fan),
-                            }));
-                          else setFanText(String(row.fan));
-                        }}
-                      />
-                    ))}
+                    .map((row) => {
+                      const active = previewFan === row.fan;
+                      return (
+                        <Pressable
+                          key={row.fan}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${row.fan}番`}
+                          accessibilityState={{ selected: active }}
+                          onPress={() => {
+                            if (multi && selectedWinnerId)
+                              setFans((current) => ({
+                                ...current,
+                                [selectedWinnerId]: String(row.fan),
+                              }));
+                            else setFanText(String(row.fan));
+                          }}
+                          style={({ pressed }) => [
+                            styles.winFanChip,
+                            active && styles.winChipSelected,
+                            pressed && { opacity: 0.75 },
+                          ]}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.winFanText,
+                              active && styles.winChipTextSelected,
+                            ]}
+                          >
+                            {`${row.fan}番`}
+                          </ThemedText>
+                        </Pressable>
+                      );
+                    })}
                 </View>
-              ) : null}
-              {!falseWin ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  揀自摸，或選出銃玩家。
-                </ThemedText>
-              ) : null}
-              {falseWin ||
-              multi ||
-              discarderPaysSelfDraw ||
-              discarderPaysLoss ? null : (
-                <Choice
-                  label="自摸"
-                  onPress={() => setPayer("self-draw")}
-                  selected={payer === "self-draw"}
-                />
               )}
-              {session.rules.jackpotEnabled && !multi && !falseWin ? (
-                <Choice
-                  label={`領取彩池 ${takeJackpot ? "開" : "關"}`}
-                  onPress={() => setTakeJackpot((value) => !value)}
-                  selected={takeJackpot}
-                />
-              ) : null}
-              {session.seats.map((seat) => {
-                const player = session.players.find(
-                  (item) => item.id === seat.playerId,
-                );
-                const blocked = multi
-                  ? winnerIds.includes(player?.id ?? "")
-                  : player?.id === winnerId;
-                if (!player || blocked || falseWin) return null;
-                return (
+            </View>
+          );
+
+          const payerCard = !falseWin ? (
+            <View style={styles.winCard}>
+              <View style={styles.winSectionHeader}>
+                <ThemedText style={styles.winSectionTitle}>
+                  3 · 自摸 / 出銃
+                </ThemedText>
+              </View>
+              <View style={styles.winOptionGrid}>
+                {multi || discarderPaysSelfDraw || discarderPaysLoss ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="自摸"
+                    accessibilityState={{ selected: payer === "self-draw" }}
+                    onPress={() => setPayer("self-draw")}
+                    style={({ pressed }) => [
+                      styles.winChip,
+                      styles.winChipHalf,
+                      payer === "self-draw" && styles.winChipSelected,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <ThemedText
+                      numberOfLines={1}
+                      style={[
+                        styles.winChipText,
+                        payer === "self-draw" && styles.winChipTextSelected,
+                      ]}
+                    >
+                      自摸
+                    </ThemedText>
+                  </Pressable>
+                )}
+                {session.seats.map((seat) => {
+                  const player = session.players.find(
+                    (item) => item.id === seat.playerId,
+                  );
+                  const blocked = multi
+                    ? winnerIds.includes(player?.id ?? "")
+                    : player?.id === winnerId;
+                  if (!player || blocked) return null;
+                  const active = payer === player.id;
+                  return (
+                    <Pressable
+                      key={`discard-${player.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`出銃者 ${player.name}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setPayer(player.id)}
+                      style={({ pressed }) => [
+                        styles.winChip,
+                        styles.winChipHalf,
+                        active && styles.winChipSelected,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <ThemedText
+                        numberOfLines={1}
+                        style={[
+                          styles.winChipText,
+                          active && styles.winChipTextSelected,
+                        ]}
+                      >
+                        {`出銃 · ${player.name}`}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {session.rules.jackpotEnabled && !multi ? (
+                <>
+                  <View style={styles.winDivider} />
                   <Choice
-                    key={`discard-${player.id}`}
-                    label={`出銃者 ${player.name}`}
-                    onPress={() => setPayer(player.id)}
-                    selected={payer === player.id}
+                    label={`領取彩池 ${takeJackpot ? "開" : "關"}`}
+                    onPress={() => setTakeJackpot((value) => !value)}
+                    selected={takeJackpot}
                   />
-                );
-              })}
-              <Action
-                label={special ? "收起特殊規則" : "特殊規則・多響、包付、詐糊"}
+                </>
+              ) : null}
+            </View>
+          ) : null;
+
+          const previewCard = (
+            <View style={styles.winPreviewCard} accessibilityLiveRegion="polite">
+              <View style={styles.winPreviewHeader}>
+                <ThemedText style={styles.winSectionTitle}>本手預覽</ThemedText>
+                <View style={styles.winTotalWrap}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {falseWin ? "罰則總額" : "本手淨變動"}
+                  </ThemedText>
+                  <ThemedText style={styles.winTotalValue}>
+                    {winPreview ? formatBalance(winPreview.total) : "—"}
+                  </ThemedText>
+                </View>
+              </View>
+              {winPreview ? (
+                <>
+                  <View style={styles.winPreviewLines}>
+                    {formatWinPreview(winPreview).map((line) => (
+                      <ThemedText
+                        key={line}
+                        type="small"
+                        themeColor="textSecondary"
+                        accessibilityLanguage={APP_LOCALE}
+                      >
+                        {line.replaceAll("Jackpot", "彩池")}
+                      </ThemedText>
+                    ))}
+                  </View>
+                  <View style={styles.winDivider} />
+                  <View style={styles.winDeltaList}>
+                    {winPreview.deltas.map((delta) => {
+                      const sign = Score.fromString(delta.delta).compare(
+                        Score.fromString("0"),
+                      );
+                      return (
+                        <View key={delta.playerId} style={styles.winDeltaRow}>
+                          <ThemedText style={{ fontWeight: "600" }}>
+                            {
+                              session.players.find(
+                                (p) => p.id === delta.playerId,
+                              )?.name
+                            }
+                          </ThemedText>
+                          <ThemedText
+                            style={[
+                              styles.winDeltaAmount,
+                              {
+                                color:
+                                  sign > 0
+                                    ? palette.positive
+                                    : sign < 0
+                                      ? palette.negative
+                                      : palette.muted,
+                              },
+                            ]}
+                          >
+                            {formatBalance(delta.delta)}
+                          </ThemedText>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  請先揀贏家、番數同派彩方式。
+                </ThemedText>
+              )}
+            </View>
+          );
+
+          const warningBanner =
+            winWarnings.length > 0 ? (
+              <View style={styles.winWarningBox}>
+                {winWarnings.map((msg) => (
+                  <ThemedText
+                    key={msg}
+                    type="small"
+                    accessibilityLanguage={APP_LOCALE}
+                    style={{ color: palette.orangeText, fontWeight: "600" }}
+                  >
+                    {msg}
+                  </ThemedText>
+                ))}
+              </View>
+            ) : null;
+
+          const specialCard = (
+            <View style={styles.winCard}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="特殊規則"
+                accessibilityState={{ expanded: special }}
                 onPress={() => setSpecial((v) => !v)}
-                selected={special}
-              />
+                style={({ pressed }) => [
+                  styles.winSpecialHeader,
+                  pressed && { opacity: 0.72 },
+                ]}
+              >
+                <View style={styles.winSpecialTitleRow}>
+                  <ThemedText style={styles.winSectionTitle}>特殊規則</ThemedText>
+                  {activeSpecialTags.map((tag) => (
+                    <View key={tag} style={styles.winBadge}>
+                      <ThemedText
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 16,
+                          fontWeight: "700",
+                          color: palette.primary,
+                        }}
+                      >
+                        {tag}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+                {special ? (
+                  <ChevronUp size={18} color={palette.muted} aria-hidden />
+                ) : (
+                  <ChevronDown size={18} color={palette.muted} aria-hidden />
+                )}
+              </Pressable>
               {special ? (
-                <View style={{ gap: 8 }}>
+                <View style={styles.winSpecialBody}>
+                  <View style={styles.winDivider} />
                   <Choice
                     label={`詐糊 ${falseWin ? "開" : "關"}`}
                     onPress={toggleFalseWin}
                     selected={falseWin}
                   />
+                  <View style={styles.winDivider} />
                   <Choice
                     label={`例牌 ${limitHand ? "開" : "關"}`}
                     onPress={toggleLimitHand}
                     selected={limitHand}
                   />
-                  {limitHand ? (
-                    <ThemedText type="small">{`按滿糊 ${session.rules.maxFan} 番計算`}</ThemedText>
-                  ) : null}
                   {falseWin ? (
-                    <Choice
-                      label={`詐糊賠位自摸 ${falseWinAsSelfDraw ? "開" : "關"}`}
-                      onPress={() => setFalseWinAsSelfDraw((v) => !v)}
-                      selected={falseWinAsSelfDraw}
-                    />
+                    <>
+                      <View style={styles.winDivider} />
+                      <Choice
+                        label={`詐糊賠位自摸 ${falseWinAsSelfDraw ? "開" : "關"}`}
+                        onPress={() => setFalseWinAsSelfDraw((v) => !v)}
+                        selected={falseWinAsSelfDraw}
+                      />
+                    </>
                   ) : (
                     <>
+                      <View style={styles.winDivider} />
                       <Choice
                         label={`一炮多響 ${multi ? "開" : "關"}`}
                         onPress={toggleMulti}
                         selected={multi}
                       />
+                      <View style={styles.winDivider} />
                       <Choice
                         label={`出銃者包自摸 ${discarderPaysSelfDraw ? "開" : "關"}`}
                         onPress={toggleCoverSelfDraw}
                         selected={discarderPaysSelfDraw}
                         disabled={multi}
                       />
+                      <View style={styles.winDivider} />
                       <Choice
                         label={`出銃者包輸 ${discarderPaysLoss ? "開" : "關"}`}
                         onPress={toggleCoverLoss}
@@ -1457,99 +1752,65 @@ export default function SessionScreen() {
                   )}
                 </View>
               ) : null}
+            </View>
+          );
 
-              {winRefusal(session.rules, [
-                previewFan ?? NaN,
-                ...also.map((item) => item.fan),
-              ]) ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  番數不足
-                </ThemedText>
-              ) : null}
-              {session.rules.paymentMode === "half-discard" &&
-              (discarderPaysSelfDraw || discarderPaysLoss) ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  本手包付，半銃分攤不適用
-                </ThemedText>
-              ) : null}
-              {discarderPaysSelfDraw && discarderPaysLoss ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  包自摸同包輸不能同時開
-                </ThemedText>
-              ) : null}
-              {multi ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  {winnerIds.length < 2
-                    ? "多響請選至少兩位贏家，並分別填寫番數。"
-                    : "一炮多響未支援包自摸或包輸"}
-                </ThemedText>
-              ) : null}
-              {winNotice ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  {winNotice}
-                </ThemedText>
-              ) : null}
-              {limitHand && (falseWin || multi) ? (
-                <ThemedText accessibilityLanguage={APP_LOCALE}>
-                  例牌未支援詐糊或一炮多響
-                </ThemedText>
-              ) : null}
-              <View style={styles.preview} accessibilityLiveRegion="polite">
-                <ThemedText style={{ fontWeight: "700" }}>本手預覽</ThemedText>
-                {winPreview ? (
-                  formatWinPreview(winPreview).map((line) => (
-                    <ThemedText accessibilityLanguage={APP_LOCALE} key={line}>
-                      {line.replaceAll("Jackpot", "彩池")}
-                    </ThemedText>
-                  ))
-                ) : (
-                  <ThemedText themeColor="textSecondary">
-                    請選玩家、番數，以及自摸或出銃者。
+          popupBody = (
+            <View style={styles.winRoot}>
+              <View style={styles.winHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="subtitle">
+                    {falseWin ? "詐糊記分" : "食糊記分"}
                   </ThemedText>
-                )}
-                {winPreview?.deltas.map((delta) => (
-                  <View key={delta.playerId} style={styles.heading}>
-                    <ThemedText>
-                      {
-                        session.players.find((p) => p.id === delta.playerId)
-                          ?.name
-                      }
-                    </ThemedText>
-                    <ThemedText style={{ fontWeight: "700" }}>
-                      {formatBalance(delta.delta)}
-                    </ThemedText>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.row}>
-                <View style={{ flex: 1 }}>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {falseWin ? "罰則總額" : "本手淨變動"}
+                    {falseWin
+                      ? "揀詐糊玩家及番數"
+                      : "揀贏家、番數同派彩方式"}
                   </ThemedText>
-                  <ThemedText
-                    style={{
-                      fontSize: 24,
-                      fontWeight: "700",
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {winPreview ? formatBalance(winPreview.total) : "—"}
+                </View>
+                <View style={styles.ipadRulePill}>
+                  <ThemedText type="smallBold" style={{ color: palette.primary }}>
+                    {session.rules.name}
                   </ThemedText>
                 </View>
               </View>
-              <View style={styles.decision}>
+
+              {isWideLandscape ? (
+                <View style={styles.winColumns}>
+                  <View style={styles.winLeftCol}>
+                    {winnerCard}
+                    {fanCard}
+                    {payerCard}
+                  </View>
+                  <View style={styles.winRightCol}>
+                    {previewCard}
+                    {warningBanner}
+                    {specialCard}
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.winStack}>
+                  {winnerCard}
+                  {fanCard}
+                  {payerCard}
+                  {specialCard}
+                  {warningBanner}
+                  {previewCard}
+                </View>
+              )}
+
+              <View style={styles.winFooter}>
+                <Action
+                  label="取消"
+                  onPress={() => setPanel(null)}
+                  style={{ flex: 1 }}
+                />
                 <Action
                   label="確認記分"
                   primary
                   disabled={!winPreview || (multi && winnerIds.length < 2)}
                   onPress={confirmWin}
-                  style={styles.half}
-                />
-                <Choice
-                  label="取消"
-                  onPress={() => setPanel(null)}
-                  selected={false}
-                  style={styles.half}
+                  style={{ flex: 1.5 }}
                 />
               </View>
             </View>
@@ -2250,7 +2511,11 @@ export default function SessionScreen() {
 
         if (!popupKey) return null;
         return (
-          <Popup contentKey={popupKey} onClose={onClosePopup}>
+          <Popup
+            contentKey={popupKey}
+            wide={popupKey === "win"}
+            onClose={onClosePopup}
+          >
             {popupBody}
           </Popup>
         );
@@ -2371,16 +2636,20 @@ function SessionFloatingTabs({
 
 function Popup({
   contentKey,
+  wide = false,
   onClose,
   children,
 }: {
   contentKey?: string;
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const { width: windowWidth, height: windowHeight, isWideLandscape } = useIPadLayout();
   const maxWidth = isWideLandscape
-    ? Math.min(640, Math.round(windowWidth * 0.72))
+    ? wide
+      ? Math.min(840, Math.round(windowWidth * 0.84))
+      : Math.min(640, Math.round(windowWidth * 0.72))
     : Math.min(600, Math.round(windowWidth * 0.92));
   const maxHeight = Math.round(windowHeight * (isWideLandscape ? 0.88 : 0.85));
   const [contentHeight, setContentHeight] = useState(0);
@@ -2895,5 +3164,230 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: "center",
     paddingHorizontal: Spacing.two,
+  },
+  winRoot: {
+    gap: 14,
+  },
+  winHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  winColumns: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 14,
+  },
+  winLeftCol: {
+    flex: 1.2,
+    gap: 12,
+  },
+  winRightCol: {
+    flex: 1,
+    gap: 12,
+  },
+  winStack: {
+    gap: 12,
+  },
+  winCard: {
+    backgroundColor: palette.surface,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    padding: 14,
+    gap: 10,
+    boxShadow: "0 1px 6px rgba(0, 0, 0, 0.04)",
+  },
+  winPreviewCard: {
+    backgroundColor: palette.surface,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    padding: 14,
+    gap: 10,
+    boxShadow: "0 2px 10px rgba(0, 0, 0, 0.05)",
+  },
+  winSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  winSectionTitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "700",
+    color: palette.muted,
+    letterSpacing: 0.3,
+  },
+  winBadge: {
+    backgroundColor: palette.selected,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  winInfoRow: {
+    backgroundColor: palette.selected,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  winPlayerGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  winOptionGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  winChip: {
+    minHeight: 46,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    borderWidth: 1,
+    borderColor: "transparent",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  winChipHalf: {
+    flexBasis: "47%",
+    flexGrow: 1,
+  },
+  winChipQuarter: {
+    flexBasis: "22%",
+    flexGrow: 1,
+  },
+  winChipSelected: {
+    backgroundColor: palette.selected,
+    borderColor: palette.primary,
+  },
+  winChipEditing: {
+    borderWidth: 2,
+  },
+  winChipText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: palette.ink,
+    flexShrink: 1,
+  },
+  winChipTextSelected: {
+    color: palette.primary,
+    fontWeight: "700",
+  },
+  winMiniBadge: {
+    backgroundColor: "rgba(0, 122, 255, 0.14)",
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  winMiniBadgeActive: {
+    backgroundColor: palette.primary,
+  },
+  winMiniBadgeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "700",
+    color: palette.primary,
+  },
+  winFanGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  winFanChip: {
+    minWidth: 64,
+    minHeight: 42,
+    flexBasis: "17%",
+    flexGrow: 1,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    borderWidth: 1,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  winFanText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    color: palette.ink,
+  },
+  winDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.line,
+  },
+  winPreviewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  winTotalWrap: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+  },
+  winTotalValue: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    color: palette.ink,
+  },
+  winPreviewLines: {
+    gap: 4,
+  },
+  winDeltaList: {
+    gap: 6,
+  },
+  winDeltaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  winDeltaAmount: {
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  winWarningBox: {
+    backgroundColor: palette.orangeTint,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    padding: 12,
+    gap: 4,
+  },
+  winSpecialHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    minHeight: 28,
+  },
+  winSpecialTitleRow: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  winSpecialBody: {
+    gap: 6,
+  },
+  winFooter: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 10,
   },
 });
