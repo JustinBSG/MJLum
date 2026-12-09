@@ -51,6 +51,7 @@ import {
   SettlementSummary,
   StatisticsSummary,
 } from "@/components/session-summary";
+import { SessionTabBar } from "@/components/session-tab-bar";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
@@ -730,6 +731,12 @@ export default function SessionScreen() {
         ? "統計數據"
         : "詳細記錄";
 
+  const activeTabKey: (typeof SESSION_TABS)[number]["key"] = showTable
+    ? null
+    : panel === "ledger" || panel === "settle" || panel === "stats"
+      ? panel
+      : null;
+
   const topChromeActions = (
     <GlassSurface style={styles.topGlassGroup}>
       <Pressable
@@ -874,42 +881,12 @@ export default function SessionScreen() {
               {`${formatStartDate(session.startedAt)} · 第 ${session.handCount} 手 · ${sessionStatusLabel(session.status)}`}
             </ThemedText>
           </View>
-          <GlassSurface style={styles.ipadTopTabs}>
-            {SESSION_TABS.map((tab) => {
-              const selected = showTable ? tab.key === null : panel === tab.key;
-              return (
-                <Pressable
-                  key={tab.label}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => setPanel(tab.key)}
-                  style={({ pressed }) => [
-                    styles.ipadTopTabItem,
-                    (selected || pressed) && {
-                      backgroundColor: palette.selected,
-                    },
-                  ]}
-                >
-                  <tab.icon
-                    size={17}
-                    color={selected ? palette.primary : palette.muted}
-                    aria-hidden
-                  />
-                  <ThemedText
-                    numberOfLines={1}
-                    style={{
-                      fontSize: 14,
-                      lineHeight: 18,
-                      fontWeight: selected ? "700" : "600",
-                      color: selected ? palette.primary : palette.muted,
-                    }}
-                  >
-                    {tab.label}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </GlassSurface>
+          <SessionTabBar
+            tabs={SESSION_TABS}
+            activeKey={activeTabKey}
+            variant="top"
+            onSelect={(next) => setPanel(next)}
+          />
           <View style={styles.ipadTopRight}>{topChromeActions}</View>
         </View>
       ) : null}
@@ -2338,42 +2315,12 @@ function SessionFloatingTabs({
           </Pressable>
         </GlassSurface>
       ) : (
-        <GlassSurface style={styles.floatingTabBar}>
-          {SESSION_TABS.map((tab) => {
-            const selected = showTable ? tab.key === null : panel === tab.key;
-            return (
-              <Pressable
-                key={tab.label}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                onPress={() => onSelect(tab.key)}
-                style={({ pressed }) => [
-                  styles.floatingTab,
-                  (selected || pressed) && {
-                    backgroundColor: palette.selected,
-                  },
-                ]}
-              >
-                <tab.icon
-                  size={20}
-                  color={selected ? palette.primary : palette.muted}
-                  aria-hidden
-                />
-                <ThemedText
-                  numberOfLines={1}
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontWeight: selected ? "700" : "600",
-                    color: selected ? palette.primary : palette.muted,
-                  }}
-                >
-                  {tab.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </GlassSurface>
+        <SessionTabBar
+          tabs={SESSION_TABS}
+          activeKey={activeTab.key}
+          variant="bottom"
+          onSelect={onSelect}
+        />
       )}
     </View>
   );
@@ -2574,22 +2521,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
-  },
-  ipadTopTabs: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 999,
-    padding: 4,
-    gap: 4,
-  },
-  ipadTopTabItem: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    borderRadius: 999,
   },
   ipadTopRight: {
     flex: 1,
@@ -2877,23 +2808,6 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     alignItems: "center",
-  },
-  floatingTabBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    width: "100%",
-    maxWidth: 460,
-    borderRadius: 999,
-    padding: 4,
-    gap: 4,
-  },
-  floatingTab: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    borderRadius: 999,
   },
   minimizedTabPill: {
     borderRadius: 999,
