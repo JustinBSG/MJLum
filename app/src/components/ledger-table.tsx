@@ -114,18 +114,116 @@ export function LedgerTable({
   session,
   mode = "combined",
   reverse = false,
+  fillViewport = false,
 }: {
   session: Session;
   mode?: LedgerEmphasis;
   reverse?: boolean;
+  fillViewport?: boolean;
 }) {
+  const [cardInnerWidth, setCardInnerWidth] = useState(0);
   const { columns, items } = buildLedgerView(session, reverse);
-  const horizontalScroll = columns.length > 4;
+  const minBoardWidth = RAIL_WIDTH + columns.length * SCROLL_COL_WIDTH;
+  const horizontalScroll =
+    columns.length > 4 &&
+    (cardInnerWidth === 0 || minBoardWidth > cardInnerWidth);
   const colStyle = horizontalScroll ? styles.colFixed : styles.colFlex;
 
+  const timelineContent =
+    items.length === 0 ? (
+      <View style={styles.emptyWrap}>
+        <History color={palette.muted} size={32} aria-hidden />
+        <ThemedText type="subtitle">暫時未有記錄</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
+          記錄食糊或流局後，這裡會按手次顯示詳細記錄。
+        </ThemedText>
+      </View>
+    ) : (
+      <View style={styles.timelineBody}>
+        <View style={styles.railLine} />
+        {items.map((item, idx) => {
+          const isLast = idx === items.length - 1;
+
+          if (item.kind === "round") {
+            return (
+              <View key={item.id} style={styles.roundRow}>
+                <View style={styles.railCell}>
+                  <View style={styles.roundPill}>
+                    <ThemedText numberOfLines={1} style={styles.roundText}>
+                      {item.label}
+                    </ThemedText>
+                  </View>
+                </View>
+                <View style={[styles.roundSpan, !isLast && styles.rowDivider]} />
+              </View>
+            );
+          }
+
+          if (item.kind === "event") {
+            const hasNonZeroDelta = item.cells.some((cell) => cell.delta !== "0");
+            return (
+              <View key={item.id} style={styles.row}>
+                <View style={styles.railCell}>
+                  <TimelineNode marker={item.marker} reverse={reverse} />
+                </View>
+                <View style={[styles.cellsRow, !isLast && styles.rowDivider]}>
+                  {mode !== "events" && hasNonZeroDelta ? (
+                    item.cells.map((cell) => (
+                      <View key={cell.playerId} style={[colStyle, styles.cell]}>
+                        <ThemedText
+                          numberOfLines={1}
+                          style={[styles.delta, { color: toneColor(cell.deltaTone) }]}
+                        >
+                          {cell.delta}
+                        </ThemedText>
+                        {mode === "combined" ? (
+                          <ThemedText numberOfLines={1} style={styles.eventSubLabel}>
+                            {item.label}
+                          </ThemedText>
+                        ) : null}
+                      </View>
+                    ))
+                  ) : (
+                    <View style={styles.eventSpan}>
+                      <View style={styles.eventPill}>
+                        <ThemedText numberOfLines={1} style={styles.eventText}>
+                          {item.label}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </View>
+            );
+          }
+
+          return (
+            <View key={item.id} style={styles.row}>
+              <View style={styles.railCell}>
+                <TimelineNode marker={item.marker} reverse={reverse} />
+              </View>
+              <View style={[styles.cellsRow, !isLast && styles.rowDivider]}>
+                {item.cells.map((cell) => (
+                  <HandCell key={cell.playerId} cell={cell} mode={mode} style={colStyle} />
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+
   const board = (
-    <View style={styles.grid}>
-      <View style={styles.columnsWrap}>
+    <View
+      style={[
+        styles.grid,
+        fillViewport && styles.fillFlex,
+        horizontalScroll && {
+          width: Math.max(minBoardWidth, cardInnerWidth),
+        },
+      ]}
+    >
+      <View style={[styles.columnsWrap, fillViewport && styles.fillFlex]}>
         <View style={styles.stripesLayer}>
           <View style={styles.railSpacer} />
           {columns.map((col, index) => (
@@ -145,96 +243,37 @@ export function LedgerTable({
           ))}
         </View>
 
-        {items.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <History color={palette.muted} size={32} aria-hidden />
-            <ThemedText type="subtitle">暫時未有記錄</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-              記錄食糊或流局後，這裡會按手次顯示詳細記錄。
-            </ThemedText>
-          </View>
+        {fillViewport ? (
+          <ScrollView
+            style={styles.verticalBody}
+            contentContainerStyle={styles.verticalBodyContent}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+          >
+            {timelineContent}
+          </ScrollView>
         ) : (
-          <View style={styles.timelineBody}>
-            <View style={styles.railLine} />
-            {items.map((item, idx) => {
-              const isLast = idx === items.length - 1;
-
-              if (item.kind === "round") {
-                return (
-                  <View key={item.id} style={styles.roundRow}>
-                    <View style={styles.railCell}>
-                      <View style={styles.roundPill}>
-                        <ThemedText numberOfLines={1} style={styles.roundText}>
-                          {item.label}
-                        </ThemedText>
-                      </View>
-                    </View>
-                    <View style={[styles.roundSpan, !isLast && styles.rowDivider]} />
-                  </View>
-                );
-              }
-
-              if (item.kind === "event") {
-                const hasNonZeroDelta = item.cells.some((cell) => cell.delta !== "0");
-                return (
-                  <View key={item.id} style={styles.row}>
-                    <View style={styles.railCell}>
-                      <TimelineNode marker={item.marker} reverse={reverse} />
-                    </View>
-                    <View style={[styles.cellsRow, !isLast && styles.rowDivider]}>
-                      {mode !== "events" && hasNonZeroDelta ? (
-                        item.cells.map((cell) => (
-                          <View key={cell.playerId} style={[colStyle, styles.cell]}>
-                            <ThemedText
-                              numberOfLines={1}
-                              style={[styles.delta, { color: toneColor(cell.deltaTone) }]}
-                            >
-                              {cell.delta}
-                            </ThemedText>
-                            {mode === "combined" ? (
-                              <ThemedText numberOfLines={1} style={styles.eventSubLabel}>
-                                {item.label}
-                              </ThemedText>
-                            ) : null}
-                          </View>
-                        ))
-                      ) : (
-                        <View style={styles.eventSpan}>
-                          <View style={styles.eventPill}>
-                            <ThemedText numberOfLines={1} style={styles.eventText}>
-                              {item.label}
-                            </ThemedText>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                );
-              }
-
-              return (
-                <View key={item.id} style={styles.row}>
-                  <View style={styles.railCell}>
-                    <TimelineNode marker={item.marker} reverse={reverse} />
-                  </View>
-                  <View style={[styles.cellsRow, !isLast && styles.rowDivider]}>
-                    {item.cells.map((cell) => (
-                      <HandCell key={cell.playerId} cell={cell} mode={mode} style={colStyle} />
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+          timelineContent
         )}
       </View>
     </View>
   );
 
   return (
-    <View style={styles.card}>
+    <View
+      onLayout={(event) => {
+        const inner = Math.max(0, Math.floor(event.nativeEvent.layout.width) - 16);
+        setCardInnerWidth((current) => (current === inner ? current : inner));
+      }}
+      style={[styles.card, fillViewport && styles.cardFill]}
+    >
       {horizontalScroll ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={fillViewport ? styles.fillFlex : undefined}
+          contentContainerStyle={fillViewport ? styles.horizontalGrow : undefined}
+        >
           {board}
         </ScrollView>
       ) : (
@@ -442,6 +481,23 @@ const styles = StyleSheet.create({
     boxShadow: "0 2px 12px rgba(0, 0, 0, 0.04)",
     paddingVertical: 14,
     paddingHorizontal: 8,
+  },
+  cardFill: {
+    flex: 1,
+    overflow: "hidden",
+  },
+  fillFlex: {
+    flex: 1,
+  },
+  horizontalGrow: {
+    flexGrow: 1,
+  },
+  verticalBody: {
+    flex: 1,
+  },
+  verticalBodyContent: {
+    flexGrow: 1,
+    paddingBottom: 8,
   },
   grid: {
     width: "100%",

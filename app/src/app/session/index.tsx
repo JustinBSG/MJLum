@@ -1019,7 +1019,64 @@ export default function SessionScreen() {
           </View>
         </View>
       ) : null}
-      {session && (!isWideLandscape || !showTable) ? (
+      {session && panel === "ledger" ? (
+        <View
+          style={[
+            styles.ledgerShell,
+            isWideLandscape && styles.ledgerShellLandscape,
+            { paddingBottom: (isWideLandscape ? 20 : 88) + insets.bottom },
+          ]}
+        >
+          {!isWideLandscape ? (
+            <>
+              <View style={styles.heading}>
+                <GlassBackButton label="牌桌" onPress={() => setPanel(null)} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="title">{activeTitle}</ThemedText>
+                </View>
+                <GlassPillButton
+                  label="首頁"
+                  icon={Home}
+                  onPress={() => router.replace("/")}
+                />
+              </View>
+              <View style={styles.ledgerIntro}>
+                <ThemedText themeColor="textSecondary">
+                  按手次顯示各人事件與分數變化
+                </ThemedText>
+                <History size={24} color={palette.primary} aria-hidden />
+              </View>
+              <LedgerControls
+                mode={emphasis}
+                reverse={direction === "reverse"}
+                onMode={setEmphasis}
+                onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+              />
+            </>
+          ) : (
+            <View style={styles.ledgerToolbarLandscape}>
+              <ThemedText themeColor="textSecondary">
+                按手次顯示各人事件與分數變化
+              </ThemedText>
+              <View style={styles.ledgerControlsLandscape}>
+                <LedgerControls
+                  mode={emphasis}
+                  reverse={direction === "reverse"}
+                  onMode={setEmphasis}
+                  onReverse={(next) => setDirection(next ? "reverse" : "forward")}
+                />
+              </View>
+            </View>
+          )}
+          <LedgerTable
+            session={session}
+            mode={emphasis}
+            reverse={direction === "reverse"}
+            fillViewport
+          />
+        </View>
+      ) : null}
+      {session && panel !== "ledger" && (!isWideLandscape || !showTable) ? (
         <ScrollView
           ref={scroll}
           bounces={!isWideLandscape && (!showTable || needsTableScroll)}
@@ -1143,45 +1200,6 @@ export default function SessionScreen() {
               onPress={() => persist(resumeSession(session))}
               selected={false}
             />
-          ) : null}
-          {panel === "ledger" ? (
-            <>
-              {isWideLandscape ? (
-                <View style={styles.ledgerToolbarLandscape}>
-                  <ThemedText themeColor="textSecondary">
-                    按手次顯示各人事件與分數變化
-                  </ThemedText>
-                  <View style={styles.ledgerControlsLandscape}>
-                    <LedgerControls
-                      mode={emphasis}
-                      reverse={direction === "reverse"}
-                      onMode={setEmphasis}
-                      onReverse={(next) => setDirection(next ? "reverse" : "forward")}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.ledgerIntro}>
-                    <ThemedText themeColor="textSecondary">
-                      按手次顯示各人事件與分數變化
-                    </ThemedText>
-                    <History size={24} color={palette.primary} aria-hidden />
-                  </View>
-                  <LedgerControls
-                    mode={emphasis}
-                    reverse={direction === "reverse"}
-                    onMode={setEmphasis}
-                    onReverse={(next) => setDirection(next ? "reverse" : "forward")}
-                  />
-                </>
-              )}
-              <LedgerTable
-                session={session}
-                mode={emphasis}
-                reverse={direction === "reverse"}
-              />
-            </>
           ) : null}
         </ScrollView>
       ) : null}
@@ -2898,6 +2916,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
+  },
+  ledgerShell: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 12,
+  },
+  ledgerShellLandscape: {
+    maxWidth: 1120,
+    paddingHorizontal: 24,
+    paddingTop: 4,
   },
   ledgerToolbarLandscape: {
     flexDirection: "row",
