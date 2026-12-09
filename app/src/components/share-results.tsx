@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, LayoutAnimation, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -152,12 +152,58 @@ function PhotoStrip({
 }) {
   const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const [pageWidth, setPageWidth] = useState(0);
-  const [maxHeight, setMaxHeight] = useState(0);
+  const [heights, setHeights] = useState<Partial<Record<ShareCard["key"], number>>>({});
   const scrollX = useSharedValue(0);
   const pageWidthShared = useSharedValue(0);
   const lastPage = useSharedValue(0);
-  const current = cards[page];
+  const reduceMotionRef = useRef(false);
+  const pageRef = useRef(page);
+  const current = cards[page] ?? cards[0];
+  const frameHeight = current ? (heights[current.key] ?? 0) : 0;
   const cardCount = cards.length;
+
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (enabled) => {
+        reduceMotionRef.current = enabled;
+      },
+    );
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
+
+  useEffect(() => {
+    if (pageWidth <= 0) return;
+    const x = pageRef.current * pageWidth;
+    scrollRef.current?.scrollTo({ x, y: 0, animated: false });
+    scrollX.set(x);
+  }, [pageWidth, scrollX]);
+
+  const handlePage = useCallback(
+    (next: number) => {
+      if (!reduceMotionRef.current) {
+        LayoutAnimation.configureNext({
+          duration: 200,
+          update: { type: LayoutAnimation.Types.easeInEaseOut },
+        });
+      }
+      onPage(next);
+    },
+    [onPage],
+  );
 
   const onScroll = useAnimatedScrollHandler(
     {
@@ -169,11 +215,11 @@ function PhotoStrip({
         const next = Math.max(0, Math.min(cardCount - 1, Math.round(x / w)));
         if (next !== lastPage.get()) {
           lastPage.set(next);
-          scheduleOnRN(onPage, next);
+          scheduleOnRN(handlePage, next);
         }
       },
     },
-    [cardCount, lastPage, onPage, pageWidthShared, scrollX],
+    [cardCount, handlePage, lastPage, pageWidthShared, scrollX],
   );
 
   return (
@@ -183,7 +229,7 @@ function PhotoStrip({
         if (next > 0 && next !== pageWidth) {
           setPageWidth(next);
           pageWidthShared.set(next);
-          setMaxHeight(0);
+          setHeights({});
         }
       }}
     >
@@ -200,25 +246,23 @@ function PhotoStrip({
           onScroll={onScroll}
           contentContainerStyle={styles.pageRow}
           style={
-            maxHeight > 0
-              ? { width: pageWidth, height: maxHeight, flexGrow: 0 }
+            frameHeight > 0
+              ? { width: pageWidth, height: frameHeight, flexGrow: 0 }
               : { width: pageWidth, flexGrow: 0 }
           }
         >
           {cards.map((card) => (
             <View
               key={card.key}
-              style={[
-                styles.page,
-                { width: pageWidth },
-                maxHeight > 0 ? { minHeight: maxHeight } : null,
-              ]}
+              style={[styles.page, { width: pageWidth }]}
             >
               <View
                 onLayout={(event) => {
                   const next = Math.ceil(event.nativeEvent.layout.height);
                   if (next > 0) {
-                    setMaxHeight((prev) => (next > prev ? next : prev));
+                    setHeights((prev) =>
+                      prev[card.key] === next ? prev : { ...prev, [card.key]: next },
+                    );
                   }
                 }}
               >
@@ -459,7 +503,7 @@ const styles = StyleSheet.create({
   stackTight: { gap: 10 },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
   half: { flex: 1 },
-  page: { alignItems: "center", justifyContent: "center" },
+  page: { alignItems: "center" },
   pageRow: { alignItems: "flex-start" },
   pageLabel: { color: palette.primary, fontWeight: "700", textAlign: "center" },
   dots: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: 6 },

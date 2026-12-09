@@ -2819,6 +2819,7 @@ export default function SessionScreen() {
           <Popup
             contentKey={popupKey}
             wide={popupKey === "win" || popupKey === "swap"}
+            reduceMotion={reduceMotion}
             onClose={onClosePopup}
           >
             {popupBody}
@@ -2942,11 +2943,13 @@ function SessionFloatingTabs({
 function Popup({
   contentKey,
   wide = false,
+  reduceMotion = false,
   onClose,
   children,
 }: {
   contentKey?: string;
   wide?: boolean;
+  reduceMotion?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -2957,10 +2960,15 @@ function Popup({
       : Math.min(640, Math.round(windowWidth * 0.72))
     : Math.min(600, Math.round(windowWidth * 0.92));
   const maxHeight = Math.round(windowHeight * (isWideLandscape ? 0.88 : 0.85));
-  const [contentHeight, setContentHeight] = useState(0);
+  const [contentSize, setContentSize] = useState<{ key?: string; height: number }>({
+    key: contentKey,
+    height: 0,
+  });
+  const contentHeight = contentSize.key === contentKey ? contentSize.height : 0;
   const contentHeightRef = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
+    contentHeightRef.current = 0;
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [contentKey]);
   const panResponder = useMemo(
@@ -3006,9 +3014,20 @@ function Popup({
             style={styles.popupBody}
             onLayout={(event) => {
               const next = Math.ceil(event.nativeEvent.layout.height);
-              if (next < contentHeightRef.current) scroll.current?.scrollTo({ y: 0, animated: false });
+              const prev = contentHeightRef.current;
+              if (next < prev) scroll.current?.scrollTo({ y: 0, animated: false });
               contentHeightRef.current = next;
-              setContentHeight((current) => (current === next ? current : next));
+              if (!reduceMotion && prev > 0 && next !== prev) {
+                LayoutAnimation.configureNext({
+                  duration: 200,
+                  update: { type: LayoutAnimation.Types.easeInEaseOut },
+                });
+              }
+              setContentSize((current) =>
+                current.key === contentKey && current.height === next
+                  ? current
+                  : { key: contentKey, height: next },
+              );
             }}
           >
             <View {...panResponder.panHandlers} style={styles.popupGrabberZone}>
