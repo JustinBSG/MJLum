@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, History } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -30,7 +30,7 @@ const DIRECTIONS: readonly { reverse: boolean; label: string }[] = [
   { reverse: true, label: "降序" },
 ];
 
-export function LedgerControls({
+export const LedgerControls = memo(function LedgerControls({
   mode,
   reverse,
   onMode,
@@ -73,7 +73,7 @@ export function LedgerControls({
       </GlassSurface>
     </View>
   );
-}
+});
 
 function SegmentButton({
   label,
@@ -110,7 +110,7 @@ function SegmentButton({
   );
 }
 
-export function LedgerTable({
+export const LedgerTable = memo(function LedgerTable({
   session,
   mode = "combined",
   reverse = false,
@@ -122,7 +122,10 @@ export function LedgerTable({
   fillViewport?: boolean;
 }) {
   const [cardInnerWidth, setCardInnerWidth] = useState(0);
-  const { columns, items } = buildLedgerView(session, reverse);
+  const { columns, items } = useMemo(
+    () => buildLedgerView(session, reverse),
+    [session, reverse],
+  );
   const minBoardWidth = RAIL_WIDTH + columns.length * SCROLL_COL_WIDTH;
   const horizontalScroll =
     columns.length > 4 &&
@@ -281,7 +284,7 @@ export function LedgerTable({
       )}
     </View>
   );
-}
+});
 
 function HeaderCell({
   column,

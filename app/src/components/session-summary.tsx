@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ArrowDownLeft,
@@ -22,7 +22,9 @@ import { RadarChart } from "./radar-chart";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
-export function SettlementSummary({
+const ZERO = Score.fromString("0");
+
+export const SettlementSummary = memo(function SettlementSummary({
   session,
   onPool,
 }: {
@@ -30,7 +32,7 @@ export function SettlementSummary({
   onPool: () => void;
 }) {
   const { isWideLandscape } = useIPadLayout();
-  const rows = settlementRows(session);
+  const rows = useMemo(() => settlementRows(session), [session]);
   const netBalancesCard = (
     <View style={s.card}>
       {rows.length === 0 ? (
@@ -43,8 +45,8 @@ export function SettlementSummary({
         </View>
       ) : (
         rows.map((row, idx) => {
-          const receive =
-            Score.fromString(row.balance).compare(Score.fromString("0")) > 0;
+          const receive = Score.fromString(row.balance).compare(ZERO) > 0;
+          const formattedBalance = formatBalance(row.balance);
           const Icon = receive ? ArrowDownLeft : ArrowUpRight;
           return (
             <View
@@ -82,9 +84,9 @@ export function SettlementSummary({
                     { color: receive ? palette.positive : palette.negative },
                   ]}
                 >
-                  {formatBalance(row.balance)}
+                  {formattedBalance}
                 </ThemedText>
-                {formatBalance(row.balance).startsWith("≈") ? (
+                {formattedBalance.startsWith("≈") ? (
                   <ThemedText type="small">{`精確 ${formatAmount(row.balance)}`}</ThemedText>
                 ) : null}
               </View>
@@ -144,13 +146,20 @@ export function SettlementSummary({
       )}
     </View>
   );
-}
+});
 
-export function StatisticsSummary({ session }: { session: Session }) {
+export const StatisticsSummary = memo(function StatisticsSummary({
+  session,
+}: {
+  session: Session;
+}) {
   const { isWideLandscape } = useIPadLayout();
   const [detail, setDetail] = useState<string | null>(null);
-  const rows = rosterStatistics(session);
-  const hands = Math.max(0, ...rows.map((row) => row.hands));
+  const rows = useMemo(() => rosterStatistics(session), [session]);
+  const hands = useMemo(
+    () => Math.max(0, ...rows.map((row) => row.hands)),
+    [rows],
+  );
   return (
     <View style={s.stack}>
       <View style={s.line}>
@@ -250,7 +259,7 @@ export function StatisticsSummary({ session }: { session: Session }) {
       </View>
     </View>
   );
-}
+});
 
 const s = StyleSheet.create({
   stack: { gap: 16 },

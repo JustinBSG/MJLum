@@ -4,7 +4,7 @@ import { GlassBackButton } from "@/components/glass-surface";
 import { LedgerControls, LedgerTable } from "@/components/ledger-table";
 import { Action, palette } from "@/components/table-ui";
 import { router, Stack, useFocusEffect, type Href } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
@@ -47,10 +47,13 @@ export default function HistoryScreen() {
 
   useFocusEffect(load);
 
-  const rows = [
-    ...(open ? [open] : []),
-    ...archived.filter((session) => session.id !== open?.id),
-  ];
+  const rows = useMemo(
+    () => [
+      ...(open ? [open] : []),
+      ...archived.filter((session) => session.id !== open?.id),
+    ],
+    [archived, open],
+  );
   const selected = rows.find((session) => session.id === selectedId) ?? null;
 
   async function resume(session: Session) {
@@ -221,11 +224,13 @@ export default function HistoryScreen() {
   );
 }
 
+const HISTORY_DATE_FORMAT = new Intl.DateTimeFormat("zh-Hant-HK", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function heading(session: Session): string {
-  const when = new Intl.DateTimeFormat("zh-Hant-HK", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(session.startedAt));
+  const when = HISTORY_DATE_FORMAT.format(new Date(session.startedAt));
   return session.title ? `${session.title} · ${when}` : when;
 }
 

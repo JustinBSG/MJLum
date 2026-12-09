@@ -747,13 +747,6 @@ const styles = StyleSheet.create({
   },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   decision: { flexDirection: "row", alignItems: "stretch", gap: 12 },
-  stepper: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
-  step: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   tableCard: {
     borderRadius: 22,
     borderCurve: "continuous",
