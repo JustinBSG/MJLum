@@ -13,7 +13,6 @@ MJLum (麻雀諗) is a scorekeeper for in-person Hong Kong Mahjong. The third ch
 | [releases/v1.0.2.md](releases/v1.0.2.md) | Version 1.0.2 share and table update |
 | [releases/v1.0.1.md](releases/v1.0.1.md) | Version 1.0.1 table and home update |
 | [releases/v1.0.0.md](releases/v1.0.0.md) | First-release scope, provenance, versions, and validation record |
-| [releases/v2.0.0.md](releases/v2.0.0.md) | Planned Version 2 · Release 1: web game rooms in a cloud database |
 | [deployment.md](deployment.md) | Android APKs, free iPhone installation and renewal, EAS/TestFlight, offline checks, and troubleshooting |
 | [guide.md](guide.md) | Scoring, session behavior, and product decisions, with reference evidence distinguished from inference |
 | [product.md](product.md) | Entry point to product rules |
@@ -30,7 +29,7 @@ Write documentation headings, explanations, and instructions in English. Keep th
 
 ## Scope and evidence
 
-The first release supports Hong Kong Mahjong on one device, with local data, no accounts, no ads, and no cloud synchronization or data sharing. Wireless TV score display is planned for Version 1 · Release 2, including planned Spotify now-playing info on the unique AirPlay 現時賽果 screen. A 25 November 2026 麻雀諗 product decision plans, for the next release after AirPlay, showing current phone info (such as battery level, time, and date) on that screen and a setting for whether notifications are shown there. A same-date later-planning product note records that only YouTube is fine to share the AirPlay screen with 現時賽果; official-doc and player-policy tensions stay open (see [guide.md](guide.md) and [development.md](development.md)). [Version 2 · Release 1](releases/v2.0.0.md) is a planned web release whose game rooms live in a cloud database. Taiwanese Mahjong, Japanese Mahjong, Pong/Kong (horse-racing) variants, and Hong Kong-style Taiwanese Mahjong are deferred until later.
+The first release supports Hong Kong Mahjong on one device, with local data, no accounts, no ads, and no cloud synchronization or data sharing. Wireless TV score display is planned for Version 1 · Release 2, including planned Spotify now-playing info on the unique AirPlay 現時賽果 screen. A 25 November 2026 麻雀諗 product decision plans, for the next release after AirPlay, showing current phone info (such as battery level, time, and date) on that screen and a setting for whether notifications are shown there. A same-date later-planning product note records that only YouTube is fine to share the AirPlay screen with 現時賽果; official-doc and player-policy tensions stay open (see [guide.md](guide.md) and [development.md](development.md)). Taiwanese Mahjong, Japanese Mahjong, Pong/Kong (horse-racing) variants, and Hong Kong-style Taiwanese Mahjong are deferred until later.
 
 The guide distinguishes **MJLum product decisions**, **reference-demonstrated behavior**, and **unspecified behavior**. A release designation does not turn a proposed formula into reference evidence. Unsupported scoring combinations remain blocked in the implementation.
 

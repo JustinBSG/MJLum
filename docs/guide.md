@@ -79,7 +79,7 @@ Same-functionality here means the scoring, session, settings, statistics, titles
 
 The already-decided 麻雀諗 product rules that apply in the first release are: no ads; a distinct UI; Traditional Chinese — Hong Kong only; one device at the table; iOS and Android; local-only data with all in-game records kept across sessions; and no sharing of metadata or session data.
 
-The second release is the wireless connection to a smart TV, together with the related external-display product rules recorded in the External display section, including the 25 November 2026 decision to show Spotify now-playing info on the unique AirPlay 現時賽果 screen. Other extra features beyond that first-release point-counter scope can also come in a later release. Version 2 · Release 1 is one such later release: planned web game rooms, recorded in [releases/v2.0.0.md](releases/v2.0.0.md). The Version 1 rules in this guide stay as written.
+The second release is the wireless connection to a smart TV, together with the related external-display product rules recorded in the External display section, including the 25 November 2026 decision to show Spotify now-playing info on the unique AirPlay 現時賽果 screen. Other extra features beyond that first-release point-counter scope can also come in a later release.
 
 A 25 November 2026 (Asia/Hong Kong) 麻雀諗 product decision plans, for the **next release after** the AirPlay / second release, showing current phone info on the AirPlay 現時賽果 screen (such as battery level, time, and date), and a setting for whether notifications are shown on that screen. These items are not second-release fulfilment and are not Version 1 · Release 1 (1.0.0) work. Details are in the External display section.
 
