@@ -24,6 +24,7 @@ import {
 } from "@/session/share-cards";
 import type { Session, Wind } from "@/session/types";
 import { BrandMark } from "./brand-mark";
+import { PlayerAvatar } from "./player-avatar";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -397,7 +398,7 @@ function CompassSeat({ seat }: { seat: ShareSeat | undefined }) {
   if (!seat) return <View style={styles.seatGap} />;
   return (
     <View style={styles.seat}>
-      <ThemedText style={styles.avatar}>{seat.avatar}</ThemedText>
+      <PlayerAvatar avatar={seat.avatar} size={38} />
       <ThemedText style={styles.seatName}>{seat.name}</ThemedText>
       <ThemedText style={[styles.seatScore, { color: toneColor(seat.tone) }]}>{seat.score}</ThemedText>
       {seat.title ? <TitleMark title={seat.title} /> : null}
@@ -414,9 +415,10 @@ function RankSheet({ rows }: { rows: ShareRank[] }) {
             {row.crown ? "1" : row.place}
           </ThemedText>
           <View style={styles.rankBody}>
-            <ThemedText style={styles.person}>
-              {row.avatar} {row.name}
-            </ThemedText>
+            <View style={styles.personRow}>
+              <PlayerAvatar avatar={row.avatar} size={26} />
+              <ThemedText style={styles.person}>{row.name}</ThemedText>
+            </View>
             <View style={styles.titleRow}>
               {row.titles.map((title) => (
                 <TitleMark key={title} title={title} />
@@ -436,9 +438,10 @@ function StatsSheet({ players }: { players: ShareStat[] }) {
       {players.map((player) => (
         <View key={player.name} style={styles.statCard}>
           <View style={styles.rankRow}>
-            <ThemedText style={styles.person}>
-              {player.avatar} {player.name}
-            </ThemedText>
+            <View style={styles.personRow}>
+              <PlayerAvatar avatar={player.avatar} size={26} />
+              <ThemedText style={styles.person}>{player.name}</ThemedText>
+            </View>
             <View style={styles.titleRow}>
               {player.titles.map((title) => (
                 <ThemedText key={title} style={styles.chip}>
@@ -476,13 +479,15 @@ function TransferSheet({ transfers, empty }: { transfers: ShareTransfer[]; empty
     <View style={styles.stackTight}>
       {transfers.map((transfer, index) => (
         <View key={`${transfer.fromName}-${transfer.toName}-${index}`} style={styles.transfer}>
-          <ThemedText style={styles.person}>
-            {transfer.fromAvatar} {transfer.fromName}
-          </ThemedText>
+          <View style={styles.personRow}>
+            <PlayerAvatar avatar={transfer.fromAvatar} size={22} />
+            <ThemedText style={styles.person}>{transfer.fromName}</ThemedText>
+          </View>
           <ThemedText style={styles.arrow}>→</ThemedText>
-          <ThemedText style={styles.person}>
-            {transfer.toAvatar} {transfer.toName}
-          </ThemedText>
+          <View style={styles.personRow}>
+            <PlayerAvatar avatar={transfer.toAvatar} size={22} />
+            <ThemedText style={styles.person}>{transfer.toName}</ThemedText>
+          </View>
           <ThemedText style={styles.transferAmount}>{transfer.amount}</ThemedText>
         </View>
       ))}
@@ -540,9 +545,9 @@ const styles = StyleSheet.create({
     width: 108,
   },
   seatGap: { width: 108 },
-  avatar: { fontSize: 22, fontWeight: "700" },
   seatName: { color: palette.muted, fontWeight: "600" },
   seatScore: { fontSize: 28, fontWeight: "700", lineHeight: 34 },
+  personRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   rankCard: {
     alignItems: "center",
     backgroundColor: palette.surface,

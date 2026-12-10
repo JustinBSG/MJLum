@@ -18,6 +18,7 @@ import {
 } from "@/session/statistics";
 import { formatAmount } from "@/rules/setup";
 import { useIPadLayout } from "@/hooks/use-ipad-layout";
+import { PlayerAvatar } from "./player-avatar";
 import { RadarChart } from "./radar-chart";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
@@ -33,6 +34,10 @@ export const SettlementSummary = memo(function SettlementSummary({
 }) {
   const { isWideLandscape } = useIPadLayout();
   const rows = useMemo(() => settlementRows(session), [session]);
+  const avatarById = useMemo(
+    () => new Map(session.players.map((player) => [player.id, player.avatar])),
+    [session.players],
+  );
   const netBalancesCard = (
     <View style={s.card}>
       {rows.length === 0 ? (
@@ -48,6 +53,7 @@ export const SettlementSummary = memo(function SettlementSummary({
           const receive = Score.fromString(row.balance).compare(ZERO) > 0;
           const formattedBalance = formatBalance(row.balance);
           const Icon = receive ? ArrowDownLeft : ArrowUpRight;
+          const avatar = avatarById.get(row.playerId);
           return (
             <View
               key={row.playerId}
@@ -69,6 +75,7 @@ export const SettlementSummary = memo(function SettlementSummary({
                   aria-hidden
                 />
               </View>
+              {avatar ? <PlayerAvatar avatar={avatar} size={34} /> : null}
               <View style={{ flex: 1, gap: 4 }}>
                 <ThemedText style={{ fontWeight: "700" }}>
                   {row.name}
@@ -156,6 +163,10 @@ export const StatisticsSummary = memo(function StatisticsSummary({
   const { isWideLandscape } = useIPadLayout();
   const [detail, setDetail] = useState<string | null>(null);
   const rows = useMemo(() => rosterStatistics(session), [session]);
+  const avatarById = useMemo(
+    () => new Map(session.players.map((player) => [player.id, player.avatar])),
+    [session.players],
+  );
   const hands = useMemo(
     () => Math.max(0, ...rows.map((row) => row.hands)),
     [rows],
@@ -177,10 +188,15 @@ export const StatisticsSummary = memo(function StatisticsSummary({
         </View>
       ) : null}
       <View style={isWideLandscape ? s.statsGrid : s.stack}>
-        {rows.map((row) => (
+        {rows.map((row) => {
+          const avatar = avatarById.get(row.playerId);
+          return (
           <View style={[s.card, isWideLandscape && s.statsGridCard]} key={row.playerId}>
           <View style={s.line}>
-            <ThemedText type="subtitle">{row.name}</ThemedText>
+            <View style={s.playerHeading}>
+              {avatar ? <PlayerAvatar avatar={avatar} size={34} /> : null}
+              <ThemedText type="subtitle">{row.name}</ThemedText>
+            </View>
             <ThemedText
               themeColor="textSecondary"
               type="small"
@@ -255,7 +271,8 @@ export const StatisticsSummary = memo(function StatisticsSummary({
             </>
           ) : null}
           </View>
-        ))}
+          );
+        })}
       </View>
     </View>
   );
@@ -297,6 +314,12 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     flexWrap: "wrap",
+  },
+  playerHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexShrink: 1,
   },
   netRow: {
     minHeight: 76,

@@ -32,12 +32,9 @@ import {
 } from "lucide-react-native";
 
 import { DiceRoller } from "@/components/dice-roller";
-import {
-  GlassBackButton,
-  GlassPillButton,
-  GlassSurface,
-} from "@/components/glass-surface";
+import { GlassBackButton, GlassPillButton, GlassSurface } from "@/components/glass-surface";
 import { LedgerControls, LedgerTable } from "@/components/ledger-table";
+import { PlayerAvatar } from "@/components/player-avatar";
 import {
   AdjustPopup,
   balanceColor,
@@ -280,7 +277,7 @@ export default function SessionScreen() {
     [seated, session],
   );
 
-  function compassCard(wind: "east" | "south" | "west" | "north") {
+  function compassCard(wind: "east" | "south" | "west" | "north", avatarSize = 32) {
     if (!session) return null;
     const seat = session.seats.find(
       (item) => compassWindForSeat(session, item.index) === wind,
@@ -302,7 +299,8 @@ export default function SessionScreen() {
         <ThemedText type="small" themeColor="textSecondary" style={styles.compassCenter}>
           {compassLabel(wind)}
         </ThemedText>
-        <ThemedText style={[styles.compassName, styles.compassCenter]}>
+        <PlayerAvatar avatar={player.avatar} size={avatarSize} />
+        <ThemedText numberOfLines={1} style={[styles.compassName, styles.compassCenter]}>
           {player.name}
         </ThemedText>
         <ThemedText
@@ -398,13 +396,14 @@ export default function SessionScreen() {
     includeReserveSlot: boolean,
   ) {
     if (!session) return null;
+    const avatarSize = Math.max(24, Math.min(44, Math.round(w * 0.26)));
     return (
       <View style={[styles.compass, { maxWidth: maxW }]}>
         <View style={styles.compassEnd}>
-          <View style={{ width: w, height: h }}>{compassCard("north")}</View>
+          <View style={{ width: w, height: h }}>{compassCard("north", avatarSize)}</View>
         </View>
         <View style={styles.compassMiddle}>
-          <View style={{ width: w, height: h }}>{compassCard("west")}</View>
+          <View style={{ width: w, height: h }}>{compassCard("west", avatarSize)}</View>
           <View style={styles.tableCenter}>
             {session.rules.trackDealer ? (
               <>
@@ -449,10 +448,10 @@ export default function SessionScreen() {
               )
             ) : null}
           </View>
-          <View style={{ width: w, height: h }}>{compassCard("east")}</View>
+          <View style={{ width: w, height: h }}>{compassCard("east", avatarSize)}</View>
         </View>
         <View style={styles.compassSouth}>
-          <View style={{ width: w, height: h }}>{compassCard("south")}</View>
+          <View style={{ width: w, height: h }}>{compassCard("south", avatarSize)}</View>
           {includeReserveSlot ? (
             <View style={[styles.reserveSlot, { width: w }]}>
               <Action
@@ -873,6 +872,7 @@ export default function SessionScreen() {
                       accessibilityLabel={`${player.name}，未入座，累積分數 ${formatBalance(player.balance)}`}
                       style={styles.reserveCard}
                     >
+                      <PlayerAvatar avatar={player.avatar} size={32} />
                       <ThemedText style={{ flex: 1, fontWeight: "700" }}>
                         {player.name}
                       </ThemedText>
@@ -1375,7 +1375,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     flexGrow: 0,
-    padding: 8,
+    padding: 6,
     gap: 2,
     borderRadius: 22,
     borderCurve: "continuous",
@@ -1390,8 +1390,8 @@ const styles = StyleSheet.create({
   },
   compassCenter: { textAlign: "center", alignSelf: "stretch" },
   compassBadge: { position: "absolute", top: 6, right: 6 },
-  compassName: { fontSize: 16, lineHeight: 22, fontWeight: "700" },
-  compassScore: { fontSize: 28, lineHeight: 32 },
+  compassName: { fontSize: 15, lineHeight: 20, fontWeight: "700" },
+  compassScore: { fontSize: 26, lineHeight: 30 },
   reserveCard: {
     flexDirection: "row",
     alignItems: "center",

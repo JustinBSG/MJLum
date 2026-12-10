@@ -13,6 +13,7 @@ import {
 import type { LedgerEmphasis } from "@/session/session";
 import type { Session } from "@/session/types";
 import { GlassSurface } from "./glass-surface";
+import { PlayerAvatar } from "./player-avatar";
 import { palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -295,11 +296,7 @@ function HeaderCell({
 }) {
   return (
     <View style={[style, styles.headerCell]}>
-      <View style={styles.avatarChip}>
-        <ThemedText numberOfLines={1} style={styles.avatarText}>
-          {column.avatar}
-        </ThemedText>
-      </View>
+      <PlayerAvatar avatar={column.avatar} size={32} />
       <ThemedText numberOfLines={1} style={styles.playerName}>
         {column.name}
       </ThemedText>
@@ -574,21 +571,6 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     paddingHorizontal: 4,
     gap: 4,
-  },
-  avatarChip: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderCurve: "continuous",
-    backgroundColor: palette.selected,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "700",
-    color: palette.primary,
   },
   playerName: {
     fontSize: 14,

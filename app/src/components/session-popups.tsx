@@ -29,6 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 
+import { nextUnusedPlayerLogo, type PlayerLogoId } from "@/constants/player-logos";
 import { MODAL_SUPPORTED_ORIENTATIONS, useIPadLayout } from "@/hooks/use-ipad-layout";
 import { useTheme } from "@/hooks/use-theme";
 import { APP_LOCALE } from "@/locale";
@@ -59,6 +60,7 @@ import {
   renamePlayer,
   selectDealer,
   sessionStatusLabel,
+  setPlayerAvatar,
   setSessionTitle,
   substitute,
   swapSeats,
@@ -66,6 +68,7 @@ import {
 } from "@/session/session";
 import type { Player, Session } from "@/session/types";
 import { NumberField as TextInput } from "./number-field";
+import { PlayerAvatar, PlayerLogoPicker } from "./player-avatar";
 import { Action, palette } from "./table-ui";
 import { ThemedText } from "./themed-text";
 
@@ -320,6 +323,7 @@ function PopupShell({
 }
 
 function PlayerChip({
+  avatar,
   meta,
   name,
   balance,
@@ -328,6 +332,7 @@ function PlayerChip({
   onPress,
   accessibilityLabel,
 }: {
+  avatar?: string;
   meta: string;
   name: string;
   balance?: string;
@@ -378,12 +383,15 @@ function PlayerChip({
         ) : null}
       </View>
       <View style={s.seatMain}>
-        <ThemedText
-          numberOfLines={1}
-          style={[s.chipText, selected && s.chipTextSelected]}
-        >
-          {name}
-        </ThemedText>
+        <View style={s.seatIdentity}>
+          {avatar ? <PlayerAvatar avatar={avatar} size={22} /> : null}
+          <ThemedText
+            numberOfLines={1}
+            style={[s.chipText, selected && s.chipTextSelected]}
+          >
+            {name}
+          </ThemedText>
+        </View>
         {balance !== undefined ? (
           <ThemedText style={[s.balanceText, { color: balanceColor(sign) }]}>
             {formatBalance(balance)}
@@ -798,6 +806,7 @@ export function WinPopup({
                 pressed && { opacity: 0.75 },
               ]}
             >
+              <PlayerAvatar avatar={player.avatar} size={24} />
               <ThemedText
                 numberOfLines={1}
                 style={[s.chipText, chosen && s.chipTextSelected]}
@@ -901,6 +910,7 @@ export function WinPopup({
                 pressed && { opacity: 0.75 },
               ]}
             >
+              <PlayerAvatar avatar={player.avatar} size={22} />
               <ThemedText
                 numberOfLines={1}
                 style={[s.chipText, active && s.chipTextSelected]}
@@ -1297,6 +1307,7 @@ export function AdjustPopup({
           return (
             <PlayerChip
               key={player.id}
+              avatar={player.avatar}
               meta={seat ? `${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}` : "未入座"}
               name={player.name}
               balance={player.balance}
@@ -1420,7 +1431,16 @@ export function SwapPopup({
   const [seatIndex, setSeatIndex] = useState<number | null>(null);
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [reserveName, setReserveName] = useState("");
+  const usedAvatars = session.players.map((p) => p.avatar);
+  const [reserveAvatar, setReserveAvatar] = useState<PlayerLogoId>(() =>
+    nextUnusedPlayerLogo(usedAvatars),
+  );
+  const [reservePickerOpen, setReservePickerOpen] = useState(false);
   const [billToOriginal, setBillToOriginal] = useState(false);
+
+  const activeReserveAvatar = usedAvatars.includes(reserveAvatar)
+    ? nextUnusedPlayerLogo(usedAvatars)
+    : reserveAvatar;
 
   const selectedSeat =
     seatIndex !== null ? (session.seats.find((item) => item.index === seatIndex) ?? null) : null;
@@ -1433,11 +1453,13 @@ export function SwapPopup({
   const swapReady = outgoingPlayer !== null && incomingPlayer !== null;
 
   async function addNamedReserve() {
-    const next = addReserve(session, reserveName);
+    const next = addReserve(session, reserveName, activeReserveAvatar);
     if (next === session) return;
     const added = next.players[next.players.length - 1];
     if (added) setIncomingId(added.id);
     setReserveName("");
+    setReservePickerOpen(false);
+    setReserveAvatar(nextUnusedPlayerLogo(next.players.map((p) => p.avatar)));
     await onPersist(next, false);
   }
 
@@ -1460,6 +1482,7 @@ export function SwapPopup({
           return (
             <PlayerChip
               key={seat.index}
+              avatar={player?.avatar}
               meta={`${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`}
               name={player?.name ?? ""}
               balance={player?.balance}
@@ -1495,9 +1518,12 @@ export function SwapPopup({
                   pressed && { opacity: 0.75 },
                 ]}
               >
-                <ThemedText numberOfLines={1} style={[s.chipText, active && s.chipTextSelected]}>
-                  {player.name}
-                </ThemedText>
+                <View style={s.seatIdentity}>
+                  <PlayerAvatar avatar={player.avatar} size={24} />
+                  <ThemedText numberOfLines={1} style={[s.chipText, active && s.chipTextSelected]}>
+                    {player.name}
+                  </ThemedText>
+                </View>
                 <ThemedText style={[s.balanceText, { color: balanceColor(scoreSign(player.balance)) }]}>
                   {formatBalance(player.balance)}
                 </ThemedText>
@@ -1512,8 +1538,33 @@ export function SwapPopup({
       )}
       <View style={s.divider} />
       <View style={s.addWrap}>
-        <ThemedText style={s.fieldLabel}>新增後備玩家</ThemedText>
+        <View style={s.sectionHeader}>
+          <ThemedText style={s.fieldLabel}>新增後備玩家</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => setReservePickerOpen((value) => !value)}
+          >
+            <ThemedText type="small" style={{ color: palette.primary, fontWeight: "600" }}>
+              {reservePickerOpen ? "收起頭像" : "揀選頭像"}
+            </ThemedText>
+          </Pressable>
+        </View>
         <View style={s.addRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="選擇新後備玩家頭像"
+            accessibilityLanguage={APP_LOCALE}
+            accessibilityState={{ expanded: reservePickerOpen }}
+            onPress={() => setReservePickerOpen((value) => !value)}
+            style={({ pressed }) => [
+              s.avatarButton,
+              reservePickerOpen && s.avatarButtonActive,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <PlayerAvatar avatar={activeReserveAvatar} size={38} />
+          </Pressable>
           <TextInput
             accessibilityLabel="新增未入座玩家名稱"
             accessibilityLanguage={APP_LOCALE}
@@ -1537,6 +1588,18 @@ export function SwapPopup({
             style={s.addButton}
           />
         </View>
+        {reservePickerOpen ? (
+          <PlayerLogoPicker
+            selected={activeReserveAvatar}
+            disabledIds={usedAvatars}
+            onSelect={(id) => {
+              if (usedAvatars.includes(id)) return;
+              setReserveAvatar(id);
+              setReservePickerOpen(false);
+            }}
+            compact
+          />
+        ) : null}
       </View>
     </SectionCard>
   );
@@ -1622,12 +1685,16 @@ export function RosterPopup({
   const theme = useTheme();
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [swapA, setSwapA] = useState<number | null>(null);
   const [swapB, setSwapB] = useState<number | null>(null);
 
   const selectedPlayer = playerId
     ? (session.players.find((p) => p.id === playerId) ?? null)
     : null;
+  const otherAvatars = selectedPlayer
+    ? session.players.filter((p) => p.id !== selectedPlayer.id).map((p) => p.avatar)
+    : [];
   const trimmedName = name.trim();
   const hasDuplicateName =
     selectedPlayer !== null &&
@@ -1667,6 +1734,7 @@ export function RosterPopup({
           return (
             <PlayerChip
               key={player.id}
+              avatar={player.avatar}
               meta={seat ? `${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}` : "未入座"}
               name={player.name}
               balance={player.balance}
@@ -1683,6 +1751,7 @@ export function RosterPopup({
                 const deselect = playerId === player.id;
                 setPlayerId(deselect ? null : player.id);
                 setName(deselect ? "" : player.name);
+                setAvatarPickerOpen(false);
               }}
             />
           );
@@ -1691,7 +1760,7 @@ export function RosterPopup({
       <View style={s.divider} />
       <View style={s.addWrap}>
         <View style={s.sectionHeader}>
-          <ThemedText style={s.fieldLabel}>改名與移除</ThemedText>
+          <ThemedText style={s.fieldLabel}>改名、頭像與移除</ThemedText>
           <ThemedText
             type="small"
             themeColor={hasDuplicateName ? undefined : "textSecondary"}
@@ -1706,16 +1775,45 @@ export function RosterPopup({
                 : "先揀一位玩家"}
           </ThemedText>
         </View>
-        <TextInput
-          accessibilityLabel="玩家名稱"
-          accessibilityLanguage={APP_LOCALE}
-          editable={selectedPlayer !== null}
-          onChangeText={setName}
-          placeholder={selectedPlayer ? "輸入新玩家名稱" : "請先喺上方揀玩家"}
-          placeholderTextColor={theme.textSecondary}
-          style={[s.input, selectedPlayer === null && { opacity: 0.55 }, { color: theme.text }]}
-          value={name}
-        />
+        <View style={s.addRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="更改玩家頭像"
+            accessibilityLanguage={APP_LOCALE}
+            disabled={selectedPlayer === null}
+            onPress={() => setAvatarPickerOpen((value) => !value)}
+            style={({ pressed }) => [
+              s.avatarButton,
+              selectedPlayer === null && { opacity: 0.45 },
+              avatarPickerOpen && s.avatarButtonActive,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <PlayerAvatar avatar={selectedPlayer?.avatar ?? "cat"} size={38} />
+          </Pressable>
+          <TextInput
+            accessibilityLabel="玩家名稱"
+            accessibilityLanguage={APP_LOCALE}
+            editable={selectedPlayer !== null}
+            onChangeText={setName}
+            placeholder={selectedPlayer ? "輸入新玩家名稱" : "請先喺上方揀玩家"}
+            placeholderTextColor={theme.textSecondary}
+            style={[s.input, { flex: 1 }, selectedPlayer === null && { opacity: 0.55 }, { color: theme.text }]}
+            value={name}
+          />
+        </View>
+        {selectedPlayer && avatarPickerOpen ? (
+          <PlayerLogoPicker
+            selected={selectedPlayer.avatar}
+            disabledIds={otherAvatars}
+            onSelect={(id) => {
+              setAvatarPickerOpen(false);
+              const next = setPlayerAvatar(session, selectedPlayer.id, id);
+              if (next !== session) void onPersist(next);
+            }}
+            compact
+          />
+        ) : null}
         <View style={s.footer}>
           <Action
             label="改名"
@@ -1763,6 +1861,7 @@ export function RosterPopup({
           return (
             <PlayerChip
               key={seat.index}
+              avatar={player?.avatar}
               meta={`${wind ? `${compassLabel(wind)} · ` : ""}座位 ${seat.index + 1}`}
               name={player?.name ?? ""}
               balance={player?.balance}
@@ -2728,9 +2827,16 @@ const s = StyleSheet.create({
   seatMetaText: { fontSize: 12, lineHeight: 16, fontWeight: "600", color: palette.muted },
   seatMain: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
+  },
+  seatIdentity: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
   dealerTag: {
     backgroundColor: palette.orangeTint,
@@ -2774,6 +2880,21 @@ const s = StyleSheet.create({
   },
   addWrap: { gap: 8 },
   addRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  avatarButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    backgroundColor: palette.grouped,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarButtonActive: {
+    backgroundColor: palette.selected,
+    borderColor: palette.primary,
+  },
   addInput: { flex: 1, minHeight: 46, fontSize: 16 },
   addButton: { minHeight: 46, paddingHorizontal: 14 },
   transferRow: { flexDirection: "row", alignItems: "center", gap: 8 },
